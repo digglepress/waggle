@@ -28,6 +28,7 @@
 #   WAGGLE_ADMIN_PASSWORD=...        if unset, prompt, generate, or use --web-setup
 #   WAGGLE_WEB_SETUP=0               set to 1 to claim the first admin via /setup/
 #   WAGGLE_SWARM_ADVERTISE_ADDR=     address other nodes should use
+#   WAGGLE_SWARM_FIREWALL_CIDRS=     space-separated IPv4 CIDRs for Swarm peers
 #   WAGGLE_DOCKER_POOL_BASE=         optional Docker default-address-pool CIDR
 #   WAGGLE_DOCKER_POOL_SIZE=24       optional Docker default-address-pool prefix size
 #   WAGGLE_FORCE_DOCKER_RESTART=0    set to 1 to restart Docker even with running containers
@@ -41,6 +42,7 @@ set -euo pipefail
 STEP_NUM=0
 STEP_TOTAL=8
 STEP_NAME=""
+CADDY_HTTPS_READY=0
 LOG_FILE=""
 STAMP="$(date -u +%Y%m%d-%H%M%S)"
 UI_WARNINGS=()
@@ -479,15 +481,16 @@ configure_docker_daemon() {
         [[ "${pool_size}" =~ ^[0-9]+$ ]] && [ "${pool_size}" -ge 16 ] && [ "${pool_size}" -le 28 ] ||
             die "WAGGLE_DOCKER_POOL_SIZE must be an integer between 16 and 28."
         updated="$(${SUDO} jq -S --arg base "${WAGGLE_DOCKER_POOL_BASE}" --argjson size "${pool_size}" \
-            '. * {"log-driver": "json-file", "log-opts": {"max-size": "10m", "max-file": "3"}, "live-restore": true, "features": {"buildkit": true}, "default-address-pools": [{"base": $base, "size": $size}]}' \
+            '. * {"log-driver": "json-file", "log-opts": {"max-size": "10m", "max-file": "3"}, "live-restore": false, "features": {"buildkit": true}, "default-address-pools": [{"base": $base, "size": $size}]}' \
             <<<"${current}")"
     else
         updated="$(${SUDO} jq -S \
-            '. * {"log-driver": "json-file", "log-opts": {"max-size": "10m", "max-file": "3"}, "live-restore": true, "features": {"buildkit": true}}' \
+            '. * {"log-driver": "json-file", "log-opts": {"max-size": "10m", "max-file": "3"}, "live-restore": false, "features": {"buildkit": true}}' \
             <<<"${current}")"
     fi
 
-    if [ "${updated}" = "${current}" ]; then
+    if [ "${updated}" = "${current}" ] &&
+        [ "$(${SUDO} docker info --format '{{.LiveRestoreEnabled}}')" != "true" ]; then
         step_done "already configured"
         return
     fi
@@ -499,11 +502,13 @@ configure_docker_daemon() {
         return
     fi
 
-    if [ -f "${daemon_json}" ]; then
-        ${SUDO} cp "${daemon_json}" "${daemon_json}.bak-${STAMP}"
+    if [ "${updated}" != "${current}" ]; then
+        if [ -f "${daemon_json}" ]; then
+            ${SUDO} cp "${daemon_json}" "${daemon_json}.bak-${STAMP}"
+        fi
+        printf '%s\n' "${updated}" | ${SUDO} tee "${daemon_json}" >/dev/null
+        ${SUDO} chmod 644 "${daemon_json}"
     fi
-    printf '%s\n' "${updated}" | ${SUDO} tee "${daemon_json}" >/dev/null
-    ${SUDO} chmod 644 "${daemon_json}"
     restart_docker_daemon
     step_done "log rotation & buildkit enabled"
 }
@@ -615,6 +620,16 @@ detect_advertise_addr() {
     ip -4 route get 1.1.1.1 2>/dev/null | awk '{for (i = 1; i < NF; i++) if ($i == "src") { print $(i + 1); exit }}'
 }
 
+configure_host_firewall() {
+    local firewall
+    firewall="$(${SUDO} env WAGGLE_SWARM_FIREWALL_CIDRS="${WAGGLE_SWARM_FIREWALL_CIDRS:-}" \
+        sh "${DEPLOY_DIR}/host-firewall.sh" "$@")" ||
+        die "Could not configure the host firewall for $1. Check its rules and retry."
+    case "${firewall##*$'\n'}" in
+        *"runtime only"*) warn "${firewall##*$'\n'}" ;;
+    esac
+}
+
 ensure_swarm() {
     step_start "Initialising Docker Swarm & overlay network"
     local state
@@ -624,10 +639,14 @@ ensure_swarm() {
             die "This host is already a Swarm worker. Run the installer on its manager."
     else
         local addr
+        if [ "$(${SUDO} docker info --format '{{.LiveRestoreEnabled}}')" = "true" ]; then
+            die "Docker live-restore is still enabled. Swarm requires it to be disabled. If the installer skipped the Docker restart because containers are running, stop them or rerun with WAGGLE_FORCE_DOCKER_RESTART=1 when a restart is safe. Remove any --live-restore flag from the Docker service configuration."
+        fi
         addr="$(detect_advertise_addr)"
         [ -n "${addr}" ] || die "cannot determine the advertise address; set WAGGLE_SWARM_ADVERTISE_ADDR."
         run_logged ${SUDO} docker swarm init --advertise-addr "${addr}"
     fi
+    configure_host_firewall swarm 2377/tcp 7946/tcp 7946/udp 4789/udp
 
     if ! ${SUDO} docker network inspect "${PROXY_NETWORK}" >/dev/null 2>&1; then
         run_logged ${SUDO} docker network create --driver overlay --attachable "${PROXY_NETWORK}"
@@ -722,6 +741,8 @@ write_env() {
             set_env_value WAGGLE_HTTP_PORT "${HTTP_BIND}"
         fi
         [ -z "${IMAGE}" ] || set_env_value WAGGLE_IMAGE "${IMAGE}"
+        [ -z "${WAGGLE_SWARM_FIREWALL_CIDRS:-}" ] ||
+            set_env_value WAGGLE_SWARM_FIREWALL_CIDRS "${WAGGLE_SWARM_FIREWALL_CIDRS}"
         if [ -n "${DOMAIN}" ]; then
             set_env_value WAGGLE_ALLOWED_HOSTS "${allowed}"
             set_env_value WAGGLE_CSRF_TRUSTED_ORIGINS "https://${DOMAIN}"
@@ -753,6 +774,7 @@ WAGGLE_DEBUG=0
 WAGGLE_ALLOWED_HOSTS=${allowed}
 ${csrf_origins}
 WAGGLE_HTTP_PORT=${HTTP_BIND}
+${WAGGLE_SWARM_FIREWALL_CIDRS:+WAGGLE_SWARM_FIREWALL_CIDRS="${WAGGLE_SWARM_FIREWALL_CIDRS}"}
 WAGGLE_PROXY_NETWORK=${PROXY_NETWORK}
 ${IMAGE:+WAGGLE_IMAGE=${IMAGE}}
 # Set to 1 once TLS is in front. Cookies are marked Secure while this is 1.
@@ -822,6 +844,7 @@ wait_for_health() {
 configure_caddy() {
     [ -n "${DOMAIN}" ] && [ "${INSTALL_CADDY}" -eq 1 ] || return 0
     step_start "Configuring Caddy TLS proxy for ${DOMAIN}"
+    configure_host_firewall web 80/tcp 443/tcp
     if ! command -v caddy >/dev/null 2>&1; then
         case "${OS_TYPE}" in
             ubuntu|debian|raspbian)
@@ -857,7 +880,20 @@ configure_caddy() {
             run_logged ${SUDO} systemctl enable --now caddy
             run_logged ${SUDO} systemctl reload caddy
         fi
-        step_done "https://${DOMAIN}"
+        local deadline=$((SECONDS + 180)) status
+        while [ "${SECONDS}" -lt "${deadline}" ]; do
+            status="$(curl --noproxy '*' -fsS --max-time 5 -o /dev/null -w '%{http_code}' \
+                "https://${DOMAIN}/readyz" 2>>"${LOG_FILE}")" || status=
+            if [ "${status}" = 200 ]; then
+                CADDY_HTTPS_READY=1
+                step_done "https://${DOMAIN} is ready"
+                return 0
+            fi
+            sleep 5
+        done
+        ${SUDO} journalctl -u caddy -n 40 --no-pager >>"${LOG_FILE}" 2>&1 || true
+        warn "HTTPS readiness could not be verified. Check DNS, cloud ingress and the host firewall on TCP 80/443. Caddy continues to retry certificate issuance. See ${LOG_FILE}."
+        step_done "HTTPS verification pending"
     else
         step_done "manual setup needed"
     fi
@@ -904,6 +940,9 @@ printf '  %sLog: %s%s\n\n' "${C_DIM}" "${LOG_FILE}" "${C_RESET}"
 preflight_checks
 install_docker
 configure_docker_daemon
+if [ -z "${WAGGLE_SWARM_FIREWALL_CIDRS:-}" ] && [ -f "${ENV_FILE}" ]; then
+    WAGGLE_SWARM_FIREWALL_CIDRS="$(sed -n 's/^WAGGLE_SWARM_FIREWALL_CIDRS=//p' "${ENV_FILE}" | tail -n 1 | tr -d '"')"
+fi
 ensure_swarm
 write_env
 PROXY_NETWORK="$(sed -n 's/^WAGGLE_PROXY_NETWORK=//p' "${ENV_FILE}" | tail -n 1)"
@@ -927,7 +966,11 @@ PUBLIC_IP="$(curl -4fsS --max-time 3 https://ifconfig.io 2>/dev/null || true)"
 
 printf '\n  %sWaggle is running.%s\n\n' "${C_GREEN}${C_BOLD}" "${C_RESET}"
 if [ -n "${DOMAIN}" ]; then
-    printf '  URL      https://%s/\n' "${DOMAIN}"
+    if [ "${INSTALL_CADDY}" -eq 1 ] && [ "${CADDY_HTTPS_READY}" -eq 0 ]; then
+        printf '  Pending  https://%s/ (HTTPS readiness unverified)\n' "${DOMAIN}"
+    else
+        printf '  URL      https://%s/\n' "${DOMAIN}"
+    fi
 elif [ "${PUBLIC_BIND}" -eq 1 ] && [ -n "${PUBLIC_IP}" ]; then
     printf '  Public   http://%s:%s/\n' "${PUBLIC_IP}" "${PORT}"
     [ -z "${PRIVATE_IP}" ] || printf '  Private  http://%s:%s/\n' "${PRIVATE_IP}" "${PORT}"

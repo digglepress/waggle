@@ -16,11 +16,12 @@ from .executor import Executor, RemoteCommandError
 DEFAULT_DAEMON_CONFIG: dict[str, object] = {
     "log-driver": "json-file",
     "log-opts": {"max-size": "10m", "max-file": "3"},
-    "live-restore": True,
+    "live-restore": False,
     "features": {"buildkit": True},
 }
 
 INSTALL_SCRIPT_URL = "https://get.docker.com"
+LIVE_RESTORE_STATUS = "docker info --format '{{.LiveRestoreEnabled}}'"
 
 
 @dataclass(frozen=True, slots=True)
@@ -70,11 +71,16 @@ def ensure_docker(
             )
 
     changed = _write_daemon_config(ex, daemon_config(mtu=mtu), log)
-    if changed or installed_now:
+    if changed or installed_now or _live_restore_enabled(ex):
         _restart_docker(ex, log)
         version = server_version(ex)
         if not version:
             raise RemoteCommandError(ex.run("docker info", check=False, timeout=30))
+        if _live_restore_enabled(ex):
+            raise RuntimeError(
+                "Docker live-restore is still enabled after restart. Remove the "
+                "--live-restore flag from the Docker service before joining the Swarm."
+            )
 
     log(f"Docker Engine {version} is running")
     return DockerInstallResult(
@@ -84,14 +90,26 @@ def ensure_docker(
     )
 
 
+def _live_restore_enabled(ex: Executor) -> bool:
+    return ex.run(LIVE_RESTORE_STATUS, timeout=30).stdout.strip() == "true"
+
+
 def _write_daemon_config(
     ex: Executor, config: dict[str, object], log: Callable[[str], None]
 ) -> bool:
-    current = ex.run("cat /etc/docker/daemon.json 2>/dev/null", check=False).stdout
-    if _same_json(current, config):
+    raw = ex.run("cat /etc/docker/daemon.json 2>/dev/null", check=False).stdout
+    current = json.loads(raw) if raw.strip() else {}
+    if not isinstance(current, dict):
+        raise ValueError("/etc/docker/daemon.json must contain a JSON object")
+    updated = current | config
+    for key in ("log-opts", "features"):
+        previous, requested = current.get(key), config.get(key)
+        if isinstance(previous, dict) and isinstance(requested, dict):
+            updated[key] = previous | requested
+    if current == updated:
         return False
 
-    encoded = base64.b64encode(json.dumps(config, indent=2).encode()).decode()
+    encoded = base64.b64encode(json.dumps(updated, indent=2).encode()).decode()
     ex.run(
         "mkdir -p /etc/docker && "
         f"echo {encoded} | base64 -d > /etc/docker/daemon.json && "
@@ -99,16 +117,6 @@ def _write_daemon_config(
     )
     log("wrote /etc/docker/daemon.json")
     return True
-
-
-def _same_json(raw: str, expected: dict[str, object]) -> bool:
-    if not raw.strip():
-        return False
-    try:
-        parsed = json.loads(raw)
-    except json.JSONDecodeError:
-        return False
-    return parsed == expected
 
 
 def _restart_docker(ex: Executor, log: Callable[[str], None]) -> None:

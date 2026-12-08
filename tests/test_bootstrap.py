@@ -26,8 +26,7 @@ def base_executor(
         .add("docker version", stdout="27.5.1\n")
         .add("docker info", stdout=swarm_state)
         .add("id -u", stdout="0\n")
-        .add("command -v ufw", exit_code=1)
-        .add("command -v firewall-cmd", exit_code=1)
+        .add("waggle-firewall swarm", stdout="iptables\n")
         .add("docker swarm join", stdout="This node joined a swarm as a worker.\n")
     )
 
@@ -42,6 +41,23 @@ class BootstrapTests(SimpleTestCase):
         self.orch.add_node("edge-1", address="10.0.0.2")
         self.fields: dict = {}
         self.lines: list[str] = []
+
+    def test_live_restore_prevents_join(self):
+        executor = base_executor().add("LiveRestoreEnabled", stdout="true\n")
+        with self.assertRaisesRegex(RuntimeError, "live-restore is still enabled"):
+            run_bootstrap(self.context(executor))
+        self.assertTrue(executor.saw("systemctl restart docker"))
+        self.assertFalse(executor.saw("docker swarm join"))
+
+    def test_failed_join_does_not_log_token(self):
+        from provisioning.swarm import join
+
+        token = "test-join-secret"
+        executor = FakeExecutor().add("docker swarm join", stderr=f"Rejected {token}", exit_code=1)
+        with self.assertRaisesRegex(RuntimeError, "Rejected \\[redacted\\]") as error:
+            join(executor, manager_addr="10.0.0.1:2377", token=token, log=self.lines.append)
+        self.assertNotIn(token, str(error.exception))
+        self.assertNotIn(token, "\n".join(self.lines))
 
     def context(
         self,

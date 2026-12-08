@@ -285,6 +285,9 @@ sudo bash /opt/waggle/deploy/upgrade.sh --image ghcr.io/digglepress/waggle@sha25
 | `WAGGLE_DOCKER_POOL_BASE` | unset | Optional Docker `default-address-pools` CIDR base |
 | `WAGGLE_DOCKER_POOL_SIZE` | `24` | Optional Docker `default-address-pools` prefix length (`16`–`28`) |
 | `WAGGLE_FORCE_DOCKER_RESTART` | `0` | Set `1` to apply `daemon.json` changes even while containers run |
+| `WAGGLE_SWARM_FIREWALL_CIDRS` | Private IPv4 ranges | Space-separated IPv4 CIDRs allowed to reach Swarm ports on the manager and added nodes |
+
+With `--domain ... --caddy`, the installer allows inbound TCP 80 and 443 in supported host firewalls and checks the HTTPS readiness endpoint. Point the domain at the manager and allow those ports in the cloud firewall. For node joins, allow TCP 2377, TCP/UDP 7946, and UDP 4789 between Swarm hosts in the cloud firewall.
 | `WAGGLE_REQUIRE_SIGNATURE` | `0` | Set `1` to require `cosign` verification during install/upgrade |
 
 ---

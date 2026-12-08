@@ -1,13 +1,11 @@
-"""Open the ports Swarm needs, without locking the operator out.
-
-We only add rules to a firewall that is already active. Enabling ``ufw`` on a
-machine where SSH is not allowed would be a great way to lose access, so that
-is explicitly a non-goal.
-"""
+"""Apply the same host firewall rules during install and node provisioning."""
 
 from __future__ import annotations
 
+import os
+import shlex
 from collections.abc import Callable
+from pathlib import Path
 
 from .executor import Executor
 from .preflight import SWARM_PORTS
@@ -19,31 +17,16 @@ def ensure_firewall_ports(
     *,
     ports: tuple[str, ...] = SWARM_PORTS,
 ) -> str:
-    """Return which firewall was configured: ``ufw``, ``firewalld`` or ``none``."""
-
-    if ex.run("command -v ufw", check=False).ok:
-        status = ex.run("ufw status", check=False).stdout
-        if "Status: active" in status:
-            for port in ports:
-                ex.run(f"ufw allow {port}", check=False)
-            log(f"opened swarm ports in ufw ({', '.join(ports)})")
-            return "ufw"
-        log("ufw is installed but inactive; no host firewall rules were changed")
-        return "none"
-
-    if ex.run("command -v firewall-cmd", check=False).ok:
-        active = ex.run("firewall-cmd --state", check=False).stdout.strip()
-        if active == "running":
-            for port in ports:
-                ex.run(f"firewall-cmd --permanent --add-port={port}", check=False)
-            ex.run("firewall-cmd --reload", check=False)
-            log(f"opened swarm ports in firewalld ({', '.join(ports)})")
-            return "firewalld"
-        log("firewalld is installed but not running; no host firewall rules were changed")
-        return "none"
-
-    log(
-        "no host firewall detected; make sure your cloud security group allows "
-        + ", ".join(ports)
+    script = (Path(__file__).resolve().parents[1] / "deploy" / "host-firewall.sh").read_text()
+    cidrs = os.environ.get("WAGGLE_SWARM_FIREWALL_CIDRS", "")
+    result = ex.run(
+        shlex.join(["env", f"WAGGLE_SWARM_FIREWALL_CIDRS={cidrs}",
+                    "sh", "-c", script, "waggle-firewall", "swarm", *ports]),
+        timeout=60,
     )
-    return "none"
+    output = result.stdout.strip().splitlines()
+    backend = output[-1] if output else "none"
+    if backend != "none":
+        log(f"allowed Swarm traffic in {backend} ({', '.join(ports)})")
+    log(f"cloud ingress must also allow Swarm traffic between nodes ({', '.join(ports)})")
+    return backend.split(" ", 1)[0]

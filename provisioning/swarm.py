@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import shlex
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from .executor import Executor, RemoteCommandError
 
@@ -76,7 +76,22 @@ def join(
     if advertise_addr:
         command += ["--advertise-addr", advertise_addr]
     command += ["--listen-addr", "0.0.0.0:2377", manager_addr]
-    ex.run(_join(command), timeout=300, on_line=log)
+
+    def log_line(line: str) -> None:
+        if log is not None:
+            log(line.replace(token, "[redacted]"))
+
+    try:
+        result = ex.run(_join(command), check=False, timeout=300, on_line=log_line)
+    except TimeoutError:
+        raise TimeoutError("docker swarm join timed out after 300s") from None
+    if not result.ok:
+        raise RemoteCommandError(replace(
+            result,
+            command=result.command.replace(token, "[redacted]"),
+            stdout=result.stdout.replace(token, "[redacted]"),
+            stderr=result.stderr.replace(token, "[redacted]"),
+        ))
 
 
 def leave(ex: Executor, *, force: bool = True) -> None:

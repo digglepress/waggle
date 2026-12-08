@@ -106,6 +106,7 @@ jobs:
             deploy/docker-compose.yml \
             deploy/.env.example \
             deploy/install.sh \
+            deploy/host-firewall.sh \
             deploy/upgrade.sh \
             deploy/backup.sh \
             deploy/volume-backup.sh \
