@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Initial setup · {{ app_name }}{% endblock %}
+
+{% block content %}
+<section class="auth pl-auth" aria-labelledby="setup-title">
+  <div class="auth-intro" data-enter>
+    <h1 id="setup-title" data-moment="liquid-type" data-moment-opts='{"strength":0.3}'>Welcome to {{ app_name }}</h1>
+    <p>Create the initial administrator account to claim this self-hosted control plane. This page disables itself automatically once an account exists.</p>
+  </div>
+  <div class="auth-card pl-auth-card">
+    <h2>Create administrator</h2>
+
+    {% if form.non_field_errors %}
+      <c-alert tone="error" id="setup-error">{{ form.non_field_errors|join:" " }}</c-alert>
+    {% endif %}
+
+    <form method="post" class="stack">
+      {% csrf_token %}
+      {% if setup_token %}
+        <input type="hidden" name="token" value="{{ setup_token }}">
+      {% endif %}
+      <div class="field pl-form-field">
+        <label for="{{ form.username.id_for_label }}">Username</label>
+        <input class="input" type="text" name="username" id="{{ form.username.id_for_label }}"
+               value="{{ form.username.value|default:'admin' }}" autocomplete="username" required
+               {% if form.username.errors %}aria-invalid="true"{% endif %}>
+        {% if form.username.errors %}<p class="field-error">{{ form.username.errors|join:" " }}</p>{% endif %}
+      </div>
+      <div class="field pl-form-field">
+        <label for="{{ form.email.id_for_label }}">Email <span class="muted">(optional)</span></label>
+        <input class="input" type="email" name="email" id="{{ form.email.id_for_label }}"
+               value="{{ form.email.value|default:'' }}" autocomplete="email"
+               {% if form.email.errors %}aria-invalid="true"{% endif %}>
+        {% if form.email.errors %}<p class="field-error">{{ form.email.errors|join:" " }}</p>{% endif %}
+      </div>
+      <div class="field pl-form-field">
+        <label for="{{ form.password.id_for_label }}">Password</label>
+        <input class="input" type="password" name="password" id="{{ form.password.id_for_label }}"
+               autocomplete="new-password" required
+               {% if form.password.errors %}aria-invalid="true"{% endif %}>
+        {% if form.password.errors %}<p class="field-error">{{ form.password.errors|join:" " }}</p>{% endif %}
+      </div>
+      <div class="field pl-form-field">
+        <label for="{{ form.password_confirm.id_for_label }}">Confirm password</label>
+        <input class="input" type="password" name="password_confirm" id="{{ form.password_confirm.id_for_label }}"
+               autocomplete="new-password" required
+               {% if form.password_confirm.errors %}aria-invalid="true"{% endif %}>
+        {% if form.password_confirm.errors %}<p class="field-error">{{ form.password_confirm.errors|join:" " }}</p>{% endif %}
+      </div>
+      <c-button type="submit" variant="primary" block>Create administrator</c-button>
+    </form>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script type="module" src="{% static 'js/moments/moments.js' %}"></script>
+{% endblock %}

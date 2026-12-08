@@ -82,7 +82,7 @@ jobs:
           ignore-unfixed: true
           severity: CRITICAL
 
-      - name: Write release metadata
+      - name: Write release metadata and deploy bundle
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
           VERSION: ${{ github.ref_name }}
@@ -90,30 +90,79 @@ jobs:
         run: |
           set -euo pipefail
           image_lc="${IMAGE,,}"
+          cosign_id="https://github.com/${REPOSITORY}/.github/workflows/release.yml@refs/tags/${VERSION}"
+          cosign_issuer="https://token.actions.githubusercontent.com"
+
           cat > waggle-release.env <<EOF
           WAGGLE_VERSION=${VERSION}
           WAGGLE_IMAGE=${image_lc}@${DIGEST}
           WAGGLE_IMAGE_DIGEST=${DIGEST}
-          WAGGLE_COSIGN_IDENTITY=https://github.com/${REPOSITORY}/.github/workflows/release.yml@refs/tags/${VERSION}
-          WAGGLE_COSIGN_ISSUER=https://token.actions.githubusercontent.com
+          WAGGLE_COSIGN_IDENTITY=${cosign_id}
+          WAGGLE_COSIGN_ISSUER=${cosign_issuer}
           EOF
           sha256sum waggle-release.env > waggle-release.env.sha256
+
+          tar -czf waggle-deploy.tar.gz \
+            deploy/docker-compose.yml \
+            deploy/.env.example \
+            deploy/install.sh \
+            deploy/upgrade.sh \
+            deploy/backup.sh \
+            deploy/volume-backup.sh \
+            deploy/Caddyfile.example \
+            deploy/edge.yml \
+            deploy/edge-acme.yml \
+            deploy/edge-tls.yml \
+            deploy/traefik-tls.yml \
+            deploy/registry.yml \
+            deploy/docker-auth.yml \
+            deploy/prometheus-alerts.yml \
+            deploy/waggle-backup.service \
+            deploy/waggle-backup.timer
+          sha256sum waggle-deploy.tar.gz > waggle-deploy.tar.gz.sha256
+          bundle_sha="$(awk '{print $1}' waggle-deploy.tar.gz.sha256)"
+
+          cp deploy/install.sh install.sh
+          sha256sum install.sh > install.sh.sha256
+
+          cat > versions.json <<EOF
+          {
+            "stable": {
+              "waggle": {
+                "version": "${VERSION#v}",
+                "tag": "${VERSION}",
+                "image": "${image_lc}@${DIGEST}",
+                "digest": "${DIGEST}",
+                "cosign_identity": "${cosign_id}",
+                "cosign_issuer": "${cosign_issuer}",
+                "deploy_bundle": "waggle-deploy.tar.gz",
+                "deploy_bundle_sha256": "${bundle_sha}"
+              }
+            }
+          }
+          EOF
+
           {
             echo "## Waggle ${VERSION}"
             echo
+            echo "### One-click install (Linux Swarm manager)"
+            echo
             echo '```bash'
-            echo "curl -fsSL https://raw.githubusercontent.com/${REPOSITORY}/${VERSION}/deploy/install.sh \\"
-            echo "  | sudo bash -s -- \\"
-            echo "      --source https://github.com/${REPOSITORY}.git --ref ${VERSION} \\"
-            echo "      --image ${image_lc}@${DIGEST}"
+            echo "curl -fsSL https://github.com/${REPOSITORY}/releases/download/${VERSION}/install.sh | sudo bash"
             echo '```'
             echo
-            echo "Verify before installing:"
+            echo "With a public hostname and Caddy TLS:"
+            echo
+            echo '```bash'
+            echo "curl -fsSL https://github.com/${REPOSITORY}/releases/download/${VERSION}/install.sh | sudo bash -s -- --domain waggle.example.org"
+            echo '```'
+            echo
+            echo "Verify the image signature before installing:"
             echo
             echo '```bash'
             echo "cosign verify \\"
-            echo "  --certificate-identity https://github.com/${REPOSITORY}/.github/workflows/release.yml@refs/tags/${VERSION} \\"
-            echo "  --certificate-oidc-issuer https://token.actions.githubusercontent.com \\"
+            echo "  --certificate-identity ${cosign_id} \\"
+            echo "  --certificate-oidc-issuer ${cosign_issuer} \\"
             echo "  ${image_lc}@${DIGEST}"
             echo '```'
           } > release-notes.md
@@ -122,5 +171,10 @@ jobs:
         with:
           body_path: release-notes.md
           files: |
+            install.sh
+            install.sh.sha256
+            versions.json
+            waggle-deploy.tar.gz
+            waggle-deploy.tar.gz.sha256
             waggle-release.env
             waggle-release.env.sha256

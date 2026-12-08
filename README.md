@@ -105,26 +105,43 @@ Linux manager instead.
 
 ### Install on a Linux manager (one command)
 
-On a fresh Ubuntu/Debian host (the idle control plane targets a 1 GB host;
-allow separate headroom for builds and applications):
+On a fresh Linux host (Ubuntu, Debian, RHEL/Rocky/Alma/Fedora, Arch, Alpine — the
+idle control plane targets a 1 GB host; allow separate headroom for builds and
+applications):
+
+```bash
+curl -fsSL https://github.com/digglepress/waggle/releases/latest/download/install.sh | sudo bash
+```
+
+To expose the control plane on a custom domain with automatic Caddy TLS:
+
+```bash
+curl -fsSL https://github.com/digglepress/waggle/releases/latest/download/install.sh \
+  | sudo bash -s -- --domain waggle.example.org --caddy
+```
+
+To claim the initial administrator account in the browser instead of the CLI
+(protected by a one-time setup token printed at the end of installation), add
+`--web-setup`. To bind directly to `0.0.0.0:8000` on a private network, add
+`--public`.
+
+From an existing checkout:
 
 ```bash
 sudo bash deploy/install.sh
 ```
 
-For a production install, use a prebuilt release image pinned by digest
-instead of building on the manager:
+For a pinned production install from a specific release or custom image digest:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/OWNER/waggle/v1.2.3/deploy/install.sh \
-  | sudo bash -s -- \
-      --source https://github.com/OWNER/waggle.git --ref v1.2.3 \
-      --image ghcr.io/owner/waggle@sha256:…
+curl -fsSL https://github.com/digglepress/waggle/releases/download/v0.2.0/install.sh \
+  | sudo bash -s -- --version v0.2.0
 ```
 
-The installer clones the tagged source for the Compose file and helper
-scripts, then runs the prebuilt image instead of building on the manager. From
-an existing checkout, `sudo ./deploy/install.sh --image …` does the same.
+Release installs fetch `waggle-release.env` and `waggle-deploy.tar.gz` (verified
+by SHA-256) into `/opt/waggle` without cloning the repository, then run the
+digest-pinned container image. From an existing checkout, `sudo ./deploy/install.sh --image …`
+does the same.
 
 Release images are signed with cosign. Verify the signature before installing,
 using the identity printed in the release notes:
@@ -154,41 +171,43 @@ sudo ./deploy/install.sh --image ghcr.io/owner/waggle@sha256:… \
 
 The installer verifies `waggle-image.tar.sha256` before loading it.
 
-To install from source without cloning first (trusted release tag only):
+To install from source instead of a prebuilt release bundle (trusted release tag only):
 
 ```bash
-curl -fsSL "$WAGGLE_INSTALL_URL" | sudo bash -s -- \
-  --source "$WAGGLE_REPO_URL" --ref "$WAGGLE_REF"
+curl -fsSL https://raw.githubusercontent.com/digglepress/waggle/v0.2.0/deploy/install.sh \
+  | sudo bash -s -- --source https://github.com/digglepress/waggle.git --ref v0.2.0
 ```
 
-There is no public Waggle release URL configured in this checkout. Review the
-script before running it as root; prefer a signed digest over a branch.
+Review the script before running it as root; prefer a signed digest over a branch.
 
 The installer:
 
-1. installs Docker Engine if it is missing,
-2. runs `docker swarm init` on this host,
-3. creates the attachable `paas_proxy` overlay network,
-4. generates `deploy/.env` with a random `WAGGLE_SECRET_KEY` and secret key ring,
-5. pulls the pinned signed image, or builds from the checkout when no image is
-   given, and starts the control plane with Compose,
-6. creates an admin user (prompted in a terminal, generated on a piped install,
-   or supplied as `WAGGLE_ADMIN_PASSWORD`),
-7. registers this host as the local Swarm node.
+1. checks OS prerequisites, disk space, and rejects snap-packaged Docker,
+2. installs Docker Engine if it is missing and configures `/etc/docker/daemon.json` log rotation (`json-file`, `10m` × 3) and BuildKit,
+3. runs `docker swarm init` on this host and creates the attachable `paas_proxy` overlay network,
+4. generates `deploy/.env` (or backs up and merges missing keys on re-run) with a random `WAGGLE_SECRET_KEY` and secret key ring,
+5. pulls the pinned signed image with retries (or builds from the checkout when no image is given) and starts the control plane with Compose,
+6. optionally installs and configures Caddy for `--domain ... --caddy`,
+7. creates an admin user (prompted in a terminal, generated non-interactively, supplied as `WAGGLE_ADMIN_PASSWORD`, or claimed once via `/setup/` with `--web-setup`),
+8. reconciles this host as the local Swarm node and writes a full install log under `logs/`.
 
-Then open <http://127.0.0.1:8000/> on the manager. For initial access from a
-different machine, use an SSH tunnel, such as
-`ssh -L 8000:127.0.0.1:8000 user@manager`. Save the generated login password
-securely; rerunning a noninteractive install does not reset an existing admin.
+Then open <http://127.0.0.1:8000/> on the manager (or `https://<domain>/` if
+configured). For initial access from a different machine without a domain, use
+an SSH tunnel, such as `ssh -L 8000:127.0.0.1:8000 user@manager`. Back up
+`deploy/.env` securely outside the host; rerunning a noninteractive install does
+not reset an existing admin.
 
 ### Upgrade a release
 
-`deploy/upgrade.sh` takes a pre-upgrade database backup, verifies the image
-signature when configured, switches `WAGGLE_IMAGE` in `deploy/.env`, recreates
-the web and worker containers, and waits for `/readyz`:
+`deploy/upgrade.sh` backs up the SQLite database and `deploy/.env`, merges new
+environment defaults, verifies the image signature when configured, switches
+`WAGGLE_IMAGE` in `deploy/.env`, recreates the web and worker containers, and
+waits for `/readyz`:
 
 ```bash
-sudo ./deploy/upgrade.sh --image ghcr.io/owner/waggle@sha256:…
+sudo ./deploy/upgrade.sh --latest
+# or pin an explicit digest:
+sudo ./deploy/upgrade.sh --image ghcr.io/digglepress/waggle@sha256:…
 ```
 
 If the new version does not become healthy within `WAGGLE_HEALTH_TIMEOUT`

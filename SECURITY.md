@@ -37,7 +37,10 @@ Two properties matter more than anything else:
 ## Before exposing Waggle to the internet
 
 The installer binds plain HTTP to localhost on port 8000 by default and sets
-`WAGGLE_SECURE_COOKIES=0` until you add TLS. Before exposing it:
+`WAGGLE_SECURE_COOKIES=0` until you add TLS (or pass `--domain <host> --caddy`).
+If `--web-setup` is used for browser onboarding, `/setup/` is protected by a
+one-time `WAGGLE_SETUP_TOKEN` and disables itself permanently as soon as the
+first administrator account is created. Before exposing Waggle to the internet:
 
 1. Put a TLS-terminating proxy in front of the control plane and set
    `WAGGLE_SECURE_COOKIES=1`. The optional Traefik stack routes applications,

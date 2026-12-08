@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 #
-# Upgrade Waggle to a pinned release image, with a database backup and an
-# automatic rollback if the new version never becomes healthy.
+# Upgrade Waggle to a pinned release image, with a database backup, .env merge,
+# pull retries, and an automatic rollback if the new version never becomes healthy.
 #
+#   sudo ./deploy/upgrade.sh --latest
 #   sudo ./deploy/upgrade.sh --image ghcr.io/OWNER/waggle@sha256:…
 #
 # Environment:
+#   WAGGLE_REPO=digglepress/waggle
 #   WAGGLE_ENV_FILE=deploy/.env
 #   WAGGLE_REQUIRE_SIGNATURE=1
 #   WAGGLE_COSIGN_IDENTITY=https://github.com/OWNER/REPO/.github/workflows/release.yml@refs/tags/v1.2.3
@@ -18,12 +20,22 @@ warn() { printf '\033[1;33mwarning:\033[0m %s\n' "$*" >&2; }
 die()  { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
 
 IMAGE=""
+USE_LATEST=0
+VERSION=""
+REPO="${WAGGLE_REPO:-digglepress/waggle}"
 while [ "$#" -gt 0 ]; do
     case "$1" in
         --image) [ "$#" -ge 2 ] || die "--image needs a reference."; IMAGE="$2"; shift 2 ;;
+        --latest) USE_LATEST=1; shift ;;
+        --version) [ "$#" -ge 2 ] || die "--version needs a release tag."; VERSION="$2"; shift 2 ;;
+        --repo) [ "$#" -ge 2 ] || die "--repo needs OWNER/REPO."; REPO="$2"; shift 2 ;;
         --env) [ "$#" -ge 2 ] || die "--env needs a path."; WAGGLE_ENV_FILE="$2"; shift 2 ;;
         -h|--help)
-            printf '%s\n' "Usage: sudo ./deploy/upgrade.sh --image repo@sha256:…"
+            printf '%s\n' \
+                "Usage:" \
+                "  sudo ./deploy/upgrade.sh --latest [--repo OWNER/REPO]" \
+                "  sudo ./deploy/upgrade.sh --version vX.Y.Z [--repo OWNER/REPO]" \
+                "  sudo ./deploy/upgrade.sh --image repo@sha256:…"
             exit 0
             ;;
         *) die "Unknown option: $1" ;;
@@ -31,7 +43,41 @@ while [ "$#" -gt 0 ]; do
 done
 
 [ "$(uname -s)" = "Linux" ] || die "upgrade.sh targets a Linux manager."
-[ -n "${IMAGE}" ] || die "--image is required."
+if [ "$(id -u)" -eq 0 ]; then SUDO=""; elif command -v sudo >/dev/null 2>&1; then SUDO="sudo"; else die "run as root or install sudo."; fi
+
+SCRIPT="${BASH_SOURCE[0]}"
+DEPLOY_DIR="$(cd "$(dirname "${SCRIPT}")" && pwd)"
+ENV_FILE="${WAGGLE_ENV_FILE:-${DEPLOY_DIR}/.env}"
+ENV_EXAMPLE="${DEPLOY_DIR}/.env.example"
+[ -f "${ENV_FILE}" ] || die "cannot find ${ENV_FILE}."
+[ -f "${DEPLOY_DIR}/docker-compose.yml" ] || die "cannot find deploy/docker-compose.yml."
+
+if [ "${USE_LATEST}" -eq 1 ] || [ -n "${VERSION}" ]; then
+    command -v curl >/dev/null 2>&1 || die "curl is required for --latest/--version."
+    case "${REPO}" in */*) ;; *) die "--repo must be OWNER/REPO." ;; esac
+    if [ -n "${VERSION}" ]; then
+        RELEASE_BASE="https://github.com/${REPO}/releases/download/${VERSION}"
+    else
+        RELEASE_BASE="https://github.com/${REPO}/releases/latest/download"
+    fi
+    TMP_DIR="$(mktemp -d)"
+    trap 'rm -rf "${TMP_DIR}"' EXIT
+    log "Fetching release metadata from ${RELEASE_BASE}"
+    curl -fsSL "${RELEASE_BASE}/waggle-release.env" -o "${TMP_DIR}/waggle-release.env" ||
+        die "could not fetch waggle-release.env from ${RELEASE_BASE}."
+    if curl -fsSL "${RELEASE_BASE}/waggle-release.env.sha256" -o "${TMP_DIR}/waggle-release.env.sha256" 2>/dev/null; then
+        ( cd "${TMP_DIR}" && sha256sum -c waggle-release.env.sha256 >/dev/null ) ||
+            die "waggle-release.env checksum verification failed."
+    fi
+    [ -n "${IMAGE}" ] || IMAGE="$(sed -n 's/^WAGGLE_IMAGE=//p' "${TMP_DIR}/waggle-release.env" | head -n 1)"
+    WAGGLE_IMAGE_DIGEST="${WAGGLE_IMAGE_DIGEST:-$(sed -n 's/^WAGGLE_IMAGE_DIGEST=//p' "${TMP_DIR}/waggle-release.env" | head -n 1)}"
+    WAGGLE_COSIGN_IDENTITY="${WAGGLE_COSIGN_IDENTITY:-$(sed -n 's/^WAGGLE_COSIGN_IDENTITY=//p' "${TMP_DIR}/waggle-release.env" | head -n 1)}"
+    WAGGLE_COSIGN_ISSUER="${WAGGLE_COSIGN_ISSUER:-$(sed -n 's/^WAGGLE_COSIGN_ISSUER=//p' "${TMP_DIR}/waggle-release.env" | head -n 1)}"
+    rm -rf "${TMP_DIR}"
+    trap - EXIT
+fi
+
+[ -n "${IMAGE}" ] || die "Specify --image, --latest, or --version."
 case "${IMAGE}" in
     *@sha256:*) ;;
     *)
@@ -41,27 +87,48 @@ case "${IMAGE}" in
         ;;
 esac
 
-if [ "$(id -u)" -eq 0 ]; then SUDO=""; elif command -v sudo >/dev/null 2>&1; then SUDO="sudo"; else die "run as root or install sudo."; fi
-
-SCRIPT="${BASH_SOURCE[0]}"
-DEPLOY_DIR="$(cd "$(dirname "${SCRIPT}")" && pwd)"
-ENV_FILE="${WAGGLE_ENV_FILE:-${DEPLOY_DIR}/.env}"
-[ -f "${ENV_FILE}" ] || die "cannot find ${ENV_FILE}."
-[ -f "${DEPLOY_DIR}/docker-compose.yml" ] || die "cannot find deploy/docker-compose.yml."
-
 compose() { ${SUDO} docker compose --env-file "${ENV_FILE}" -f "${DEPLOY_DIR}/docker-compose.yml" "$@"; }
 
 set_env_value() {
     local key="$1" value="$2" temp
     temp="$(mktemp "${ENV_FILE}.XXXXXX")"
-    awk -v key="${key}" -v value="${value}" '
-        BEGIN { found = 0 }
-        $0 ~ "^" key "=" { print key "=" value; found = 1; next }
+    KEY="${key}" VALUE="${value}" awk '
+        BEGIN { found = 0; k = ENVIRON["KEY"]; v = ENVIRON["VALUE"] }
+        index($0, k "=") == 1 { print k "=" v; found = 1; next }
         { print }
-        END { if (!found) print key "=" value }
+        END { if (!found) print k "=" v }
     ' "${ENV_FILE}" >"${temp}"
     chmod 600 "${temp}" 2>/dev/null || true
     mv "${temp}" "${ENV_FILE}"
+}
+
+merge_missing_env_defaults() {
+    [ -f "${ENV_EXAMPLE}" ] || return 0
+    local line key
+    while IFS= read -r line; do
+        case "${line}" in
+            ""|\#*) continue ;;
+            *=*)
+                key="${line%%=*}"
+                if ! grep -q "^${key}=" "${ENV_FILE}"; then
+                    printf '%s\n' "${line}" >>"${ENV_FILE}"
+                fi
+                ;;
+        esac
+    done <"${ENV_EXAMPLE}"
+}
+
+pull_with_retry() {
+    local attempt=1 max_attempts=5 delay=5
+    until compose pull web worker; do
+        if [ "${attempt}" -ge "${max_attempts}" ]; then
+            return 1
+        fi
+        warn "Image pull failed (attempt ${attempt}/${max_attempts}); retrying in ${delay}s..."
+        sleep "${delay}"
+        attempt=$((attempt + 1))
+        delay=$((delay * 2))
+    done
 }
 
 verify_signature() {
@@ -104,14 +171,18 @@ OLD_IMAGE="$(compose ps -q web 2>/dev/null | head -n 1 | xargs -r ${SUDO} docker
 
 verify_signature
 
-log "Backing up the database before upgrading"
+log "Backing up the database and environment before upgrading"
+STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
+${SUDO} cp -p "${ENV_FILE}" "${ENV_FILE}.bak-${STAMP}"
+${SUDO} chmod 600 "${ENV_FILE}.bak-${STAMP}"
+merge_missing_env_defaults
 ${SUDO} mkdir -p "${DEPLOY_DIR}/backups"
-compose exec -T web python manage.py backup_data "/var/lib/waggle/backups/pre-upgrade-$(date -u +%Y%m%dT%H%M%SZ).sqlite3" ||
+compose exec -T web python manage.py backup_data "/var/lib/waggle/backups/pre-upgrade-${STAMP}.sqlite3" ||
     die "the pre-upgrade backup failed; nothing was changed."
 
 log "Upgrading ${OLD_IMAGE} -> ${IMAGE}"
 set_env_value WAGGLE_IMAGE "${IMAGE}"
-compose pull web worker
+pull_with_retry || die "failed to pull ${IMAGE} after multiple attempts."
 compose up -d --no-build --remove-orphans
 
 if wait_for_health; then
