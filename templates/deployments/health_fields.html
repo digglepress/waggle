@@ -1,0 +1,5 @@
+<div class="grid-2">
+  {% for field in fields %}
+    <c-field :field="field" :span="field.name == 'healthcheck'" />
+  {% endfor %}
+</div>

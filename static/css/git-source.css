@@ -72,6 +72,36 @@
 .git-callback dt { font-weight: 600; margin-bottom: .35rem; }
 .git-callback dd { margin: 0; overflow-wrap: anywhere; }
 
+.service-docker-group {
+  min-inline-size: 0;
+  margin: .5rem 1rem 1rem;
+  padding: .875rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.service-docker-group legend {
+  padding: 0 .35rem;
+  color: var(--text-secondary);
+  font-size: .875rem;
+  font-weight: 600;
+}
+
+.service-docker-toggle {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: .5rem;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.service-docker-toggle input {
+  width: 1.1rem;
+  height: 1.1rem;
+  accent-color: var(--accent);
+}
+
 .git-save {
   min-height: 44px;
   color: var(--accent-contrast);

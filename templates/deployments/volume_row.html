@@ -1,0 +1,17 @@
+<fieldset class="volume-row" data-volume-row data-volume-index="{{ row.prefix }}">
+  <legend>Mount</legend>
+  {{ row.non_field_errors }}
+  {{ row.DELETE }}
+  <div class="grid-2">
+    <c-field :field="row.type" />
+    <c-field :field="row.target" />
+    <div data-volume-for="volume"><c-field :field="row.name" /></div>
+    <div data-volume-for="volume"><c-field :field="row.driver" /></div>
+    <div data-volume-for="bind"><c-field :field="row.source" /></div>
+    <div data-volume-for="tmpfs"><c-field :field="row.size_mb" /></div>
+  </div>
+  <div class="volume-actions">
+    <label>{{ row.read_only }} {{ row.read_only.label }}</label>
+    <button type="button" class="btn" data-volume-remove>Remove mount</button>
+  </div>
+</fieldset>

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Volumes · {{ app.slug }} · {{ app_name }}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/service-mounts.css' %}">{% endblock %}
+{% block content %}
+<div class="waggle-page pl-page">
+  {% include "deployments/app_header.html" with active_tab="volumes" %}
+  <c-card title="Volumes" subtitle="Manage the storage mounted by this service. Changes apply on the next deployment.">
+    <p class="muted">Removing a mount leaves named volumes and host files intact.</p>
+    <form method="post" class="stack">
+      {% csrf_token %}
+      <input type="hidden" name="version" value="{{ app.updated_at.isoformat }}">
+      {% include "deployments/volume_formset.html" %}
+      <c-form-actions><c-button type="submit" variant="primary">Save volumes</c-button></c-form-actions>
+    </form>
+  </c-card>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/service-mounts.js' %}" defer></script>{% endblock %}

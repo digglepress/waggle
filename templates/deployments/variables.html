@@ -20,14 +20,9 @@
         {{ form.variables.errors }}
         {{ form.variables }}
       {% else %}
-        {{ form.management_form }}
-        {{ form.non_form_errors }}
-        <div class="stack" data-variable-rows>
-          {% for row in form %}{% include "deployments/variable_row.html" %}{% endfor %}
-        </div>
-        <template data-variable-template>{% include "deployments/variable_row.html" with row=form.empty_form %}</template>
-        <c-button type="button" size="sm" data-variable-add>+ Add variable row</c-button>
+        {% include "deployments/variable_formset.html" with variables=form %}
       {% endif %}
+      <c-field :field="secrets.names" />
       <c-form-actions>
         <c-button type="submit" variant="primary">Save variables</c-button>
         <c-button href="{% url 'deployments:detail' app.pk %}">Back to overview</c-button>

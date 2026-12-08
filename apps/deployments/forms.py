@@ -1,5 +1,4 @@
 import re
-from pathlib import PurePosixPath
 
 from django import forms
 from django.db.models import Q
@@ -7,14 +6,52 @@ from django.utils.text import slugify
 
 from apps.core.fields import PREFIX
 from apps.deployments import git_oauth
+from apps.deployments.docker_settings import (
+    BUILD_FIELDS,
+    RUNTIME_FIELDS,
+    USER,
+    ArgumentField,
+    relative_path,
+    runtime_directory,
+)
 from apps.deployments.models import Application, Environment, Project, SourceConnection, Tag
-from apps.deployments.sources import image_host, registry_host, repository_host, source_host
+from apps.deployments.sources import (
+    image_host,
+    registry_host,
+    registry_namespace,
+    repository_host,
+    source_host,
+)
 
-SECRET = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
 TAG = re.compile(r"[a-z0-9][a-z0-9-]{0,35}")
 HEALTH_DEFAULTS = {
     "health_interval": 15, "health_timeout": 5, "health_start_period": 10, "health_retries": 3,
 }
+HEALTH_FIELDS = ("healthcheck", *HEALTH_DEFAULTS)
+HEALTH_LABELS = {
+    "healthcheck": "Health check command",
+    "health_interval": "Interval (seconds)",
+    "health_timeout": "Timeout (seconds)",
+    "health_start_period": "Startup grace period (seconds)",
+    "health_retries": "Retries",
+}
+HEALTH_HELP = {"healthcheck": "Optional shell command run inside the container. Exit code 0 means healthy."}
+
+
+class HealthcheckFields:
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for field, default in HEALTH_DEFAULTS.items():
+            if field in self.fields:
+                self.fields[field].required = False
+                self.fields[field].widget.attrs["placeholder"] = default
+
+    def clean(self):
+        values = super().clean()
+        for field, default in HEALTH_DEFAULTS.items():
+            if field in values and values[field] is None:
+                values[field] = default
+        return values
 
 
 class StyledForm:
@@ -57,7 +94,12 @@ class ConnectionForm(StyledForm, forms.ModelForm):
 
     class Meta:
         model = SourceConnection
-        fields = ("name", "host", "username", "credential")
+        fields = ("name", "host", "registry_namespace", "username", "credential")
+        labels = {"registry_namespace": "Image namespace"}
+        help_texts = {
+            "registry_namespace": "Prefix for Git build images, such as an organization or project. "
+                                  "Docker Hub uses the account username when this is blank.",
+        }
 
     def __init__(self, *args, kind, **kwargs):
         super().__init__(*args, **kwargs)
@@ -68,6 +110,7 @@ class ConnectionForm(StyledForm, forms.ModelForm):
         )
         if kind == SourceConnection.Kind.GIT:
             self.fields.pop("username")
+            self.fields.pop("registry_namespace")
             self.fields["credential"].label = "Git access token"
             self.fields["credential"].help_text = "Leave blank for public repositories."
         else:
@@ -92,6 +135,12 @@ class ConnectionForm(StyledForm, forms.ModelForm):
             raise forms.ValidationError("Enter a single-line password or access token.")
         return credential
 
+    def clean_registry_namespace(self):
+        try:
+            return registry_namespace(self.cleaned_data["registry_namespace"])
+        except ValueError as exc:
+            raise forms.ValidationError(str(exc)) from exc
+
     def clean(self):
         values = super().clean()
         if self.instance.kind == SourceConnection.Kind.REGISTRY:
@@ -100,29 +149,54 @@ class ConnectionForm(StyledForm, forms.ModelForm):
         return values
 
 
-class ApplicationForm(StyledForm, forms.ModelForm):
+class HealthcheckForm(StyledForm, HealthcheckFields, forms.ModelForm):
+    class Meta:
+        model = Application
+        fields = HEALTH_FIELDS
+        labels = HEALTH_LABELS
+        help_texts = HEALTH_HELP
+
+
+class ApplicationForm(StyledForm, HealthcheckFields, forms.ModelForm):
     tags = forms.CharField(required=False, max_length=800, help_text="Comma-separated tags.")
+    container_command = ArgumentField(
+        label="Command", required=False,
+        help_text="Overrides image CMD. Example: npm start or [\"npm\", \"start\"].",
+    )
+    container_entrypoint = ArgumentField(
+        label="Entrypoint", required=False,
+        help_text="Overrides image ENTRYPOINT. Example: /usr/local/bin/entrypoint.sh.",
+    )
 
     class Meta:
         model = Application
         fields = (
-            "slug", "connection", "image", "repository", "revision", "git_branch", "port", "replicas",
-            "build_target", "submodule_connections", "memory_mb", "cpu_millicores", "healthcheck",
-            "health_interval", "health_timeout", "health_start_period", "health_retries",
-            "volumes", "secret_names",
+            "slug", "connection", "image", "repository", "revision", "git_branch", "build_registry", "port", "replicas",
+            *BUILD_FIELDS, *RUNTIME_FIELDS, "memory_mb", "cpu_millicores", *HEALTH_FIELDS,
         )
-        labels = {"slug": "Service name", "connection": "Source connection", "image": "Image reference"}
+        labels = {
+            "slug": "Service name", "connection": "Source connection", "image": "Image reference",
+            "build_registry": "Build registry",
+            "build_context": "Build directory", "dockerfile": "Dockerfile path",
+            "container_workdir": "Container working directory", "container_user": "Container user",
+            "container_init": "Run an init process",
+            **HEALTH_LABELS,
+        }
         help_texts = {
             "image": "Image reference such as nginx:1.27 or ghcr.io/org/api:latest.",
-            "repository": "HTTPS Git URL ending in .git with a Dockerfile at the repository root.",
+            "repository": "HTTPS Git URL ending in .git.",
             "revision": "Full 40-character Git commit.",
+            "build_registry": "Registry where Waggle pushes this service’s built image.",
+            "build_context": "Path from the repository root. Blank uses the root.",
+            "dockerfile": "Path from the build directory. Blank uses Dockerfile.",
+            "container_workdir": "Absolute runtime directory, such as /app. Blank uses the image default.",
+            "container_user": "Optional user or user:group, such as 1000:1000.",
+            "container_init": "Forward signals and reap child processes inside the container.",
             "build_target": "Optional Dockerfile stage name (buildx --target).",
             "submodule_connections": "Optional credentials for private HTTPS Git submodules on other hosts.",
             "memory_mb": "Optional per-replica memory limit in MiB.",
             "cpu_millicores": "Optional per-replica CPU limit. 1000 is one core.",
-            "healthcheck": "Optional shell command run inside the container; exit 0 means healthy.",
-            "secret_names": 'JSON list of existing Swarm secrets, e.g. ["db-password"].',
-            "volumes": 'JSON list of named mounts, e.g. [{"name":"data","target":"/data","read_only":false}].',
+            **HEALTH_HELP,
         }
 
     def __init__(self, *args, scope, kind, **kwargs):
@@ -130,6 +204,7 @@ class ApplicationForm(StyledForm, forms.ModelForm):
         self.scope = scope
         self.kind = kind
         self.instance.scope = scope
+        self.fields["container_init"].widget.attrs.pop("class", None)
         choices = SourceConnection.objects.filter(kind=kind).defer("credential")
         if kind == SourceConnection.Kind.GIT:
             choices = choices.filter(Q(oauth_provider="") | ~Q(credential="") | Q(pk=self.instance.connection_id))
@@ -142,11 +217,14 @@ class ApplicationForm(StyledForm, forms.ModelForm):
         self.fields["submodule_connections"].queryset = SourceConnection.objects.filter(
             submodule_choices, kind=SourceConnection.Kind.GIT,
         ).defer("credential")
-        for field, default in HEALTH_DEFAULTS.items():
-            self.fields[field].required = False
-            self.fields[field].widget.attrs["placeholder"] = default
+        if self.instance.pk:
+            for field in HEALTH_FIELDS:
+                self.fields.pop(field)
         if kind == SourceConnection.Kind.GIT:
             self.fields.pop("image")
+            self.fields["build_registry"].queryset = SourceConnection.objects.filter(
+                kind=SourceConnection.Kind.REGISTRY,
+            ).defer("credential")
             self.fields["git_branch"].widget = forms.HiddenInput()
             self.oauth_accounts = dict(
                 self.fields["connection"].queryset.exclude(oauth_provider="")
@@ -156,11 +234,37 @@ class ApplicationForm(StyledForm, forms.ModelForm):
             self.fields.pop("repository")
             self.fields.pop("revision")
             self.fields.pop("git_branch")
-            self.fields.pop("build_target")
-            self.fields.pop("submodule_connections")
+            self.fields.pop("build_registry")
+            for field in BUILD_FIELDS:
+                self.fields.pop(field)
         if self.instance.pk:
             self.fields["slug"].disabled = True
             self.initial["tags"] = ", ".join(self.instance.tags.values_list("name", flat=True))
+
+    @property
+    def docker_build_fields(self):
+        return [self[name] for name in BUILD_FIELDS if name in self.fields]
+
+    @property
+    def docker_runtime_fields(self):
+        return [self[name] for name in RUNTIME_FIELDS]
+
+    @property
+    def health_fields(self):
+        return [self[name] for name in HEALTH_FIELDS if name in self.fields]
+
+    @property
+    def service_fields(self):
+        source = ("connection", "repository", "revision", "git_branch", "build_registry", "slug", "port", "replicas")
+        hidden = (*BUILD_FIELDS, *RUNTIME_FIELDS, *HEALTH_FIELDS,
+                  *(source if self.kind == SourceConnection.Kind.GIT else ()))
+        return [field for field in self if field.name not in hidden]
+
+    def clean_container_user(self):
+        value = self.cleaned_data["container_user"]
+        if value and not USER.fullmatch(value):
+            raise forms.ValidationError("Enter a user or a user:group using names or numeric IDs.")
+        return value
 
     def clean_tags(self):
         tags = list(dict.fromkeys(t.strip().lower() for t in self.cleaned_data["tags"].split(",") if t.strip()))
@@ -174,43 +278,23 @@ class ApplicationForm(StyledForm, forms.ModelForm):
             instance.tags.set([Tag.objects.get_or_create(name=name)[0] for name in self.cleaned_data["tags"]])
         return instance
 
-    def clean_volumes(self):
-        volumes = self.cleaned_data["volumes"]
-        if volumes is None:
-            return []
-        if not isinstance(volumes, list) or len(volumes) > 16:
-            raise forms.ValidationError("Enter a JSON list of up to 16 named mounts.")
-        targets = set()
-        for item in volumes:
-            if not isinstance(item, dict) or not isinstance(item.get("name"), str) or not TAG.fullmatch(item["name"]):
-                raise forms.ValidationError("Each mount needs a name like app-data.")
-            target, read_only = item.get("target"), item.get("read_only", False)
-            is_path = isinstance(target, str) and target.startswith("/") and not target.startswith("//")
-            if (not is_path or target == "/" or "\0" in target or ".." in PurePosixPath(target).parts
-                    or str(PurePosixPath(target)) != target or target.startswith("/run/secrets")
-                    or target in targets or not isinstance(read_only, bool)):
-                raise forms.ValidationError("Use unique absolute container paths (not / or /run/secrets) and true/false for read_only.")
-            targets.add(target)
-        return volumes
-
     def clean_slug(self):
         slug = self.cleaned_data["slug"]
         if self.scope.services.filter(slug=slug).exclude(pk=self.instance.pk).exists():
             raise forms.ValidationError("A service with this name already exists in this environment.")
         return slug
 
-    def clean_secret_names(self):
-        names = self.cleaned_data["secret_names"]
-        if names is None:
-            return []
-        if not isinstance(names, list) or not all(
-            isinstance(name, str) and SECRET.fullmatch(name) for name in names
-        ):
-            raise forms.ValidationError("Use a JSON list of Swarm secret names.")
-        return list(dict.fromkeys(names))
-
     def clean(self):
         values = super().clean()
+        for field, normalize in (
+            ("build_context", relative_path), ("dockerfile", relative_path),
+            ("container_workdir", runtime_directory),
+        ):
+            if values.get(field):
+                try:
+                    values[field] = normalize(values[field])
+                except ValueError as exc:
+                    self.add_error(field, str(exc))
         connection = values.get("connection")
         git = self.kind == SourceConnection.Kind.GIT
         field = "repository" if git else "image"
@@ -240,7 +324,4 @@ class ApplicationForm(StyledForm, forms.ModelForm):
             hosts = [item.host for item in values.get("submodule_connections", [])]
             if len(hosts) != len(set(hosts)) or (connection and connection.host in hosts):
                 self.add_error("submodule_connections", "Choose at most one connection per additional Git host.")
-        for field, default in HEALTH_DEFAULTS.items():
-            if field in values and values[field] is None:
-                values[field] = default
         return values

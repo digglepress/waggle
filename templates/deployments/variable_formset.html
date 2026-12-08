@@ -1,0 +1,7 @@
+{{ variables.management_form }}
+{{ variables.non_form_errors }}
+<div class="stack" data-variable-rows>
+  {% for row in variables %}{% include "deployments/variable_row.html" %}{% endfor %}
+</div>
+<template data-variable-template>{% include "deployments/variable_row.html" with row=variables.empty_form %}</template>
+<c-button type="button" size="sm" data-variable-add>+ Add variable row</c-button>

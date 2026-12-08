@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Health checks · {{ app.slug }} · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="waggle-page pl-page">
+  {% include "deployments/app_header.html" with active_tab="health_checks" %}
+  <c-card title="Health checks">
+    <p class="muted">Changes apply on the next deployment. Leave the command blank to use the image’s own health check, if it has one.</p>
+    <form method="post" class="stack">
+      {% csrf_token %}
+      {{ form.non_field_errors }}
+      {% include "deployments/health_fields.html" with fields=form %}
+      <c-form-actions>
+        <c-button type="submit" variant="primary">Save health checks</c-button>
+      </c-form-actions>
+    </form>
+  </c-card>
+</div>
+{% endblock %}

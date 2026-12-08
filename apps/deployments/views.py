@@ -3,11 +3,14 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
+from django.db.models.deletion import ProtectedError
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
+from django.views.decorators.cache import never_cache
+from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods, require_POST
 
 from apps.core import audit
@@ -15,8 +18,19 @@ from apps.core.logs import deployment_log_path
 from apps.core.orchestration import get_orchestrator
 from apps.deployments import git_oauth
 from apps.deployments.domains import DomainsForm, service_hostnames, service_tls_enabled
-from apps.deployments.envvars import TextVariablesForm, VariablesFormSet, format_dotenv
-from apps.deployments.forms import ApplicationForm, ConnectionForm, NameForm
+from apps.deployments.envvars import (
+    SwarmSecretsForm,
+    TextVariablesForm,
+    VariablesFormSet,
+    format_dotenv,
+)
+from apps.deployments.forms import (
+    HEALTH_FIELDS,
+    ApplicationForm,
+    ConnectionForm,
+    HealthcheckForm,
+    NameForm,
+)
 from apps.deployments.live_logs import deployment_events, response, runtime_events, runtime_tail
 from apps.deployments.models import (
     ACTIVE_DEPLOYMENT_STATES,
@@ -33,6 +47,7 @@ from apps.deployments.queueing import (
     queue_deployment,
 )
 from apps.deployments.services import owned_service, service_name
+from apps.deployments.volume_forms import MountFormSet, mount_initial
 from orchestrator.errors import OrchestratorError
 
 staff_required = user_passes_test(lambda user: user.is_active and user.is_staff)
@@ -128,6 +143,8 @@ def new_connection(request, kind):
                      detail={"kind": item.kind, "host": item.host})
         env = request.GET.get("environment", "")
         if env.isascii() and env.isdecimal() and len(env) < 19 and Environment.objects.filter(pk=env).exists():
+            if kind == SourceConnection.Kind.REGISTRY and request.GET.get("for") == "build":
+                return redirect(reverse("deployments:new", args=[env, "git"], query={"build_registry": item.pk}))
             return redirect("deployments:new", env_id=env, kind=kind)
         return redirect("deployments:git_integrations" if kind == SourceConnection.Kind.GIT else "deployments:connections")
     return _connection_form(request, form, f"Connect {label}")
@@ -153,6 +170,21 @@ def edit_connection(request, pk):
     return _connection_form(request, form, f"Edit {item.get_kind_display()}")
 
 
+@staff_required
+@require_POST
+def remove_registry(request, pk):
+    item = get_object_or_404(SourceConnection, pk=pk, kind=SourceConnection.Kind.REGISTRY)
+    try:
+        with transaction.atomic():
+            audit.record(request, "connection.delete", target=item, detail={"kind": item.kind, "host": item.host})
+            item.delete()
+    except ProtectedError:
+        messages.error(request, "This registry is used by a service. Choose another registry on that service first.")
+    else:
+        messages.success(request, "Registry connection removed.")
+    return redirect("deployments:connections")
+
+
 def _connection_form(request, form, heading):
     response = render(request, "deployments/form.html", {"form": form, "heading": heading})
     response["Cache-Control"] = "no-store"
@@ -167,7 +199,9 @@ def _kind_label(kind):
 
 
 @staff_required
+@never_cache
 @require_http_methods(["GET", "POST"])
+@sensitive_post_parameters()
 def edit(request, pk=None, env_id=None, kind=None):
     app = get_object_or_404(Application, pk=pk) if pk is not None else None
     if app:
@@ -178,14 +212,30 @@ def edit(request, pk=None, env_id=None, kind=None):
     label = _kind_label(kind)
     initial = {}
     if not app and kind == SourceConnection.Kind.GIT:
-        selected = request.GET.get("connection", "")
-        if selected.isascii() and selected.isdecimal() and len(selected) < 19:
-            initial["connection"] = selected
+        for field in ("connection", "build_registry"):
+            selected = request.GET.get(field, "")
+            if selected.isascii() and selected.isdecimal() and len(selected) < 19:
+                initial[field] = selected
     form = ApplicationForm(
         request.POST if request.method == "POST" else None, instance=app, scope=scope, kind=kind,
         initial=initial,
     )
-    if request.method == "POST" and form.is_valid():
+    mounts = variables = secrets = None
+    if not app:
+        mounts = MountFormSet(request.POST if "mounts-TOTAL_FORMS" in request.POST else None, prefix="mounts")
+        variables = VariablesFormSet(
+            request.POST if "variables-TOTAL_FORMS" in request.POST else None, prefix="variables",
+        )
+        secrets = SwarmSecretsForm(request.POST if "secrets-names" in request.POST else None, prefix="secrets")
+    if request.method == "POST" and all(
+        item.is_valid() for item in (form, mounts, variables, secrets) if item is not None and item.is_bound
+    ):
+        if mounts is not None and mounts.is_bound:
+            form.instance.volumes = mounts.mounts
+        if variables is not None and variables.is_bound:
+            form.instance.environment = variables.variables
+        if secrets is not None and secrets.is_bound:
+            form.instance.secret_names = secrets.cleaned_data["names"]
         try:
             with transaction.atomic():
                 item = form.save()
@@ -202,34 +252,81 @@ def edit(request, pk=None, env_id=None, kind=None):
     return render(request, "deployments/form.html", {
         "form": form, "app": app, "scope": scope, "kind": kind,
         "heading": f"Edit {app.slug}" if app else f"New service · {label}",
-        "needs_build_registry": kind == SourceConnection.Kind.GIT and not settings.REGISTRY_HOST,
+        "needs_build_registry": kind == SourceConnection.Kind.GIT and not settings.REGISTRY_HOST
+        and not form.fields["build_registry"].queryset.exists(),
         "oauth_accounts": form.oauth_accounts,
+        "mounts": mounts, "variables": variables, "secrets": secrets,
     })
 
 
 @staff_required
 @require_http_methods(["GET", "POST"])
+def health_checks(request, pk):
+    app = get_object_or_404(Application.objects.select_related("scope__project"), pk=pk)
+    form = HealthcheckForm(request.POST if request.method == "POST" else None, instance=app)
+    if request.method == "POST" and form.is_valid():
+        form.save(commit=False).save(update_fields=[*HEALTH_FIELDS, "updated_at"])
+        audit.record(request, "service.health_check", target=app, detail={"configured": bool(app.healthcheck)})
+        messages.success(request, "Health check settings saved. Deploy the service to apply them.")
+        return redirect("deployments:health_checks", pk=pk)
+    return render(request, "deployments/health_checks.html", {"app": app, "form": form})
+
+
+@staff_required
+@require_http_methods(["GET", "POST"])
+@sensitive_post_parameters()
 def variables(request, pk):
     app = get_object_or_404(Application, pk=pk)
     mode = request.GET.get("mode", "form")
     if mode not in {"form", "text"}:
         raise Http404
     data = request.POST if request.method == "POST" else None
+    secrets = SwarmSecretsForm(data if data is not None and "secrets-names" in data else None,
+                               prefix="secrets", initial={"names": "\n".join(app.secret_names)})
     if mode == "text":
         form = TextVariablesForm(data, initial={"variables": format_dotenv(app.environment)})
     else:
         initial = [{"name": name, "value": value} for name, value in app.environment.items()]
         form = VariablesFormSet(data, initial=initial, prefix="variables")
-    if data is not None and form.is_valid():
+    if data is not None and form.is_valid() and (not secrets.is_bound or secrets.is_valid()):
         app.environment = form.cleaned_data["variables"] if mode == "text" else form.variables
-        app.save(update_fields=["environment", "updated_at"])
+        updates = ["environment", "updated_at"]
+        if secrets.is_bound:
+            app.secret_names = secrets.cleaned_data["names"]
+            updates.append("secret_names")
+        app.save(update_fields=updates)
         audit.record(request, "service.variables", target=app,
                      detail={"mode": mode, "keys": sorted(app.environment)})
         messages.success(request, "Runtime variables saved. Deploy the service to apply them.")
         return redirect("deployments:detail", pk=pk)
-    response = render(request, "deployments/variables.html", {"app": app, "form": form, "mode": mode})
+    response = render(request, "deployments/variables.html", {
+        "app": app, "form": form, "mode": mode, "secrets": secrets,
+    })
     response["Cache-Control"] = "no-store"
     return response
+
+
+@staff_required
+@require_http_methods(["GET", "POST"])
+def volumes(request, pk):
+    app = get_object_or_404(Application.objects.select_related("scope__project"), pk=pk)
+    if request.method == "POST" and request.POST.get("version") != app.updated_at.isoformat():
+        messages.error(request, "The service changed while you were editing. Review the current volumes and try again.")
+        return redirect("deployments:volumes", pk=pk)
+    mounts = MountFormSet(
+        request.POST if request.method == "POST" else None,
+        prefix="mounts", initial=mount_initial(app.volumes),
+    )
+    if request.method == "POST" and mounts.is_valid():
+        if Application.objects.filter(pk=pk, updated_at=app.updated_at).update(
+            volumes=mounts.mounts, updated_at=timezone.now(),
+        ):
+            audit.record(request, "service.volumes", target=app, detail={"mount_count": len(mounts.mounts)})
+            messages.success(request, "Volumes saved. Deploy the service to apply the changes.")
+        else:
+            messages.error(request, "The service changed while you were editing. Review the current volumes and try again.")
+        return redirect("deployments:volumes", pk=pk)
+    return render(request, "deployments/volumes.html", {"app": app, "mounts": mounts})
 
 
 @login_required

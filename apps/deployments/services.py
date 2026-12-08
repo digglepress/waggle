@@ -10,6 +10,7 @@ from django.conf import settings
 from apps.core.logs import deployment_log_path
 from apps.core.orchestration import get_orchestrator
 from apps.deployments.build_logs import run_build
+from apps.deployments.docker_settings import relative_path
 from apps.deployments.domains import (
     DomainError,
     requested_domains,
@@ -19,14 +20,17 @@ from apps.deployments.domains import (
 from apps.deployments.git_checkout import checkout
 from apps.deployments.git_oauth import GitProviderError
 from apps.deployments.models import SourceConnection
-from apps.deployments.sources import image_host, repository_host
+from apps.deployments.registry_credentials import build_environment
+from apps.deployments.sources import image_host, registry_host, registry_namespace, repository_host
 from orchestrator.errors import OrchestratorError
 from orchestrator.spec import FileRef, Healthcheck, Mount, RegistryAuth, Resources, ServiceSpec
 
 DEPLOY_FIELDS = ("image", "repository", "revision", "git_branch", "port", "replicas",
                  "memory_mb", "cpu_millicores", "healthcheck", "environment", "secret_names",
                  "connection_id", "build_target", "volumes", "health_interval", "health_timeout",
-                 "health_start_period", "health_retries")
+                 "health_start_period", "health_retries", "build_context", "dockerfile",
+                 "container_command", "container_entrypoint", "container_workdir",
+                 "container_user", "container_init", "build_registry_id")
 
 
 class DeploymentError(RuntimeError):
@@ -38,6 +42,9 @@ def snapshot(app):
         **{key: getattr(app, key) for key in DEPLOY_FIELDS},
         "domains": list(app.domains.values_list("hostname", flat=True)),
         "submodule_connection_ids": list(app.submodule_connections.values_list("pk", flat=True)),
+        "build_registry_namespace": (
+            app.build_registry.registry_namespace if app.build_registry_id else ""
+        ),
     }
 
 
@@ -48,11 +55,10 @@ def service_name(app):
 
 
 def build_image(deployment, connection=None):
-    registry = settings.REGISTRY_HOST
-    if not re.fullmatch(r"[a-z0-9][a-z0-9.-]*(?::[0-9]{1,5})?", registry):
-        raise DeploymentError("Set WAGGLE_REGISTRY_HOST to a registry hostname and optional port.")
-    name = f"{registry}/{service_name(deployment.application)}"
     source = deployment.spec
+    registry = _selected_build_registry(source)
+    destination = _build_destination(source, registry)
+    name = f"{destination}/{service_name(deployment.application)}"
     context = f"{source['repository']}#{source['revision']}"
     log_path = deployment_log_path(deployment.pk)
     with tempfile.TemporaryDirectory(prefix="waggle-build-") as temp:
@@ -67,14 +73,20 @@ def build_image(deployment, connection=None):
                                                       kind=SourceConnection.Kind.GIT)
         git_sources = ([connection] if connection else []) + list(submodules)
         build_env = None
-        if any(git_source.oauth_provider for git_source in git_sources):
+        custom_build = source.get("build_context") or source.get("dockerfile")
+        if custom_build or any(git_source.oauth_provider for git_source in git_sources):
             try:
                 directory = Path(temp) / "source"
                 checkout(directory, source["repository"], source["revision"], git_sources,
                          timeout=settings.BUILD_TIMEOUT)
             except GitProviderError as exc:
                 raise DeploymentError(str(exc)) from None
-            context = str(directory)
+            if custom_build:
+                build_directory, dockerfile = local_build_paths(directory, source)
+                context = str(build_directory)
+                command.extend(["--file", str(dockerfile)])
+            else:
+                context = str(directory)
         else:
             for index, git_source in enumerate(git_sources):
                 if git_source.credential:
@@ -85,6 +97,8 @@ def build_image(deployment, connection=None):
                     command.extend(["--secret", f"id=GIT_AUTH_TOKEN.{git_source.host},env={key}"])
         command.extend(["--", context])
         try:
+            if registry:
+                build_env = build_environment(Path(temp) / "docker-config", registry, build_env)
             run_build(command, env=build_env, log_path=log_path, timeout=settings.BUILD_TIMEOUT)
         except subprocess.TimeoutExpired:
             raise DeploymentError("Build timed out. See the build log.") from None
@@ -92,6 +106,8 @@ def build_image(deployment, connection=None):
             raise DeploymentError("Build or push failed. See the build log.") from None
         except OSError:
             raise DeploymentError("Could not start Docker buildx or open the build log.") from None
+        except (ValueError, TypeError, AttributeError):
+            raise DeploymentError("Could not read the worker’s Docker configuration.") from None
         try:
             digest = json.loads(metadata.read_text(encoding="utf-8"))["containerimage.digest"]
         except (OSError, ValueError, KeyError, TypeError):
@@ -99,6 +115,20 @@ def build_image(deployment, connection=None):
         if not isinstance(digest, str) or not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
             raise DeploymentError("Buildx did not return a valid image digest.")
         return f"{name}@{digest}"
+
+
+def local_build_paths(checkout_root, source):
+    try:
+        root = checkout_root.resolve()
+        directory = (root / relative_path(source.get("build_context") or ".")).resolve()
+        dockerfile = (directory / relative_path(source.get("dockerfile") or "Dockerfile")).resolve()
+    except (ValueError, OSError, RuntimeError) as exc:
+        raise DeploymentError("The Docker build paths could not be resolved.") from exc
+    if not directory.is_relative_to(root) or not directory.is_dir():
+        raise DeploymentError("The Docker build directory does not exist inside the repository.")
+    if not dockerfile.is_relative_to(directory) or not dockerfile.is_file():
+        raise DeploymentError("The Dockerfile does not exist inside the build directory.")
+    return directory, dockerfile
 
 
 def make_spec(deployment, image, registry_auth=None):
@@ -128,6 +158,11 @@ def make_spec(deployment, image, registry_auth=None):
     health = values.get("healthcheck")
     return ServiceSpec(
         name=name, image=image, replicas=values["replicas"], env=values["environment"],
+        command=values.get("container_entrypoint") or None,
+        args=values.get("container_command") or None,
+        working_dir=values.get("container_workdir") or None,
+        user=values.get("container_user") or None,
+        init=values.get("container_init", False),
         labels=labels, networks=(settings.PROXY_NETWORK,),
         container_labels={"waggle.managed": "true"},
         secrets=tuple(FileRef(name=secret) for secret in values["secret_names"]),
@@ -137,11 +172,19 @@ def make_spec(deployment, image, registry_auth=None):
             timeout_s=values.get("health_timeout", 5), start_period_s=values.get("health_start_period", 10),
             retries=values.get("health_retries", 3),
         ) if health else None,
-        mounts=tuple(Mount(
-            source=f"{name}-{volume['name']}", target=volume["target"],
-            read_only=volume.get("read_only", False),
-        ) for volume in values.get("volumes", [])),
+        mounts=tuple(_service_mount(name, volume) for volume in values.get("volumes", [])),
         registry_auth=registry_auth,
+    )
+
+
+def _service_mount(name, volume):
+    typed = volume.get("schema") == 1
+    mount_type = volume["type"] if typed else "volume"
+    source = f"{name}-{volume['name']}" if mount_type == "volume" else volume.get("source", "")
+    return Mount(
+        source=source, target=volume["target"], type=mount_type,
+        read_only=volume.get("read_only", False), volume_driver=volume.get("driver", "") if typed else "",
+        tmpfs_size_mb=volume.get("size_mb") if typed else None,
     )
 
 
@@ -161,7 +204,7 @@ def deploy(deployment, *, resolved_image=None, on_converge=None, on_progress=Non
         ) else None
     else:
         image = resolved_image or build_image(deployment, connection)
-        auth = _built_image_auth()
+        auth = _built_image_auth(values, image)
     spec = make_spec(deployment, image, auth)
     # Recheck after a build; a domain may have been edited while it ran.
     if not values["image"] and domains:
@@ -209,21 +252,50 @@ def _await_convergence(orchestrator, service_id, replicas, *, updating, on_progr
     raise DeploymentError(f"Deployment did not converge ({reason}).")
 
 
-def _built_image_auth():
-    """Swarm pull credentials for the registry Waggle pushes builds to.
-
-    Buildx pushes with the worker's Docker config; Swarm needs the same
-    credential separately when it pulls the image on a worker node.
-    """
-    host = settings.REGISTRY_HOST
-    if not host:
+def _selected_build_registry(source):
+    if not source.get("build_registry_id"):
         return None
     connection = SourceConnection.objects.filter(
-        kind=SourceConnection.Kind.REGISTRY, host=host,
-    ).exclude(credential="").first()
-    if not connection:
-        return None
-    return RegistryAuth(connection.host, connection.username, connection.credential)
+        pk=source["build_registry_id"], kind=SourceConnection.Kind.REGISTRY,
+    ).first()
+    if connection is None:
+        raise DeploymentError("The selected build registry was removed. Choose a saved registry.")
+    return connection
+
+
+def _build_destination(source, registry):
+    host = registry.host if registry else settings.REGISTRY_HOST
+    if not host:
+        raise DeploymentError("Choose a build registry in this service’s configuration before deploying.")
+    try:
+        host = registry_host(host)
+        if image_host(f"{host}/waggle") != host:
+            raise ValueError("Use a fully qualified registry hostname or include a port.")
+        namespace = ""
+        if registry:
+            namespace = source.get("build_registry_namespace", registry.registry_namespace)
+            if host == "docker.io":
+                namespace = namespace or registry.username.lower()
+                if not namespace:
+                    raise ValueError("Set an image namespace or account username for Docker Hub.")
+            registry_namespace(namespace)
+    except ValueError as exc:
+        raise DeploymentError(str(exc)) from None
+    return f"{host}/{namespace}" if namespace else host
+
+
+def _built_image_auth(source, image):
+    host = image_host(image)
+    connection = _selected_build_registry(source)
+    if connection and host != connection.host:
+        raise DeploymentError("The built image does not match the selected registry.")
+    if connection is None and host == settings.REGISTRY_HOST:
+        connection = SourceConnection.objects.filter(
+            kind=SourceConnection.Kind.REGISTRY, host=host,
+        ).exclude(credential="").first()
+    return RegistryAuth(connection.host, connection.username, connection.credential) if (
+        connection and connection.credential
+    ) else None
 
 
 def _deployment_connection(deployment):

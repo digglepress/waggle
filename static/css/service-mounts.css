@@ -1,0 +1,32 @@
+.volume-row {
+  min-inline-size: 0;
+  margin: 0;
+  padding: .875rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.volume-row legend {
+  padding-inline: .375rem;
+  font-weight: 600;
+}
+
+.volume-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin-top: .75rem;
+}
+
+.volume-actions label {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  gap: .5rem;
+}
+
+.volume-actions input { accent-color: var(--accent); }
+[data-volume-add], [data-volume-remove] { min-height: 44px; }
+[data-volume-formset] [hidden] { display: none; }

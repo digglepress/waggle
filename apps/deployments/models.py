@@ -47,6 +47,7 @@ class SourceConnection(TimeStampedModel):
     host = models.CharField(max_length=260)
     username = models.CharField(max_length=150, blank=True)
     credential = EncryptedTextField(blank=True)
+    registry_namespace = models.CharField(max_length=180, blank=True)
     oauth_provider = models.CharField(max_length=16, blank=True)
     oauth_account = models.CharField(max_length=128, blank=True)
     oauth_redirect_uri = models.URLField(max_length=500, blank=True)
@@ -90,6 +91,9 @@ class TerminalAccess(models.Model):
 class Application(TimeStampedModel):
     scope = models.ForeignKey(Environment, on_delete=models.PROTECT, related_name="services")
     connection = models.ForeignKey(SourceConnection, null=True, blank=True, on_delete=models.PROTECT)
+    build_registry = models.ForeignKey(
+        SourceConnection, null=True, blank=True, on_delete=models.PROTECT, related_name="build_services",
+    )
     legacy_service_name = models.BooleanField(default=False, editable=False)
     slug = models.SlugField(
         max_length=40,
@@ -100,6 +104,13 @@ class Application(TimeStampedModel):
     revision = models.CharField(max_length=40, blank=True)
     git_branch = models.CharField(max_length=255, blank=True)
     build_target = models.CharField(max_length=100, blank=True)
+    build_context = models.CharField(max_length=300, blank=True)
+    dockerfile = models.CharField(max_length=300, blank=True)
+    container_command = models.JSONField(null=True, blank=True)
+    container_entrypoint = models.JSONField(null=True, blank=True)
+    container_workdir = models.CharField(max_length=300, blank=True)
+    container_user = models.CharField(max_length=100, blank=True)
+    container_init = models.BooleanField(default=False)
     submodule_connections = models.ManyToManyField(SourceConnection, blank=True, related_name="+")
     port = models.PositiveIntegerField(
         default=8080, validators=[MinValueValidator(1), MaxValueValidator(65535)]

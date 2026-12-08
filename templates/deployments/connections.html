@@ -7,7 +7,7 @@
     {% include "deployments/breadcrumb.html" %}
   </div>
 
-  <c-page-header title="Registry Connections" subtitle="Manage authentication for private Docker registries.">
+  <c-page-header title="Registry Connections" subtitle="Manage registries for deploying existing images and publishing Git builds.">
     <c-slot name="actions">
       <c-button href="{% url 'deployments:new_connection' 'registry' %}" variant="new"><span>+ Connect Docker registry</span></c-button>
     </c-slot>
@@ -24,10 +24,14 @@
             <a href="{% url 'deployments:edit_connection' connection.pk %}">{{ connection }}</a>
           </h3>
           <div class="card-assignee-tags">
-            <span class="badge-tag tag-web">{{ connection.get_kind_display }}</span>
+            <span class="badge-tag tag-web">{{ connection.registry_namespace|default:connection.host }}</span>
           </div>
           <div class="card-footer">
-            <c-button href="{% url 'deployments:edit_connection' connection.pk %}" size="sm" class="pl-btn-full">Edit connection</c-button>
+            <c-button href="{% url 'deployments:edit_connection' connection.pk %}" size="sm">Edit connection</c-button>
+            <form method="post" action="{% url 'deployments:remove_registry' connection.pk %}" data-confirm="Remove this Docker registry and its saved credentials?">
+              {% csrf_token %}
+              <c-button type="submit" size="sm" aria-label="Remove {{ connection.name }}">Remove</c-button>
+            </form>
           </div>
         </c-task-card>
       {% empty %}

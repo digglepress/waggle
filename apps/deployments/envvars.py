@@ -6,6 +6,7 @@ import re
 from django import forms
 
 NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+SECRET_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,63}")
 PLAIN_VALUE = re.compile(r"""[^\s#'"\\]*""")
 MAX_VARIABLES = 200
 
@@ -70,6 +71,20 @@ class TextVariablesForm(forms.Form):
             return parse_dotenv(self.cleaned_data["variables"])
         except ValueError as exc:
             raise forms.ValidationError(str(exc)) from exc
+
+
+class SwarmSecretsForm(forms.Form):
+    names = forms.CharField(
+        label="Swarm secrets", required=False, max_length=16384,
+        help_text="Enter existing Swarm secret names, one per line. Waggle mounts them as files under /run/secrets.",
+        widget=forms.Textarea(attrs={"class": "input mono", "rows": 3, "placeholder": "db-password"}),
+    )
+
+    def clean_names(self):
+        names = list(dict.fromkeys(self.cleaned_data["names"].split()))
+        if any(not SECRET_NAME.fullmatch(name) for name in names):
+            raise forms.ValidationError("Enter existing secret names using letters, numbers, periods, underscores or hyphens.")
+        return names
 
 
 class VariableForm(forms.Form):

@@ -79,6 +79,10 @@ def _mount(mount) -> dict[str, Any]:
     }
     if mount.source:
         payload["Source"] = mount.source
+    if mount.type == "volume" and mount.volume_driver:
+        payload["VolumeOptions"] = {"DriverConfig": {"Name": mount.volume_driver}}
+    if mount.type == "tmpfs" and mount.tmpfs_size_mb is not None:
+        payload["TmpfsOptions"] = {"SizeBytes": to_bytes(mount.tmpfs_size_mb)}
     return payload
 
 

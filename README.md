@@ -263,7 +263,15 @@ GitHub OAuth apps request the `repo` scope for private repositories, which also 
 
 Client secrets, access tokens, and refresh tokens are encrypted in the database. In **Connected accounts**, **Remove** clears that account's saved tokens from Waggle. Reconnect the same provider account to restore access for services that reference it. Existing environment-configured clients still work until an owner saves credentials for that provider on the page.
 
-In **New service → Git provider**, pick a connected account, a repository with a root Dockerfile, and a branch. Each deploy resolves that branch to an immutable commit and pushes the image to `WAGGLE_REGISTRY_HOST`. Manual HTTPS connections with pinned commits remain available under Git Integrations.
+In **Resources → Registry Connections**, add a registry and its optional credentials and image namespace. In **New service → Git provider**, pick a connected account, a repository, a branch, and a **Build registry**. Each deploy resolves the branch to an immutable commit, pushes to the saved registry, and gives Swarm the credentials it needs to pull. Manual HTTPS connections with pinned commits remain available under Git Integrations.
+
+Open **Docker settings** when creating or editing a service. Git services build from the repository root using `Dockerfile` by default. Set **Build directory** to build from a subdirectory, or **Dockerfile path** to use a different file relative to that directory. Both Git and registry services can override the command, entrypoint, container working directory, user, and init setting. Command and entrypoint accept quoted arguments or a JSON array. To run shell syntax explicitly, use an array such as `["sh", "-c", "echo ready && exec ./app"]`.
+
+Set the service’s initial health check in the **Health checks** section during creation. After saving, use the service’s **Health checks** tab. Deploy the service to apply changes.
+
+Add mounts in the **Volumes** section during creation or the service’s **Volumes** tab afterward. Named volumes retain their service-scoped names and can use a Docker volume driver. Bind mount paths must exist on every eligible Swarm node. Temporary memory mounts can have a size limit. Removing a mount edits the service configuration and leaves stored data intact.
+
+Set runtime environment variables and attach existing Swarm secrets during creation or from **Environment Variables**. Waggle stores variable values encrypted. Swarm secrets are mounted as files in `/run/secrets`. Deploy the service after changing either setting.
 
 ### `deploy/install.sh` Flags
 

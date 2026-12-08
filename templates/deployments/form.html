@@ -1,7 +1,10 @@
 {% extends "base.html" %}
 {% load static %}
 {% block title %}{{ heading }} · {{ app_name }}{% endblock %}
-{% block extra_head %}{% if kind == 'git' %}<link rel="stylesheet" href="{% static 'css/git-source.css' %}">{% endif %}{% endblock %}
+{% block extra_head %}
+  {% if kind %}<link rel="stylesheet" href="{% static 'css/git-source.css' %}">{% endif %}
+  {% if mounts %}<link rel="stylesheet" href="{% static 'css/service-mounts.css' %}">{% endif %}
+{% endblock %}
 
 {% block content %}
 <div class="waggle-page pl-page">
@@ -19,7 +22,7 @@
   {% endif %}
 
   {% if needs_build_registry %}
-    <c-alert tone="warning" class="pl-alert--spaced">You can save this service now. Set <code>WAGGLE_REGISTRY_HOST</code> before deploying it.</c-alert>
+    <c-alert tone="warning" class="pl-alert--spaced">You can save this service now. Add a registry to deploy images built from Git.</c-alert>
   {% endif %}
 
   <c-card title="Service configuration">
@@ -66,23 +69,73 @@
           <c-field :field="form.slug" />
           <c-field :field="form.port" />
           <c-field :field="form.replicas" />
+          <div>
+            <c-field :field="form.build_registry" />
+            <a class="link" href="{% url 'deployments:new_connection' 'registry' %}{% if not app %}?environment={{ scope.pk }}&amp;for=build{% endif %}">Add a Docker registry</a>
+          </div>
         </div>
         <details class="git-advanced"{% if form.errors %} open{% endif %}>
-          <summary>Build and runtime options</summary>
+          <summary>Resources and tags</summary>
           <div class="grid-2">
-            {% for field in form %}
-              {% if field.name != 'connection' and field.name != 'repository' and field.name != 'revision' and field.name != 'git_branch' and field.name != 'slug' and field.name != 'port' and field.name != 'replicas' %}
-                <c-field :field="field" />
-              {% endif %}
-            {% endfor %}
+            {% for field in form.service_fields %}<c-field :field="field" />{% endfor %}
           </div>
         </details>
       {% else %}
         <div class="grid-2">
-          {% for field in form %}
-            <c-field :field="field" :span="field.name == 'command' or field.name == 'image'" />
-          {% endfor %}
+          {% if kind %}
+            {% for field in form.service_fields %}<c-field :field="field" :span="field.name == 'image'" />{% endfor %}
+          {% else %}
+            {% for field in form %}<c-field :field="field" />{% endfor %}
+          {% endif %}
         </div>
+      {% endif %}
+      {% if kind %}
+        <details class="git-advanced service-docker-settings"{% if form.errors %} open{% endif %}>
+          <summary>Docker settings</summary>
+          {% if kind == 'git' %}
+            <fieldset class="service-docker-group">
+              <legend>Build from Git</legend>
+              <div class="grid-2">
+                {% for field in form.docker_build_fields %}<c-field :field="field" />{% endfor %}
+              </div>
+            </fieldset>
+          {% endif %}
+          <fieldset class="service-docker-group">
+            <legend>Container runtime</legend>
+            <div class="grid-2">
+              {% for field in form.docker_runtime_fields %}
+                {% if field.name == 'container_init' %}
+                  <div>
+                    <label class="service-docker-toggle">{{ field }} <span>{{ field.label }}</span></label>
+                    <p class="muted">{{ field.help_text }}</p>
+                    {{ field.errors }}
+                  </div>
+                {% else %}
+                  <c-field :field="field" />
+                {% endif %}
+              {% endfor %}
+            </div>
+          </fieldset>
+        </details>
+      {% endif %}
+      {% if form.health_fields %}
+        <fieldset class="service-docker-group">
+          <legend>Health checks</legend>
+          {% include "deployments/health_fields.html" with fields=form.health_fields %}
+        </fieldset>
+      {% endif %}
+      {% if mounts %}
+        <fieldset class="service-docker-group">
+          <legend>Volumes</legend>
+          {% include "deployments/volume_formset.html" %}
+        </fieldset>
+      {% endif %}
+      {% if variables %}
+        <fieldset class="service-docker-group">
+          <legend>Environment variables</legend>
+          {% include "deployments/variable_formset.html" %}
+          <c-field :field="secrets.names" />
+        </fieldset>
       {% endif %}
       <c-form-actions>
         {% if kind == 'git' %}
@@ -100,4 +153,8 @@
   </c-card>
 </div>
 {% endblock %}
-{% block scripts %}{% if kind == 'git' %}<script src="{% static 'js/git-source.js' %}" defer></script>{% endif %}{% endblock %}
+{% block scripts %}
+  {% if kind == 'git' %}<script src="{% static 'js/git-source.js' %}" defer></script>{% endif %}
+  {% if mounts %}<script src="{% static 'js/service-mounts.js' %}" defer></script>{% endif %}
+  {% if variables %}<script src="{% static 'js/variable-rows.js' %}" defer></script>{% endif %}
+{% endblock %}

@@ -5,6 +5,7 @@ from urllib.parse import urlsplit
 
 HOST = re.compile(r"[a-z0-9]+(?:[.-][a-z0-9]+)*(?::[0-9]{1,5})?")
 IMAGE = re.compile(r"[a-zA-Z0-9][a-zA-Z0-9._:/@-]*")
+NAMESPACE_PART = re.compile(r"[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*")
 
 
 def source_host(value):
@@ -19,6 +20,12 @@ def source_host(value):
 def registry_host(value):
     host = source_host(value)
     return "docker.io" if host in {"index.docker.io", "registry-1.docker.io"} else host
+
+
+def registry_namespace(value):
+    if value and not all(NAMESPACE_PART.fullmatch(part) for part in value.split("/")):
+        raise ValueError("Enter a lowercase repository namespace, such as acme or team/project.")
+    return value
 
 
 def image_host(image):

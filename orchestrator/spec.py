@@ -49,6 +49,8 @@ class Mount:
     source: str = ""
     type: str = "volume"
     read_only: bool = False
+    volume_driver: str = ""
+    tmpfs_size_mb: int | None = None
 
     def __post_init__(self) -> None:
         if not self.target:

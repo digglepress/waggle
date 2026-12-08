@@ -1,0 +1,11 @@
+<div class="stack" data-volume-formset>
+  {{ mounts.management_form }}
+  {{ mounts.non_form_errors }}
+  <p class="muted" data-volume-empty{% if mounts.forms %} hidden{% endif %}>No volumes attached.</p>
+  <div class="stack" data-volume-rows>
+    {% for row in mounts %}{% include "deployments/volume_row.html" %}{% endfor %}
+  </div>
+  <template data-volume-template>{% include "deployments/volume_row.html" with row=mounts.empty_form %}</template>
+  <button type="button" class="btn" data-volume-add>Add volume</button>
+  <noscript>Enable JavaScript to add or remove mounts.</noscript>
+</div>
