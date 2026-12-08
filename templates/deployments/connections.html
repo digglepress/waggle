@@ -1,7 +1,5 @@
 {% extends "base.html" %}
-{% load static %}
-{% block title %}Source Connections · {{ app_name }}{% endblock %}
-{% block extra_head %}<link rel="stylesheet" href="{% static 'css/git-source.css' %}">{% endblock %}
+{% block title %}Registry Connections · {{ app_name }}{% endblock %}
 
 {% block content %}
 <div class="waggle-page pl-page">
@@ -9,14 +7,13 @@
     {% include "deployments/breadcrumb.html" %}
   </div>
 
-  <c-page-header title="Source Connections" subtitle="Manage authentication for Git providers and private Docker registries.">
+  <c-page-header title="Registry Connections" subtitle="Manage authentication for private Docker registries.">
     <c-slot name="actions">
       <c-button href="{% url 'deployments:new_connection' 'registry' %}" variant="new"><span>+ Connect Docker registry</span></c-button>
     </c-slot>
   </c-page-header>
 
-  {% include "deployments/git_providers.html" %}
-  <c-card title="Configured Providers">
+  <c-card title="Configured registries">
     <div class="projects-cards-grid">
       {% for connection in connections %}
         <c-task-card>
@@ -24,25 +21,17 @@
             <span class="client-name">{{ connection.get_kind_display }}</span>
           </div>
           <h3 class="card-title">
-            {% if connection.oauth_provider %}{{ connection }}
-            {% else %}<a href="{% url 'deployments:edit_connection' connection.pk %}">{{ connection }}</a>{% endif %}
+            <a href="{% url 'deployments:edit_connection' connection.pk %}">{{ connection }}</a>
           </h3>
           <div class="card-assignee-tags">
             <span class="badge-tag tag-web">{{ connection.get_kind_display }}</span>
           </div>
           <div class="card-footer">
-            {% if connection.oauth_provider %}
-              <form method="post" action="{% url 'deployments:git_disconnect' connection.pk %}" data-confirm="Disconnect this account? Services linked to it may fail to deploy until it is reconnected.">
-                {% csrf_token %}
-                <c-button type="submit" size="sm">Disconnect</c-button>
-              </form>
-            {% else %}
-              <c-button href="{% url 'deployments:edit_connection' connection.pk %}" size="sm" class="pl-btn-full">Edit connection</c-button>
-            {% endif %}
+            <c-button href="{% url 'deployments:edit_connection' connection.pk %}" size="sm" class="pl-btn-full">Edit connection</c-button>
           </div>
         </c-task-card>
       {% empty %}
-        <c-empty-state class="span-all" title="No sources connected yet." message="Connect a Git provider or Docker registry to deploy private images and repositories." />
+        <c-empty-state class="span-all" title="No registries connected yet" message="Connect a Docker registry to deploy private images." />
       {% endfor %}
     </div>
   </c-card>

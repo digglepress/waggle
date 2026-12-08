@@ -70,7 +70,7 @@
           </c-nav-item>
 
           {% if user.is_authenticated %}
-            <c-nav-item href="{% url 'deployments:index' %}" label="Projects" :active="{% if request.resolver_match.app_name == 'deployments' and request.resolver_match.url_name != 'notifications' and request.resolver_match.url_name != 'connections' %}True{% else %}False{% endif %}">
+            <c-nav-item href="{% url 'deployments:index' %}" label="Projects" :active="{% if request.resolver_match.app_name == 'deployments' and request.resolver_match.url_name != 'notifications' and request.resolver_match.url_name != 'connections' and request.resolver_match.url_name != 'git_integrations' and request.resolver_match.url_name != 'git_setup' %}True{% else %}False{% endif %}">
               <c-slot name="icon">
                 <svg class="nav-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <rect width="8" height="4" x="8" y="2" rx="1" ry="1"/>
@@ -165,11 +165,17 @@
             </div>
           </div>
           <div class="sidebar-section-list">
+            <a class="section-item" href="{% url 'deployments:git_integrations' %}"{% if request.resolver_match.url_name == 'git_integrations' or request.resolver_match.url_name == 'git_setup' %} aria-current="page"{% endif %}>
+              <svg class="folder-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10m0-4h6a6 6 0 0 0 6-4"/>
+              </svg>
+              <span>Git Integrations</span>
+            </a>
             <a class="section-item" href="{% url 'deployments:connections' %}">
               <svg class="folder-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>
               </svg>
-              <span>Connections</span>
+              <span>Registry Connections</span>
             </a>
             <a class="section-item" href="{% url 'servers:keys' %}">
               <svg class="folder-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">

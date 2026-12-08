@@ -22,19 +22,12 @@
     <c-alert tone="warning" class="pl-alert--spaced">You can save this service now. Set <code>WAGGLE_REGISTRY_HOST</code> before deploying it.</c-alert>
   {% endif %}
 
-  {% if kind == 'git' and not app %}
-    {% if oauth_accounts %}
-      <details class="git-provider-disclosure">
-        <summary>Connect another Git account</summary>
-        {% include "deployments/git_providers.html" with git_environment=scope.pk %}
-      </details>
-    {% else %}
-      {% include "deployments/git_providers.html" with git_environment=scope.pk %}
-    {% endif %}
-  {% endif %}
-
   <c-card title="Service configuration">
-    {% if kind and kind != 'git' and not app %}
+    {% if kind == 'git' %}
+      <c-slot name="actions">
+        <a class="link" href="{% url 'deployments:git_integrations' %}{% if not app %}?environment={{ scope.pk }}{% endif %}">Manage Git integrations</a>
+      </c-slot>
+    {% elif kind and not app %}
       <c-slot name="actions">
         <a class="link" href="{% url 'deployments:new_connection' kind %}{% if not app %}?environment={{ scope.pk }}{% endif %}">
           + Add source connection

@@ -13,7 +13,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from apps.core.fields import PREFIX
-from apps.deployments.models import SourceConnection
+from apps.deployments.models import GitOAuthClient, SourceConnection
 from apps.deployments.sources import repository_host
 
 SHA = re.compile(r"[0-9a-fA-F]{40}")
@@ -49,12 +49,18 @@ PROVIDERS = {
 
 
 def client(provider):
+    entry = GitOAuthClient.objects.filter(provider=provider).first()
+    if entry:
+        return entry.client_id, entry.client_secret
+    # Older installs can keep using their original client until an owner saves one here.
     return settings.GIT_OAUTH_CLIENTS.get(provider, ("", ""))
 
 
 def provider_options():
+    configured = set(GitOAuthClient.objects.values_list("provider", flat=True))
     return [
-        {"id": key, "name": provider.name, "enabled": all(client(key))}
+        {"id": key, "name": provider.name,
+         "enabled": key in configured or all(settings.GIT_OAUTH_CLIENTS.get(key, ("", "")))}
         for key, provider in PROVIDERS.items()
     ]
 

@@ -5,12 +5,20 @@ from unittest.mock import patch
 from urllib.parse import parse_qs, urlsplit
 
 from django.contrib.auth import get_user_model
+from django.db import connection
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
 from apps.deployments import git_oauth
-from apps.deployments.models import Application, Deployment, Environment, Project, SourceConnection
+from apps.deployments.models import (
+    Application,
+    Deployment,
+    Environment,
+    GitOAuthClient,
+    Project,
+    SourceConnection,
+)
 from apps.deployments.queueing import queue_deployment
 from apps.deployments.services import build_image
 
@@ -134,3 +142,50 @@ class GitOAuthTests(TestCase):
                 patch("apps.deployments.services.run_build", side_effect=fake_build):
             build_image(deployment, source)
         self.assertEqual(checkout.call_args.args[1:4], (self.repo, "a" * 40, [source]))
+
+    @override_settings(GIT_OAUTH_CLIENTS={})
+    def test_owner_can_configure_a_provider_without_environment_credentials(self):
+        owner = get_user_model().objects.create_superuser("owner")
+        self.client.force_login(owner)
+        page = reverse("deployments:git_integrations")
+        self.assertContains(self.client.get(page), "Add GitHub")
+        connect = reverse("deployments:git_connect", args=["github"])
+        setup = reverse("deployments:git_setup", args=["github"])
+        self.assertRedirects(self.client.post(connect), setup)
+        self.assertContains(self.client.get(setup), "/apps/connections/git/github/callback/")
+
+        response = self.client.post(setup, {"client_id": "database-id", "client_secret": "database-secret"})
+        query = parse_qs(urlsplit(response["Location"]).query)
+        self.assertEqual(query["client_id"], ["database-id"])
+        self.assertEqual(GitOAuthClient.objects.get(provider="github").client_secret, "database-secret")
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT client_secret FROM deployments_gitoauthclient")
+            self.assertTrue(cursor.fetchone()[0].startswith("enc:v1:"))
+        self.assertNotContains(self.client.get(setup), "database-secret")
+        self.assertIn("github.com/login/oauth/authorize", self.client.post(connect)["Location"])
+
+    def test_operator_cannot_manage_oauth_client_secrets(self):
+        url = reverse("deployments:git_setup", args=["github"])
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.assertEqual(self.client.post(url, {"client_id": "id", "client_secret": "secret"}).status_code, 403)
+        self.assertFalse(GitOAuthClient.objects.exists())
+
+    def test_removal_clears_one_accounts_tokens_and_preserves_other_accounts(self):
+        first = self.connection()
+        first.oauth_refresh_token = "refresh-token"
+        first.save()
+        other = SourceConnection.objects.create(
+            name="GitLab · other", kind="git", host="gitlab.com", oauth_provider="gitlab",
+            oauth_account="123", credential="other-token",
+        )
+        app = Application.objects.create(scope=self.environment, slug="product", connection=first)
+        page = reverse("deployments:git_integrations")
+        self.assertContains(self.client.get(page), first.name)
+        remove = reverse("deployments:git_disconnect", args=[first.pk])
+        self.assertRedirects(self.client.post(remove), page)
+        self.assertNotContains(self.client.get(page), first.name)
+        self.assertContains(self.client.get(page), other.name)
+        first.refresh_from_db()
+        app.refresh_from_db()
+        self.assertEqual((first.credential, first.oauth_refresh_token), ("", ""))
+        self.assertEqual(app.connection_id, first.pk)

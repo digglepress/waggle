@@ -2,6 +2,7 @@ import re
 from pathlib import PurePosixPath
 
 from django import forms
+from django.db.models import Q
 from django.utils.text import slugify
 
 from apps.core.fields import PREFIX
@@ -129,11 +130,17 @@ class ApplicationForm(StyledForm, forms.ModelForm):
         self.scope = scope
         self.kind = kind
         self.instance.scope = scope
-        self.fields["connection"].queryset = SourceConnection.objects.filter(kind=kind).defer("credential")
+        choices = SourceConnection.objects.filter(kind=kind).defer("credential")
+        if kind == SourceConnection.Kind.GIT:
+            choices = choices.filter(Q(oauth_provider="") | ~Q(credential="") | Q(pk=self.instance.connection_id))
+        self.fields["connection"].queryset = choices
         self.fields["connection"].required = True
         self.oauth_accounts = {}
+        submodule_choices = Q(oauth_provider="") | ~Q(credential="")
+        if self.instance.pk:
+            submodule_choices |= Q(pk__in=self.instance.submodule_connections.values("pk"))
         self.fields["submodule_connections"].queryset = SourceConnection.objects.filter(
-            kind=SourceConnection.Kind.GIT,
+            submodule_choices, kind=SourceConnection.Kind.GIT,
         ).defer("credential")
         for field, default in HEALTH_DEFAULTS.items():
             self.fields[field].required = False

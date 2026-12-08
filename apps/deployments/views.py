@@ -5,6 +5,7 @@ from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.views.decorators.http import require_http_methods, require_POST
@@ -110,8 +111,7 @@ def choose_source(request, env_id):
 @staff_required
 def connections(request):
     return render(request, "deployments/connections.html", {
-        "connections": SourceConnection.objects.defer("credential"),
-        "git_providers": git_oauth.provider_options(),
+        "connections": SourceConnection.objects.filter(kind=SourceConnection.Kind.REGISTRY).defer("credential"),
     })
 
 
@@ -120,9 +120,7 @@ def connections(request):
 def new_connection(request, kind):
     label = _kind_label(kind)
     if kind == SourceConnection.Kind.GIT and request.method == "GET" and not request.GET.get("manual"):
-        return render(request, "deployments/connect_git.html", {
-            "git_providers": git_oauth.provider_options(), "environment": request.GET.get("environment", ""),
-        })
+        return redirect(reverse("deployments:git_integrations", query={"environment": request.GET.get("environment", "")}))
     form = ConnectionForm(request.POST if request.method == "POST" else None, kind=kind)
     if request.method == "POST" and form.is_valid():
         item = form.save()
@@ -131,7 +129,7 @@ def new_connection(request, kind):
         env = request.GET.get("environment", "")
         if env.isascii() and env.isdecimal() and len(env) < 19 and Environment.objects.filter(pk=env).exists():
             return redirect("deployments:new", env_id=env, kind=kind)
-        return redirect("deployments:connections")
+        return redirect("deployments:git_integrations" if kind == SourceConnection.Kind.GIT else "deployments:connections")
     return _connection_form(request, form, f"Connect {label}")
 
 
@@ -140,7 +138,7 @@ def new_connection(request, kind):
 def edit_connection(request, pk):
     item = get_object_or_404(SourceConnection, pk=pk)
     if item.oauth_provider:
-        return redirect("deployments:connections")
+        return redirect("deployments:git_integrations")
     form = ConnectionForm(
         request.POST if request.method == "POST" else None, kind=item.kind, instance=item,
     )
@@ -149,7 +147,9 @@ def edit_connection(request, pk):
         audit.record(request, "connection.update", target=item,
                      detail={"kind": item.kind, "host": item.host})
         messages.success(request, "Source connection saved.")
-        return redirect("deployments:connections")
+        return redirect(
+            "deployments:git_integrations" if item.kind == SourceConnection.Kind.GIT else "deployments:connections",
+        )
     return _connection_form(request, form, f"Edit {item.get_kind_display()}")
 
 
@@ -203,7 +203,6 @@ def edit(request, pk=None, env_id=None, kind=None):
         "form": form, "app": app, "scope": scope, "kind": kind,
         "heading": f"Edit {app.slug}" if app else f"New service · {label}",
         "needs_build_registry": kind == SourceConnection.Kind.GIT and not settings.REGISTRY_HOST,
-        "git_providers": git_oauth.provider_options() if kind == SourceConnection.Kind.GIT else [],
         "oauth_accounts": form.oauth_accounts,
     })
 

@@ -31,6 +31,12 @@ class Environment(TimeStampedModel):
         return self.name
 
 
+class GitOAuthClient(TimeStampedModel):
+    provider = models.CharField(max_length=16, unique=True)
+    client_id = models.CharField(max_length=255)
+    client_secret = EncryptedTextField()
+
+
 class SourceConnection(TimeStampedModel):
     class Kind(models.TextChoices):
         GIT = "git", "Git provider"

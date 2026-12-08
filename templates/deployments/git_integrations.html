@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Git Integrations · {{ app_name }}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/git-source.css' %}">{% endblock %}
+{% block content %}
+<div class="waggle-page pl-page">
+  <c-page-header title="Git Integrations" subtitle="Connect Git accounts to choose repositories and branches when deploying a service.">
+    {% if environment %}
+      <c-slot name="actions">
+        <c-button href="{% url 'deployments:new' environment 'git' %}">Back to service setup</c-button>
+      </c-slot>
+    {% endif %}
+  </c-page-header>
+
+  <section class="git-providers" aria-labelledby="git-providers-title">
+    <h2 id="git-providers-title">Add a provider</h2>
+    <div class="git-provider-grid">
+      {% for provider in git_providers %}
+        <div class="git-provider">
+          <strong>{{ provider.name }}</strong>
+          <form method="post" action="{% url 'deployments:git_connect' provider.id %}">
+            {% csrf_token %}
+            <input type="hidden" name="environment" value="{{ environment }}">
+            {% if provider.enabled or user.is_superuser %}
+              <c-button type="submit" variant="primary">Add {{ provider.name }}</c-button>
+            {% else %}
+              <span class="muted">A Waggle owner needs to set up OAuth.</span>
+            {% endif %}
+          </form>
+          {% if provider.enabled and user.is_superuser %}
+            <a class="link" href="{% url 'deployments:git_setup' provider.id %}{% if environment %}?environment={{ environment }}{% endif %}" aria-label="OAuth client settings for {{ provider.name }}">OAuth client settings</a>
+          {% endif %}
+        </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="git-providers" aria-labelledby="git-accounts-title">
+    <h2 id="git-accounts-title">Connected accounts</h2>
+    {% for connection in accounts %}
+      <div class="git-account">
+        <div><strong>{{ connection.name }}</strong><span class="muted">{{ connection.host }}</span></div>
+        <form method="post" action="{% url 'deployments:git_disconnect' connection.pk %}" data-confirm="Remove this Git account? Services that use it will need to reconnect before deploying again.">
+          {% csrf_token %}
+          <c-button type="submit" aria-label="Remove {{ connection.name }}">Remove</c-button>
+        </form>
+      </div>
+    {% empty %}
+      <p class="muted">No Git accounts connected yet.</p>
+    {% endfor %}
+  </section>
+
+  <section class="git-providers" aria-labelledby="git-manual-title">
+    <h2 id="git-manual-title">Manual connections</h2>
+    {% for connection in manual_connections %}
+      <div class="git-account">
+        <div><strong>{{ connection.name }}</strong><span class="muted">{{ connection.host }}</span></div>
+        <c-button href="{% url 'deployments:edit_connection' connection.pk %}">Edit connection</c-button>
+      </div>
+    {% endfor %}
+    <a class="link" href="{% url 'deployments:new_connection' 'git' %}?manual=1{% if environment %}&amp;environment={{ environment }}{% endif %}">Add a Git URL and access token</a>
+  </section>
+</div>
+{% endblock %}

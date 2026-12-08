@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}{{ provider_name }} OAuth · {{ app_name }}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/git-source.css' %}">{% endblock %}
+{% block content %}
+<div class="waggle-page pl-page">
+  <c-page-header title="{{ provider_name }} OAuth" subtitle="Register an OAuth client for this Waggle instance. Then enter the credentials issued by the provider." />
+  <section class="git-providers" aria-labelledby="git-client-title">
+    <h2 id="git-client-title">OAuth client</h2>
+    {% if provider == "github" %}
+      <p>Create an OAuth App in GitHub Developer settings. Waggle requests repository access when you connect.</p>
+    {% elif provider == "gitlab" %}
+      <p>Create a confidential GitLab application with the <code>read_api</code> and <code>read_repository</code> scopes.</p>
+    {% else %}
+      <p>Create a Bitbucket Cloud OAuth consumer with Account Read and Repositories Read permissions.</p>
+    {% endif %}
+    <dl class="git-callback">
+      <dt>Callback URL</dt>
+      <dd><code>{{ redirect_uri }}</code></dd>
+    </dl>
+    <form method="post" class="stack">
+      {% csrf_token %}
+      {{ form.non_field_errors }}
+      <div class="grid-2">
+        {% for field in form %}<c-field :field="field" />{% endfor %}
+      </div>
+      <c-form-actions>
+        <c-button type="submit" variant="primary">Save and connect</c-button>
+        <c-button href="{{ back_url }}">Cancel</c-button>
+      </c-form-actions>
+    </form>
+  </section>
+</div>
+{% endblock %}
