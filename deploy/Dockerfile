@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-FROM python:3.13-slim@sha256:e48f59cdba69a3cbd9ed2cf0f348d90d45a8d350d98134cf1070bc106ee9ed90 AS runtime
+FROM python:3.13-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -9,10 +9,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     WAGGLE_DATA_DIR=/var/lib/waggle
 
 ARG TARGETARCH=amd64
-ARG DOCKER_VERSION=27.5.1
-ARG BUILDX_VERSION=v0.20.1
+ARG DOCKER_VERSION=29.10.1
+ARG BUILDX_VERSION=v0.39.1
 
 RUN apt-get update \
+    && apt-get upgrade -y \
     && apt-get install -y --no-install-recommends ca-certificates curl git tini \
     && rm -rf /var/lib/apt/lists/*
 
@@ -36,7 +37,9 @@ RUN set -eux; \
 WORKDIR /app
 
 COPY requirements.lock ./
-RUN pip install --no-cache-dir -r requirements.lock
+RUN python -m pip install --no-cache-dir -r requirements.lock \
+    && python -m pip check \
+    && python -m pip uninstall -y pip
 
 COPY . .
 RUN chmod +x deploy/entrypoint.sh
