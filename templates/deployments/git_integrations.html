@@ -4,7 +4,7 @@
 {% block extra_head %}<link rel="stylesheet" href="{% static 'css/git-source.css' %}">{% endblock %}
 {% block content %}
 <div class="waggle-page pl-page">
-  <c-page-header title="Git Integrations" subtitle="Connect Git accounts to choose repositories and branches when deploying a service.">
+  <c-page-header title="Git Integrations" subtitle="Connect one or more Git accounts to choose repositories and branches when deploying a service.">
     {% if environment %}
       <c-slot name="actions">
         <c-button href="{% url 'deployments:new' environment 'git' %}">Back to service setup</c-button>
@@ -50,15 +50,5 @@
     {% endfor %}
   </section>
 
-  <section class="git-providers" aria-labelledby="git-manual-title">
-    <h2 id="git-manual-title">Manual connections</h2>
-    {% for connection in manual_connections %}
-      <div class="git-account">
-        <div><strong>{{ connection.name }}</strong><span class="muted">{{ connection.host }}</span></div>
-        <c-button href="{% url 'deployments:edit_connection' connection.pk %}">Edit connection</c-button>
-      </div>
-    {% endfor %}
-    <a class="link" href="{% url 'deployments:new_connection' 'git' %}?manual=1{% if environment %}&amp;environment={{ environment }}{% endif %}">Add a Git URL and access token</a>
-  </section>
 </div>
 {% endblock %}

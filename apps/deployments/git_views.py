@@ -70,7 +70,6 @@ def integrations(request):
         "git_providers": providers,
         "environment": _environment(request.GET.get("environment", "")),
         "accounts": connections.exclude(oauth_provider="").exclude(credential=""),
-        "manual_connections": connections.filter(oauth_provider=""),
     })
     return _allow_oauth_redirects(response, [provider["id"] for provider in providers if provider["enabled"]])
 
@@ -174,7 +173,7 @@ def callback(request, provider):
         messages.error(request, str(exc))
         return _return_to_flow(environment)
     config = git_oauth.PROVIDERS[provider]
-    item, _ = SourceConnection.objects.update_or_create(
+    item, created = SourceConnection.objects.update_or_create(
         oauth_provider=provider, oauth_account=account,
         defaults={
             "kind": SourceConnection.Kind.GIT, "name": f"{config.name} · {username}"[:100],
@@ -183,7 +182,10 @@ def callback(request, provider):
         },
     )
     audit.record(request, "connection.oauth_connect", target=item, detail={"provider": provider})
-    messages.success(request, f"Connected {username} on {config.name}.")
+    if created:
+        messages.success(request, f"Connected {username} on {config.name}.")
+    else:
+        messages.success(request, f"Refreshed the connection for {username} on {config.name}.")
     return _return_to_flow(environment, item.pk)
 
 

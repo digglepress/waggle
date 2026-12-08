@@ -77,22 +77,23 @@
     }
   }
 
-  async function loadRepos(cursor = "") {
+  async function loadRepos() {
     repoRequest?.abort();
     const request = repoRequest = new AbortController();
     moreRepos.hidden = true;
     announce("Loading repositories…");
     try {
-      const page = await fetchPage("repositories", request.signal, { cursor });
-      if (request.signal.aborted) return;
-      for (const item of page.items) {
-        defaults.set(item.url, item.default_branch);
-        add(repos, item.url, item.private ? `${item.name} · Private` : item.name);
-      }
-      repoCursor = page.next;
-      moreRepos.hidden = !repoCursor;
-      if (repository.value && !cursor) loadBranches(true);
-      else announce(repos.options.length === 1 ? "No repositories on this page." : "");
+      do {
+        const page = await fetchPage("repositories", request.signal, { cursor: repoCursor });
+        if (request.signal.aborted) return;
+        for (const item of page.items) {
+          defaults.set(item.url, item.default_branch);
+          add(repos, item.url, item.private ? `${item.name} · Private` : item.name);
+        }
+        repoCursor = page.next;
+      } while (repoCursor);
+      if (repository.value && (!branchRequest || branchRequest.signal.aborted)) loadBranches(true);
+      else announce(repos.options.length === 1 ? "No repositories available." : "");
     } catch (error) {
       if (!request.signal.aborted) {
         announce(error.message);
@@ -115,6 +116,7 @@
     repos.replaceChildren(new Option("Choose a repository", ""));
     branches.replaceChildren(new Option("Choose a branch", ""));
     moreBranches.hidden = true;
+    moreRepos.hidden = true;
     if (!preserve) repository.value = revision.value = branch.value = "";
     if (!oauth) return;
     revision.value = "";
@@ -131,7 +133,7 @@
     loadBranches();
   });
   branches.addEventListener("change", () => { branch.value = branches.value; });
-  moreRepos.addEventListener("click", () => loadRepos(repoCursor));
+  moreRepos.addEventListener("click", loadRepos);
   moreBranches.addEventListener("click", () => loadBranches(true, branchCursor));
   selectAccount(true);
 })();

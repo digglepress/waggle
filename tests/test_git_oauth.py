@@ -37,6 +37,7 @@ class GitOAuthTests(TestCase):
                                     {"environment": self.environment.pk})
         arguments = parse_qs(urlsplit(response["Location"]).query)
         self.assertEqual(arguments["code_challenge_method"], ["S256"])
+        self.assertEqual(arguments["prompt"], ["select_account"])
         return arguments["state"][0]
 
     def test_callback_is_bound_to_session_and_connects_account_once(self):
@@ -61,6 +62,26 @@ class GitOAuthTests(TestCase):
         return SourceConnection.objects.create(
             name="GitHub · octocat", kind="git", host="github.com", credential="private-token",
             oauth_provider="github", oauth_account="7",
+        )
+
+    @override_settings(GIT_OAUTH_CLIENTS={
+        "github": ("github-client", "github-secret"),
+        "gitlab": ("gitlab-client", "gitlab-secret"),
+    })
+    def test_connecting_multiple_accounts_preserves_other_provider_identities(self):
+        for provider, identity in [("github", "7"), ("github", "8"), ("gitlab", "7"), ("github", "7")]:
+            response = self.client.post(reverse("deployments:git_connect", args=[provider]))
+            state = parse_qs(urlsplit(response["Location"]).query)["state"][0]
+            url = reverse("deployments:git_callback", args=[provider])
+            with patch.object(git_oauth, "exchange", return_value={"credential": "token"}), \
+                    patch.object(git_oauth, "account", return_value=(identity, f"account-{identity}")):
+                self.assertEqual(self.client.get(url, {"state": state, "code": "code"}).status_code, 302)
+        page = self.client.get(reverse("deployments:git_integrations"))
+        self.assertContains(page, "Refreshed the connection for account-7 on GitHub.")
+        self.assertNotContains(page, "Manual connections")
+        self.assertCountEqual(
+            SourceConnection.objects.values_list("oauth_provider", "oauth_account"),
+            [("github", "7"), ("github", "8"), ("gitlab", "7")],
         )
 
     def test_picker_data_and_signed_pagination_are_scoped_to_the_connection(self):

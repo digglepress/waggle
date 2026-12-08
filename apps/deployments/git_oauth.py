@@ -71,6 +71,8 @@ def authorization_url(provider, redirect_uri, state, verifier):
              "redirect_uri": redirect_uri, "state": state}
     if config.scope:
         query["scope"] = config.scope
+    if provider == "github":
+        query["prompt"] = "select_account"
     if provider != "bitbucket":
         digest = hashlib.sha256(verifier.encode()).digest()
         query.update(code_challenge=base64.urlsafe_b64encode(digest).decode().rstrip("="),
