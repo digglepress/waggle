@@ -2,6 +2,7 @@
 
 import secrets
 import time
+from urllib.parse import urlsplit
 
 from django import forms
 from django.contrib import messages
@@ -17,6 +18,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from apps.core import audit
 from apps.core.fields import PREFIX
+from apps.core.middleware import CSP
 from apps.deployments import git_oauth
 from apps.deployments.forms import StyledForm
 from apps.deployments.models import Environment, GitOAuthClient, SourceConnection
@@ -43,6 +45,19 @@ def _environment(value):
     return value
 
 
+def _allow_oauth_redirects(response, providers):
+    # Chromium applies form-action to redirects following a form POST.
+    origins = []
+    for provider in providers:
+        authorize = urlsplit(git_oauth.PROVIDERS[provider].authorize)
+        origins.append(f"{authorize.scheme}://{authorize.netloc}")
+    if origins:
+        response["Content-Security-Policy"] = CSP.replace(
+            "form-action 'self'", " ".join(["form-action 'self'", *origins]),
+        )
+    return response
+
+
 @staff_required
 @never_cache
 @require_GET
@@ -50,12 +65,14 @@ def integrations(request):
     connections = SourceConnection.objects.filter(kind=SourceConnection.Kind.GIT).defer(
         "credential", "oauth_refresh_token",
     )
-    return render(request, "deployments/git_integrations.html", {
-        "git_providers": git_oauth.provider_options(),
+    providers = git_oauth.provider_options()
+    response = render(request, "deployments/git_integrations.html", {
+        "git_providers": providers,
         "environment": _environment(request.GET.get("environment", "")),
         "accounts": connections.exclude(oauth_provider="").exclude(credential=""),
         "manual_connections": connections.filter(oauth_provider=""),
     })
+    return _allow_oauth_redirects(response, [provider["id"] for provider in providers if provider["enabled"]])
 
 
 class OAuthClientForm(StyledForm, forms.Form):
@@ -95,10 +112,11 @@ def setup(request, provider):
             GitOAuthClient.objects.update_or_create(provider=provider, defaults=form.cleaned_data)
             audit.record(request, "connection.oauth_client_saved", detail={"provider": provider})
             return _start(request, provider, environment)
-    return render(request, "deployments/git_client_setup.html", {
+    response = render(request, "deployments/git_client_setup.html", {
         "form": form, "provider": provider, "provider_name": config.name,
         "redirect_uri": _callback_uri(request, provider), "back_url": _integrations_url(environment),
     })
+    return _allow_oauth_redirects(response, [provider])
 
 
 def _callback_uri(request, provider):

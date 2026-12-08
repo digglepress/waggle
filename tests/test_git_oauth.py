@@ -152,7 +152,9 @@ class GitOAuthTests(TestCase):
         connect = reverse("deployments:git_connect", args=["github"])
         setup = reverse("deployments:git_setup", args=["github"])
         self.assertRedirects(self.client.post(connect), setup)
-        self.assertContains(self.client.get(setup), "/apps/connections/git/github/callback/")
+        setup_page = self.client.get(setup)
+        self.assertContains(setup_page, "/apps/connections/git/github/callback/")
+        self.assertIn("form-action 'self' https://github.com;", setup_page["Content-Security-Policy"])
 
         response = self.client.post(setup, {"client_id": "database-id", "client_secret": "database-secret"})
         query = parse_qs(urlsplit(response["Location"]).query)
@@ -162,6 +164,7 @@ class GitOAuthTests(TestCase):
             cursor.execute("SELECT client_secret FROM deployments_gitoauthclient")
             self.assertTrue(cursor.fetchone()[0].startswith("enc:v1:"))
         self.assertNotContains(self.client.get(setup), "database-secret")
+        self.assertIn("form-action 'self' https://github.com;", self.client.get(page)["Content-Security-Policy"])
         self.assertIn("github.com/login/oauth/authorize", self.client.post(connect)["Location"])
 
     def test_operator_cannot_manage_oauth_client_secrets(self):
