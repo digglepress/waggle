@@ -16,9 +16,9 @@ from apps.deployments.domains import (
     service_hostnames,
     validate_routing,
 )
-from apps.deployments.models import SourceConnection
 from apps.deployments.git_checkout import checkout
 from apps.deployments.git_oauth import GitProviderError
+from apps.deployments.models import SourceConnection
 from apps.deployments.sources import image_host, repository_host
 from orchestrator.errors import OrchestratorError
 from orchestrator.spec import FileRef, Healthcheck, Mount, RegistryAuth, Resources, ServiceSpec
