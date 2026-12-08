@@ -38,6 +38,8 @@ services:
       # this control plane to the internet.
       - /var/run/docker.sock:/var/run/docker.sock
       - waggle-data:/var/lib/waggle
+      - ../.upgrade/requests:/run/waggle-upgrade/requests
+      - ../.upgrade/status:/run/waggle-upgrade/status:ro
     networks:
       - default
       # Shared with Traefik and every application service (M2).

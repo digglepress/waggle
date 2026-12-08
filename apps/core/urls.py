@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from django.urls import path
 
-from . import team, views
+from . import team, upgrades, views
 
 app_name = "core"
 
@@ -14,5 +14,6 @@ urlpatterns = [
     path("metrics", views.metrics, name="metrics"),
     path("audit/", views.audit_log, name="audit"),
     path("team/", team.team, name="team"),
+    path("upgrade/", upgrades.upgrade, name="upgrade"),
     path("team/<int:pk>/", team.update_team, name="team_member"),
 ]

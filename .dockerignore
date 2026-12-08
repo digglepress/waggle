@@ -6,6 +6,9 @@ data
 staticfiles
 .env
 deploy/.env
+deploy/.env.*
+!deploy/.env.example
+.upgrade
 *.sqlite3
 .pytest_cache
 .ruff_cache

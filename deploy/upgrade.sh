@@ -51,6 +51,8 @@ ENV_FILE="${WAGGLE_ENV_FILE:-${DEPLOY_DIR}/.env}"
 ENV_EXAMPLE="${DEPLOY_DIR}/.env.example"
 [ -f "${ENV_FILE}" ] || die "cannot find ${ENV_FILE}."
 [ -f "${DEPLOY_DIR}/docker-compose.yml" ] || die "cannot find deploy/docker-compose.yml."
+exec 9>>"${ENV_FILE}.upgrade.lock"
+flock -n 9 || die "another control-plane upgrade is already running."
 
 if [ "${USE_LATEST}" -eq 1 ] || [ -n "${VERSION}" ]; then
     command -v curl >/dev/null 2>&1 || die "curl is required for --latest/--version."
@@ -78,6 +80,10 @@ if [ "${USE_LATEST}" -eq 1 ] || [ -n "${VERSION}" ]; then
 fi
 
 [ -n "${IMAGE}" ] || die "Specify --image, --latest, or --version."
+if [ "${WAGGLE_UPGRADE_MANAGED:-0}" = 1 ]; then
+    [[ "${IMAGE}" =~ ^ghcr\.io/digglepress/waggle@sha256:[a-f0-9]{64}$ ]] ||
+        die "the release must publish a digest for the Waggle image."
+fi
 case "${IMAGE}" in
     *@sha256:*) ;;
     *)
@@ -170,30 +176,45 @@ OLD_IMAGE="$(compose ps -q web 2>/dev/null | head -n 1 | xargs -r ${SUDO} docker
 [ -n "${OLD_IMAGE}" ] || OLD_IMAGE="waggle:latest"
 
 verify_signature
+if [ "${WAGGLE_UPGRADE_MANAGED:-0}" = 1 ]; then
+    current="$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.version"}}' "${OLD_IMAGE}")"
+    current="v${current#v}"
+    [[ "${current}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
+        die "cannot determine the version of the running release image."
+    if [ "${VERSION}" = "${current}" ] && [ "${IMAGE}" = "${OLD_IMAGE}" ]; then
+        log "This release is already installed."
+        exit 0
+    fi
+    if [ "${VERSION}" = "${current}" ] ||
+        [ "$(printf '%s\n' "${current}" "${VERSION}" | sort -V | tail -n 1)" != "${VERSION}" ]; then
+        die "a one-click upgrade requires a release newer than ${current}."
+    fi
+fi
+
+WAGGLE_IMAGE="${IMAGE}" pull_with_retry || die "failed to pull ${IMAGE} after multiple attempts."
 
 log "Backing up the database and environment before upgrading"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 ${SUDO} cp -p "${ENV_FILE}" "${ENV_FILE}.bak-${STAMP}"
 ${SUDO} chmod 600 "${ENV_FILE}.bak-${STAMP}"
-merge_missing_env_defaults
 ${SUDO} mkdir -p "${DEPLOY_DIR}/backups"
 compose exec -T web python manage.py backup_data "/var/lib/waggle/backups/pre-upgrade-${STAMP}.sqlite3" ||
     die "the pre-upgrade backup failed; nothing was changed."
 
 log "Upgrading ${OLD_IMAGE} -> ${IMAGE}"
+merge_missing_env_defaults
 set_env_value WAGGLE_IMAGE "${IMAGE}"
-pull_with_retry || die "failed to pull ${IMAGE} after multiple attempts."
-compose up -d --no-build --remove-orphans
 
-if wait_for_health; then
+if WAGGLE_IMAGE="${IMAGE}" compose up -d --no-build --remove-orphans && wait_for_health; then
     log "Upgrade healthy. Old image was ${OLD_IMAGE}."
     exit 0
 fi
 
 warn "the new version did not become healthy; rolling back to ${OLD_IMAGE}"
+${SUDO} cp -p "${ENV_FILE}.bak-${STAMP}" "${ENV_FILE}"
 set_env_value WAGGLE_IMAGE "${OLD_IMAGE}"
-compose pull web worker || true
-compose up -d --no-build --remove-orphans
+WAGGLE_IMAGE="${OLD_IMAGE}" compose pull web worker || true
+WAGGLE_IMAGE="${OLD_IMAGE}" compose up -d --no-build --remove-orphans
 if wait_for_health; then
     die "upgrade failed and was rolled back to ${OLD_IMAGE}."
 fi

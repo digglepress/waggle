@@ -232,7 +232,11 @@ Then set `WAGGLE_ROUTE_TLS=1` and `WAGGLE_TRAEFIK_CERT_RESOLVER=letsencrypt` in 
 
 ## 7. Upgrading & Automatic Rollback
 
-Upgrade to the latest release:
+Owners can open **Management → Control plane** and choose **Upgrade** when a newer, published image is available. The Linux installer enables the systemd upgrade service on supported hosts. Upgrades run on the manager and continue while the web container restarts.
+
+If you installed Waggle before this feature shipped, run the release installer once with your existing install options, including your domain and proxy options. This refreshes the deployment bundle and enables the host service for later one-click upgrades. The image-only command below does not refresh an older Compose file or install the service.
+
+For a CLI upgrade to the latest release:
 
 ```bash
 sudo bash /opt/waggle/deploy/upgrade.sh --latest
@@ -245,7 +249,7 @@ sudo bash /opt/waggle/deploy/upgrade.sh --version v0.2.0
 sudo bash /opt/waggle/deploy/upgrade.sh --image ghcr.io/digglepress/waggle@sha256:REPLACE_WITH_DIGEST
 ```
 
-`upgrade.sh` backs up the SQLite database and `.env`, merges any new defaults from `.env.example`, pulls the new images with retries, recreates `web` and `worker`, waits for `/readyz`, and automatically rolls back to the previous image if `/readyz` fails to become healthy within `WAGGLE_HEALTH_TIMEOUT` (default `180` seconds).
+`upgrade.sh` pulls the new images with retries, backs up the SQLite database and `.env`, merges defaults, and recreates `web` and `worker`. If startup or readiness fails, it rolls back to the previous image and environment. The database backup is retained for recovery. For the results of a browser-triggered upgrade, run `sudo journalctl -u waggle-upgrade.service -n 80` on the manager.
 
 ---
 

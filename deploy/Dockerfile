@@ -55,6 +55,7 @@ COPY . .
 RUN chmod +x deploy/entrypoint.sh
 
 ARG WAGGLE_VERSION=dev
+ENV WAGGLE_BUILD_VERSION=${WAGGLE_VERSION}
 LABEL org.opencontainers.image.title="Waggle" \
       org.opencontainers.image.description="Swarm-native deployment control plane" \
       org.opencontainers.image.version="${WAGGLE_VERSION}" \

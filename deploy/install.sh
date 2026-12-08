@@ -337,7 +337,7 @@ if [ ! -f "${SCRIPT}" ] || [ -n "${VERSION}" ]; then
     if [ -f "${TARGET}/deploy/.env" ]; then
         ${SUDO} cp -p "${TARGET}/deploy/.env" "${TMP_DIR}/.env.preserved"
     fi
-    ${SUDO} tar -xzf "${TMP_DIR}/waggle-deploy.tar.gz" -C "${TARGET}"
+    ${SUDO} tar --no-same-owner -xzf "${TMP_DIR}/waggle-deploy.tar.gz" -C "${TARGET}"
     if [ -f "${TMP_DIR}/.env.preserved" ] && [ ! -f "${TARGET}/deploy/.env" ]; then
         ${SUDO} mv "${TMP_DIR}/.env.preserved" "${TARGET}/deploy/.env"
         ${SUDO} chmod 600 "${TARGET}/deploy/.env"
@@ -947,6 +947,10 @@ ensure_swarm
 write_env
 PROXY_NETWORK="$(sed -n 's/^WAGGLE_PROXY_NETWORK=//p' "${ENV_FILE}" | tail -n 1)"
 PROXY_NETWORK="${WAGGLE_PROXY_NETWORK:-${PROXY_NETWORK:-paas_proxy}}"
+if command -v systemctl >/dev/null 2>&1; then
+    run_logged ${SUDO} bash "${DEPLOY_DIR}/upgrade-agent.sh" install ||
+        warn "Could not enable one-click upgrades. See ${LOG_FILE}."
+fi
 start_control_plane
 wait_for_health
 configure_caddy
