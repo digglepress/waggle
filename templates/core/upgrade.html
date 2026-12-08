@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Control plane · {{ app_name }}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/upgrade.css' %}">{% endblock %}
+{% block content %}
+<c-page-header title="Control plane" subtitle="Manage the Waggle version running on this server." />
+
+<section class="upgrade-panel" aria-labelledby="upgrade-heading" data-upgrade-phase="{{ phase }}">
+  <div class="upgrade-intro">
+    <h2 id="upgrade-heading">Software updates</h2>
+    <span class="upgrade-state" role="status" data-upgrade-status>
+      {% if phase == 'running' %}Upgrade running
+      {% elif phase == 'queued' %}Upgrade queued
+      {% elif phase == 'unavailable' %}Host service unavailable
+      {% elif newer %}Update available
+      {% elif available %}Up to date
+      {% else %}Release check unavailable{% endif %}
+    </span>
+  </div>
+  <dl class="upgrade-versions">
+    <div>
+      <dt>Installed version</dt>
+      <dd>{{ build_tag|default:"Development build" }}</dd>
+    </div>
+    <div>
+      <dt>{% if busy %}Upgrade target{% else %}Latest published version{% endif %}</dt>
+      <dd data-upgrade-target>{% if busy %}{{ target|default:"Waiting for host" }}{% else %}{{ available|default:"Unavailable" }}{% endif %}</dd>
+    </div>
+  </dl>
+
+  <div class="upgrade-actions">
+    <div>
+      {% if busy %}
+        <p>The web container may briefly disconnect. This page will reconnect when it’s available.</p>
+      {% elif phase == 'unavailable' %}
+        <p>Enable the host upgrade service from the Waggle deployment directory to upgrade from this page.</p>
+        <p><code>sudo bash deploy/upgrade-agent.sh install</code></p>
+      {% else %}
+        <p>Waggle saves a database backup before restarting the control plane and checking readiness.</p>
+      {% endif %}
+      {% if not busy %}<a href="{{ release_url }}">GitHub release notes</a>{% endif %}
+    </div>
+    {% if can_upgrade %}
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="version" value="{{ available }}">
+        <c-button type="submit" variant="primary" class="upgrade-submit">Upgrade to {{ available }}</c-button>
+      </form>
+    {% endif %}
+  </div>
+</section>
+
+{% if phase == 'succeeded' or phase == 'failed' %}
+  <section class="upgrade-result" aria-labelledby="upgrade-result-heading">
+    <h2 id="upgrade-result-heading">Last upgrade</h2>
+    <p>
+      {% if phase == 'succeeded' %}{{ target }} passed its readiness check.
+      {% else %}The host did not complete the upgrade{% if target %} to {{ target }}{% endif %}.{% endif %}
+    </p>
+    {% if phase == 'failed' %}
+      <p>On the manager, run <code>sudo journalctl -u waggle-upgrade.service -n 80</code> for details.</p>
+    {% endif %}
+  </section>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+  {% if busy %}<script src="{% static 'js/upgrade-status.js' %}" defer></script>{% endif %}
+{% endblock %}

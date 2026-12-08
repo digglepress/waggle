@@ -1,0 +1,120 @@
+.upgrade-panel,
+.upgrade-result {
+  max-width: 56rem;
+  border: 1px solid var(--border);
+  border-radius: 1rem;
+  overflow: hidden;
+  background: var(--layer, var(--surface));
+}
+
+.upgrade-intro,
+.upgrade-actions,
+.upgrade-result {
+  padding: clamp(1rem, 3vw, 1.75rem);
+}
+
+.upgrade-intro,
+.upgrade-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.upgrade-panel h2,
+.upgrade-result h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.upgrade-state {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: .25rem .625rem;
+  font-size: .8125rem;
+  background: var(--surface);
+}
+
+.upgrade-versions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+  border-block: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.upgrade-versions > div {
+  min-width: 0;
+  padding: clamp(1rem, 3vw, 1.75rem);
+}
+
+.upgrade-versions > div + div {
+  border-inline-start: 1px solid var(--border);
+}
+
+.upgrade-versions dt {
+  color: var(--muted);
+  font-size: .875rem;
+}
+
+.upgrade-versions dd {
+  margin: .375rem 0 0;
+  font-size: clamp(1.125rem, 4vw, 2rem);
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.upgrade-actions p,
+.upgrade-result p {
+  margin: 0 0 .375rem;
+}
+
+.upgrade-actions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+
+.upgrade-actions button {
+  min-height: 44px;
+}
+
+.upgrade-actions .upgrade-submit {
+  color: var(--accent-contrast);
+  border-color: transparent;
+  background: var(--accent-strong);
+}
+
+.upgrade-actions .upgrade-submit:hover {
+  color: var(--accent-contrast);
+  background: color-mix(in srgb, var(--accent-strong), var(--accent) 25%);
+}
+
+.upgrade-result {
+  margin-top: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.upgrade-result h2 {
+  margin-bottom: .625rem;
+}
+
+@media (max-width: 520px) {
+  .upgrade-versions {
+    grid-template-columns: 1fr;
+  }
+
+  .upgrade-versions > div + div {
+    border-inline-start: 0;
+    border-top: 1px solid var(--border);
+  }
+
+  .upgrade-actions form,
+  .upgrade-actions button {
+    width: 100%;
+  }
+}
