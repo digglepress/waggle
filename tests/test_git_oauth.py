@@ -75,6 +75,20 @@ class GitOAuthTests(TestCase):
         branches = reverse("deployments:git_picker", args=[item.pk, "branches"])
         self.assertEqual(self.client.get(branches, {"cursor": data["next"]}).status_code, 400)
 
+    def test_github_picker_includes_private_repositories_and_marks_their_visibility(self):
+        item = self.connection()
+        rows = [
+            {"full_name": "team/public", "default_branch": "main", "private": False},
+            {"full_name": "team/private", "default_branch": "main", "private": True},
+        ]
+        with patch.object(git_oauth, "_api", return_value=(rows, "")):
+            url = reverse("deployments:git_picker", args=[item.pk, "repositories"])
+            repositories = self.client.get(url).json()["items"]
+        self.assertEqual(
+            [(repo["url"], repo["private"]) for repo in repositories],
+            [("https://github.com/team/public.git", False), ("https://github.com/team/private.git", True)],
+        )
+
     def test_service_save_and_each_deploy_resolve_the_branch(self):
         source = self.connection()
         url = reverse("deployments:new", args=[self.environment.pk, "git"])

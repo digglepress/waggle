@@ -21,7 +21,10 @@
   }
 
   function add(select, value, label) {
-    if (![...select.options].some(option => option.value === value)) {
+    const existing = [...select.options].find(option => option.value === value);
+    if (existing) {
+      existing.text = label;
+    } else {
       select.add(new Option(label, value));
     }
   }
@@ -84,7 +87,7 @@
       if (request.signal.aborted) return;
       for (const item of page.items) {
         defaults.set(item.url, item.default_branch);
-        add(repos, item.url, item.name);
+        add(repos, item.url, item.private ? `${item.name} · Private` : item.name);
       }
       repoCursor = page.next;
       moreRepos.hidden = !repoCursor;

@@ -261,7 +261,10 @@ def repositories(connection, cursor=""):
             except GitProviderError:
                 continue
             default = (item.get("mainbranch") or {}).get("name") if provider == "bitbucket" else item.get("default_branch")
-            result.append({"name": name, "url": url, "default_branch": default or ""})
+            repository = {"name": name, "url": url, "default_branch": default or ""}
+            if provider == "github":
+                repository["private"] = item.get("private") is True
+            result.append(repository)
         return result, more
     except (AttributeError, KeyError, TypeError):
         raise GitProviderError("The Git provider returned an invalid repository list.") from None
