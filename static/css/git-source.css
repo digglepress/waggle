@@ -1,0 +1,70 @@
+.git-providers {
+  margin-block: 0 1.25rem;
+  padding: clamp(1rem, 2vw, 1.5rem);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.git-providers h2 {
+  margin: 0 0 1rem;
+  font-size: 1.0625rem;
+}
+
+.git-provider-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: .75rem;
+  margin-bottom: .875rem;
+}
+
+.git-provider {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  min-width: 0;
+  gap: .65rem;
+  padding: .875rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.git-provider button, .git-more { min-height: 44px; }
+.git-providers > a { display: inline-flex; min-height: 44px; align-items: center; }
+.git-source-grid label { display: block; margin-bottom: .35rem; font-weight: 600; }
+.git-source-grid select { width: 100%; }
+.git-source-grid [hidden] { display: none; }
+.git-source-status { grid-column: 1 / -1; color: var(--text-secondary); }
+.git-more { margin-top: .5rem; }
+
+.git-provider-disclosure, .git-advanced {
+  margin-block: 0 .875rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.git-provider-disclosure summary, .git-advanced summary {
+  min-height: 44px;
+  padding: .7rem 1rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.git-provider-disclosure .git-providers { margin: 0; border: 0; }
+.git-advanced > .grid-2 { padding: .25rem 1rem 1rem; }
+
+.git-save {
+  min-height: 44px;
+  color: var(--accent-contrast);
+  border-color: transparent;
+  background: var(--accent-strong);
+}
+
+@media (min-width: 1080px) {
+  .git-source-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 640px) {
+  .git-provider-grid { grid-template-columns: 1fr; }
+}

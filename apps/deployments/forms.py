@@ -5,6 +5,7 @@ from django import forms
 from django.utils.text import slugify
 
 from apps.core.fields import PREFIX
+from apps.deployments import git_oauth
 from apps.deployments.models import Application, Environment, Project, SourceConnection, Tag
 from apps.deployments.sources import image_host, registry_host, repository_host, source_host
 
@@ -104,7 +105,7 @@ class ApplicationForm(StyledForm, forms.ModelForm):
     class Meta:
         model = Application
         fields = (
-            "slug", "connection", "image", "repository", "revision", "port", "replicas",
+            "slug", "connection", "image", "repository", "revision", "git_branch", "port", "replicas",
             "build_target", "submodule_connections", "memory_mb", "cpu_millicores", "healthcheck",
             "health_interval", "health_timeout", "health_start_period", "health_retries",
             "volumes", "secret_names",
@@ -130,6 +131,7 @@ class ApplicationForm(StyledForm, forms.ModelForm):
         self.instance.scope = scope
         self.fields["connection"].queryset = SourceConnection.objects.filter(kind=kind).defer("credential")
         self.fields["connection"].required = True
+        self.oauth_accounts = {}
         self.fields["submodule_connections"].queryset = SourceConnection.objects.filter(
             kind=SourceConnection.Kind.GIT,
         ).defer("credential")
@@ -138,9 +140,15 @@ class ApplicationForm(StyledForm, forms.ModelForm):
             self.fields[field].widget.attrs["placeholder"] = default
         if kind == SourceConnection.Kind.GIT:
             self.fields.pop("image")
+            self.fields["git_branch"].widget = forms.HiddenInput()
+            self.oauth_accounts = dict(
+                self.fields["connection"].queryset.exclude(oauth_provider="")
+                .values_list("pk", "oauth_provider")
+            )
         else:
             self.fields.pop("repository")
             self.fields.pop("revision")
+            self.fields.pop("git_branch")
             self.fields.pop("build_target")
             self.fields.pop("submodule_connections")
         if self.instance.pk:
@@ -206,9 +214,19 @@ class ApplicationForm(StyledForm, forms.ModelForm):
                     self.add_error(field, f"The source host must match {connection.host}.")
             except ValueError as exc:
                 self.add_error(field, str(exc))
-        if git and not re.fullmatch(r"[a-fA-F0-9]{40}", values.get("revision", "")):
-            self.add_error("revision", "Use a full 40-character Git commit.")
         if git:
+            if connection and connection.oauth_provider:
+                if not self.errors.get("repository") and not self.errors.get("git_branch"):
+                    try:
+                        values["revision"] = git_oauth.resolve_branch(
+                            connection, values.get("repository", ""), values.get("git_branch", ""),
+                        )
+                    except git_oauth.GitProviderError as exc:
+                        self.add_error("git_branch", str(exc))
+            else:
+                values["git_branch"] = ""
+                if not re.fullmatch(r"[a-fA-F0-9]{40}", values.get("revision", "")):
+                    self.add_error("revision", "Use a full 40-character Git commit.")
             target = values.get("build_target", "")
             if target and not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*", target):
                 self.add_error("build_target", "Enter a Dockerfile stage name.")

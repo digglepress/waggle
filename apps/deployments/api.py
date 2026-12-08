@@ -10,6 +10,7 @@ from django.views.decorators.http import require_http_methods
 
 from apps.core import audit
 from apps.core.api_auth import require_token
+from apps.deployments.git_oauth import GitProviderError
 from apps.deployments.models import Application, Deployment
 from apps.deployments.queueing import (
     DeploymentConflict,
@@ -95,6 +96,8 @@ def _enqueue(request, app, operation, *, target=None):
         return JsonResponse(
             {"error": "The deployment worker is unavailable."}, status=503,
         )
+    except GitProviderError as exc:
+        return JsonResponse({"error": str(exc)}, status=502)
     audit.record(
         request,
         f"deployment.{operation}",

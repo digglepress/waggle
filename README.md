@@ -255,6 +255,20 @@ sudo bash /opt/waggle/deploy/upgrade.sh --image ghcr.io/digglepress/waggle@sha25
 
 ## 8. CLI Flags & Environment Reference
 
+### Git OAuth connections
+
+Create an OAuth app on GitHub or GitLab, or an OAuth consumer on Bitbucket Cloud. Use the matching callback on the public URL of your Waggle instance.
+
+| Provider | Callback path | Environment variables |
+| --- | --- | --- |
+| GitHub | `/apps/connections/git/github/callback/` | `WAGGLE_GITHUB_CLIENT_ID`, `WAGGLE_GITHUB_CLIENT_SECRET` |
+| GitLab | `/apps/connections/git/gitlab/callback/` | `WAGGLE_GITLAB_CLIENT_ID`, `WAGGLE_GITLAB_CLIENT_SECRET` |
+| Bitbucket Cloud | `/apps/connections/git/bitbucket/callback/` | `WAGGLE_BITBUCKET_CLIENT_ID`, `WAGGLE_BITBUCKET_CLIENT_SECRET` |
+
+GitHub OAuth apps request the `repo` scope for private repositories, which also grants write access on GitHub. GitLab requests `read_api` and `read_repository`. On Bitbucket, enable **Account: Read** and **Repositories: Read** on the consumer. Use a provider account with access limited to the repositories your Waggle operators should deploy.
+
+Set the credentials in `/opt/waggle/deploy/.env` and recreate the `web` and `worker` containers. Then use **Connections** or **New service → Git provider** to link an account. Pick a repository with a root Dockerfile and select a branch. Each deploy resolves that branch to an immutable commit and pushes the image to `WAGGLE_REGISTRY_HOST`. Manual HTTPS connections with pinned commits remain available.
+
 ### `deploy/install.sh` Flags
 
 | Flag | Description |

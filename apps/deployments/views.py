@@ -12,6 +12,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 from apps.core import audit
 from apps.core.logs import deployment_log_path
 from apps.core.orchestration import get_orchestrator
+from apps.deployments import git_oauth
 from apps.deployments.domains import DomainsForm, service_hostnames, service_tls_enabled
 from apps.deployments.envvars import TextVariablesForm, VariablesFormSet, format_dotenv
 from apps.deployments.forms import ApplicationForm, ConnectionForm, NameForm
@@ -110,6 +111,7 @@ def choose_source(request, env_id):
 def connections(request):
     return render(request, "deployments/connections.html", {
         "connections": SourceConnection.objects.defer("credential"),
+        "git_providers": git_oauth.provider_options(),
     })
 
 
@@ -117,6 +119,10 @@ def connections(request):
 @require_http_methods(["GET", "POST"])
 def new_connection(request, kind):
     label = _kind_label(kind)
+    if kind == SourceConnection.Kind.GIT and request.method == "GET" and not request.GET.get("manual"):
+        return render(request, "deployments/connect_git.html", {
+            "git_providers": git_oauth.provider_options(), "environment": request.GET.get("environment", ""),
+        })
     form = ConnectionForm(request.POST if request.method == "POST" else None, kind=kind)
     if request.method == "POST" and form.is_valid():
         item = form.save()
@@ -133,6 +139,8 @@ def new_connection(request, kind):
 @require_http_methods(["GET", "POST"])
 def edit_connection(request, pk):
     item = get_object_or_404(SourceConnection, pk=pk)
+    if item.oauth_provider:
+        return redirect("deployments:connections")
     form = ConnectionForm(
         request.POST if request.method == "POST" else None, kind=item.kind, instance=item,
     )
@@ -168,8 +176,14 @@ def edit(request, pk=None, env_id=None, kind=None):
     else:
         scope = get_object_or_404(Environment.objects.select_related("project"), pk=env_id)
     label = _kind_label(kind)
+    initial = {}
+    if not app and kind == SourceConnection.Kind.GIT:
+        selected = request.GET.get("connection", "")
+        if selected.isascii() and selected.isdecimal() and len(selected) < 19:
+            initial["connection"] = selected
     form = ApplicationForm(
         request.POST if request.method == "POST" else None, instance=app, scope=scope, kind=kind,
+        initial=initial,
     )
     if request.method == "POST" and form.is_valid():
         try:
@@ -189,6 +203,8 @@ def edit(request, pk=None, env_id=None, kind=None):
         "form": form, "app": app, "scope": scope, "kind": kind,
         "heading": f"Edit {app.slug}" if app else f"New service · {label}",
         "needs_build_registry": kind == SourceConnection.Kind.GIT and not settings.REGISTRY_HOST,
+        "git_providers": git_oauth.provider_options() if kind == SourceConnection.Kind.GIT else [],
+        "oauth_accounts": form.oauth_accounts,
     })
 
 
@@ -305,6 +321,9 @@ def _queue(request, pk, operation, *, target=None):
         return redirect("deployments:detail", pk=pk)
     except DeploymentQueueError:
         messages.error(request, "Could not queue deployment.")
+        return redirect("deployments:detail", pk=pk)
+    except git_oauth.GitProviderError as exc:
+        messages.error(request, str(exc))
         return redirect("deployments:detail", pk=pk)
     audit.record(
         request,

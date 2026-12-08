@@ -194,6 +194,13 @@ OBJECT_PREFIX = env("WAGGLE_OBJECT_PREFIX", "waggle")
 
 #: Registry authority (host[:port]) workers can resolve and trust.
 REGISTRY_HOST = env("WAGGLE_REGISTRY_HOST", "")
+GIT_OAUTH_CLIENTS = {
+    provider: (
+        env(f"WAGGLE_{provider.upper()}_CLIENT_ID", ""),
+        env(f"WAGGLE_{provider.upper()}_CLIENT_SECRET", ""),
+    )
+    for provider in ("github", "gitlab", "bitbucket")
+}
 BUILD_TIMEOUT = env_int("WAGGLE_BUILD_TIMEOUT", 900)
 ROUTE_TLS = env_bool("WAGGLE_ROUTE_TLS", False)
 TRAEFIK_CERT_RESOLVER = env("WAGGLE_TRAEFIK_CERT_RESOLVER", "")

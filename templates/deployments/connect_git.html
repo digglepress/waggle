@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Connect Git · {{ app_name }}{% endblock %}
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/git-source.css' %}">{% endblock %}
+{% block content %}
+<div class="waggle-page pl-page">
+  <c-page-header title="Git connections" subtitle="Link an account to make its repositories available to Waggle operators." />
+  {% include "deployments/git_providers.html" with git_environment=environment %}
+</div>
+{% endblock %}

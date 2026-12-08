@@ -6,6 +6,7 @@ import logging
 
 from django.db import IntegrityError, transaction
 
+from apps.deployments.git_oauth import resolve_branch
 from apps.deployments.models import Deployment
 from apps.deployments.services import snapshot
 from apps.deployments.tasks import deploy_application
@@ -22,12 +23,15 @@ class DeploymentQueueError(RuntimeError):
 
 
 def queue_deployment(app, operation, *, target=None) -> Deployment:
+    spec = target.spec if target else snapshot(app)
+    if not target and operation == Deployment.Operation.DEPLOY and app.git_branch:
+        spec["revision"] = resolve_branch(app.connection, app.repository, app.git_branch)
     try:
         with transaction.atomic():
             job = Deployment.objects.create(
                 application=app,
                 operation=operation,
-                spec=target.spec if target else snapshot(app),
+                spec=spec,
                 rollback_target=target,
                 image=target.image if target else "",
             )

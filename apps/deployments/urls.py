@@ -1,6 +1,6 @@
 from django.urls import path
 
-from apps.deployments import terminal_views, views
+from apps.deployments import git_views, terminal_views, views
 
 app_name = "deployments"
 
@@ -13,6 +13,10 @@ urlpatterns = [
     path("environments/<int:env_id>/new/", views.choose_source, name="choose_source"),
     path("environments/<int:env_id>/new/<str:kind>/", views.edit, name="new"),
     path("connections/", views.connections, name="connections"),
+    path("connections/git/<str:provider>/connect/", git_views.connect, name="git_connect"),
+    path("connections/git/<str:provider>/callback/", git_views.callback, name="git_callback"),
+    path("connections/<int:pk>/git/disconnect/", git_views.disconnect, name="git_disconnect"),
+    path("connections/<int:pk>/git/<str:resource>/", git_views.picker, name="git_picker"),
     path("connections/new/<str:kind>/", views.new_connection, name="new_connection"),
     path("connections/<int:pk>/edit/", views.edit_connection, name="edit_connection"),
     path("notifications/", views.notifications, name="notifications"),

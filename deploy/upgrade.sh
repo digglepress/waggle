@@ -197,8 +197,10 @@ log "Backing up the database and environment before upgrading"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 ${SUDO} cp -p "${ENV_FILE}" "${ENV_FILE}.bak-${STAMP}"
 ${SUDO} chmod 600 "${ENV_FILE}.bak-${STAMP}"
-${SUDO} mkdir -p "${DEPLOY_DIR}/backups"
-compose exec -T web python manage.py backup_data "/var/lib/waggle/backups/pre-upgrade-${STAMP}.sqlite3" ||
+BACKUP_DIR=/var/lib/waggle/backups
+compose exec -T web mkdir -p -m 700 "${BACKUP_DIR}" ||
+    die "could not create the backup directory in the Waggle data volume."
+compose exec -T web python manage.py backup_data "${BACKUP_DIR}/pre-upgrade-${STAMP}.sqlite3" ||
     die "the pre-upgrade backup failed; nothing was changed."
 
 log "Upgrading ${OLD_IMAGE} -> ${IMAGE}"

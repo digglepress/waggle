@@ -41,9 +41,19 @@ class SourceConnection(TimeStampedModel):
     host = models.CharField(max_length=260)
     username = models.CharField(max_length=150, blank=True)
     credential = EncryptedTextField(blank=True)
+    oauth_provider = models.CharField(max_length=16, blank=True)
+    oauth_account = models.CharField(max_length=128, blank=True)
+    oauth_redirect_uri = models.URLField(max_length=500, blank=True)
+    oauth_refresh_token = EncryptedTextField(blank=True)
+    oauth_expires_at = models.DateTimeField(null=True, blank=True)
+    oauth_refresh_lease = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["name"]
+        constraints = [models.UniqueConstraint(
+            fields=["oauth_provider", "oauth_account"], condition=~models.Q(oauth_provider=""),
+            name="unique_git_oauth_account",
+        )]
 
     def __str__(self):
         return f"{self.name} ({self.host})"
@@ -82,6 +92,7 @@ class Application(TimeStampedModel):
     image = models.CharField(max_length=300, blank=True)
     repository = models.URLField(max_length=300, blank=True)
     revision = models.CharField(max_length=40, blank=True)
+    git_branch = models.CharField(max_length=255, blank=True)
     build_target = models.CharField(max_length=100, blank=True)
     submodule_connections = models.ManyToManyField(SourceConnection, blank=True, related_name="+")
     port = models.PositiveIntegerField(

@@ -17,11 +17,13 @@ from apps.deployments.domains import (
     validate_routing,
 )
 from apps.deployments.models import SourceConnection
+from apps.deployments.git_checkout import checkout
+from apps.deployments.git_oauth import GitProviderError
 from apps.deployments.sources import image_host, repository_host
 from orchestrator.errors import OrchestratorError
 from orchestrator.spec import FileRef, Healthcheck, Mount, RegistryAuth, Resources, ServiceSpec
 
-DEPLOY_FIELDS = ("image", "repository", "revision", "port", "replicas",
+DEPLOY_FIELDS = ("image", "repository", "revision", "git_branch", "port", "replicas",
                  "memory_mb", "cpu_millicores", "healthcheck", "environment", "secret_names",
                  "connection_id", "build_target", "volumes", "health_interval", "health_timeout",
                  "health_start_period", "health_retries")
@@ -65,13 +67,22 @@ def build_image(deployment, connection=None):
                                                       kind=SourceConnection.Kind.GIT)
         git_sources = ([connection] if connection else []) + list(submodules)
         build_env = None
-        for index, git_source in enumerate(git_sources):
-            if git_source.credential:
-                key = "WAGGLE_GIT_AUTH_TOKEN" if index == 0 else f"WAGGLE_GIT_AUTH_TOKEN_{index}"
-                if build_env is None:
-                    build_env = dict(os.environ)
-                build_env[key] = git_source.credential
-                command.extend(["--secret", f"id=GIT_AUTH_TOKEN.{git_source.host},env={key}"])
+        if any(git_source.oauth_provider for git_source in git_sources):
+            try:
+                directory = Path(temp) / "source"
+                checkout(directory, source["repository"], source["revision"], git_sources,
+                         timeout=settings.BUILD_TIMEOUT)
+            except GitProviderError as exc:
+                raise DeploymentError(str(exc)) from None
+            context = str(directory)
+        else:
+            for index, git_source in enumerate(git_sources):
+                if git_source.credential:
+                    key = "WAGGLE_GIT_AUTH_TOKEN" if index == 0 else f"WAGGLE_GIT_AUTH_TOKEN_{index}"
+                    if build_env is None:
+                        build_env = dict(os.environ)
+                    build_env[key] = git_source.credential
+                    command.extend(["--secret", f"id=GIT_AUTH_TOKEN.{git_source.host},env={key}"])
         command.extend(["--", context])
         try:
             run_build(command, env=build_env, log_path=log_path, timeout=settings.BUILD_TIMEOUT)

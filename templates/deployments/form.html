@@ -1,5 +1,7 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}{{ heading }} · {{ app_name }}{% endblock %}
+{% block extra_head %}{% if kind == 'git' %}<link rel="stylesheet" href="{% static 'css/git-source.css' %}">{% endif %}{% endblock %}
 
 {% block content %}
 <div class="waggle-page pl-page">
@@ -20,8 +22,19 @@
     <c-alert tone="warning" class="pl-alert--spaced">You can save this service now. Set <code>WAGGLE_REGISTRY_HOST</code> before deploying it.</c-alert>
   {% endif %}
 
-  <c-card title="Service Configuration">
-    {% if kind and not app %}
+  {% if kind == 'git' and not app %}
+    {% if oauth_accounts %}
+      <details class="git-provider-disclosure">
+        <summary>Connect another Git account</summary>
+        {% include "deployments/git_providers.html" with git_environment=scope.pk %}
+      </details>
+    {% else %}
+      {% include "deployments/git_providers.html" with git_environment=scope.pk %}
+    {% endif %}
+  {% endif %}
+
+  <c-card title="Service configuration">
+    {% if kind and kind != 'git' and not app %}
       <c-slot name="actions">
         <a class="link" href="{% url 'deployments:new_connection' kind %}{% if not app %}?environment={{ scope.pk }}{% endif %}">
           + Add source connection
@@ -29,16 +42,61 @@
       </c-slot>
     {% endif %}
 
-    <form method="post" class="stack">
+    <form method="post" class="stack"{% if kind == 'git' %} data-git-source="{% url 'deployments:git_picker' 0 'resource' %}"{% endif %}>
       {% csrf_token %}
       {{ form.non_field_errors }}
-      <div class="grid-2">
-        {% for field in form %}
-          <c-field :field="field" :span="field.name == 'command' or field.name == 'image' or field.name == 'repository'" />
-        {% endfor %}
-      </div>
+      {% if kind == 'git' %}
+        {{ oauth_accounts|json_script:"git-oauth-accounts" }}
+        {{ form.git_branch }}
+        <div class="grid-2 git-source-grid">
+          <c-field :field="form.connection" />
+          <div data-git-repository hidden>
+            <label for="git-repository-picker">Repository</label>
+            <select class="input" id="git-repository-picker"></select>
+            <button type="button" class="btn git-more" data-git-more="repositories" hidden>Load more repositories</button>
+            {{ form.repository.errors }}
+          </div>
+          <div data-git-branch hidden>
+            <label for="git-branch-picker">Branch</label>
+            <select class="input" id="git-branch-picker"></select>
+            <button type="button" class="btn git-more" data-git-more="branches" hidden>Load more branches</button>
+          </div>
+          <div data-git-manual><c-field :field="form.repository" /></div>
+          <div data-git-manual><c-field :field="form.revision" /></div>
+          <div class="git-source-status" data-git-status role="status" hidden></div>
+          {{ form.git_branch.errors }}
+        </div>
+        <noscript>Enable JavaScript to browse repositories and branches from connected accounts.</noscript>
+      {% endif %}
+      {% if kind == 'git' %}
+        <div class="grid-2">
+          <c-field :field="form.slug" />
+          <c-field :field="form.port" />
+          <c-field :field="form.replicas" />
+        </div>
+        <details class="git-advanced"{% if form.errors %} open{% endif %}>
+          <summary>Build and runtime options</summary>
+          <div class="grid-2">
+            {% for field in form %}
+              {% if field.name != 'connection' and field.name != 'repository' and field.name != 'revision' and field.name != 'git_branch' and field.name != 'slug' and field.name != 'port' and field.name != 'replicas' %}
+                <c-field :field="field" />
+              {% endif %}
+            {% endfor %}
+          </div>
+        </details>
+      {% else %}
+        <div class="grid-2">
+          {% for field in form %}
+            <c-field :field="field" :span="field.name == 'command' or field.name == 'image'" />
+          {% endfor %}
+        </div>
+      {% endif %}
       <c-form-actions>
-        <c-button type="submit" variant="primary">Save service</c-button>
+        {% if kind == 'git' %}
+          <c-button type="submit" variant="primary" class="git-save">Save service</c-button>
+        {% else %}
+          <c-button type="submit" variant="primary">Save service</c-button>
+        {% endif %}
         {% if app %}
           <c-button href="{% url 'deployments:detail' app.pk %}" variant="secondary">Cancel</c-button>
         {% elif scope %}
@@ -49,3 +107,4 @@
   </c-card>
 </div>
 {% endblock %}
+{% block scripts %}{% if kind == 'git' %}<script src="{% static 'js/git-source.js' %}" defer></script>{% endif %}{% endblock %}
