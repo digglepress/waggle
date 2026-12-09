@@ -109,6 +109,22 @@ class DomainsAndFilesViewsTests(TestCase):
         self.assertFalse(self.app.domains.exists())
         enqueue.assert_not_called()
 
+    @patch("apps.deployments.queueing.deploy_application")
+    def test_domain_can_override_container_port_and_match_a_path_prefix(self, enqueue):
+        self.app.domains.create(hostname="example.org")
+        url = reverse("deployments:domains", args=[self.app.pk])
+        self.assertRedirects(self.client.post(url, {
+            "hostname": "www.example.org", "target_port": 8081, "path_prefix": "/api/v3/",
+        }), url, fetch_redirect_response=False)
+        job = self.app.deployments.get()
+        spec = make_spec(job, self.app.image)
+        route = f"traefik.http.routers.{spec.name}-1"
+        self.assertEqual(spec.labels[f"{route}.rule"],
+                         "(Host(`www.example.org`)) && (Path(`/api/v3`) || PathPrefix(`/api/v3/`))")
+        self.assertEqual(spec.labels[f"traefik.http.services.{spec.name}-1.loadbalancer.server.port"], "8081")
+        self.assertEqual(spec.labels[f"traefik.http.routers.{spec.name}.rule"], "Host(`example.org`)")
+        enqueue.assert_called_once_with(job.pk)
+
     def test_rejects_assigned_domains_and_rule_injection(self):
         other = Application.objects.create(scope=self.env, slug="web")
         other.domains.create(hostname="claimed.example.org")

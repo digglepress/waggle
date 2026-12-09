@@ -11,6 +11,7 @@ from apps.deployments.models import ServiceDomain
 LABEL = r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?"
 HOSTNAME = re.compile(rf"(?:{LABEL}\.)+{LABEL}")
 HOST_RULE = re.compile(r"Host\(`([a-z0-9.-]+)`\)", re.IGNORECASE)
+ROUTE_PATH = re.compile(r"/[a-zA-Z0-9._~/-]*")
 MAX_DOMAINS = 20
 
 
@@ -48,6 +49,19 @@ def requested_domains(values):
     if not isinstance(candidates, list) or len(candidates) > MAX_DOMAINS:
         raise DomainError(f"Use at most {MAX_DOMAINS} domains per service.")
     return list(dict.fromkeys(normalize_hostname(candidate) for candidate in candidates))
+
+
+def domain_path(value):
+    if not isinstance(value, str) or len(value) > 200 or (value and not ROUTE_PATH.fullmatch(value)):
+        raise DomainError("Enter a path prefix such as /api/v3 without a query or fragment.")
+    return value.rstrip("/")
+
+
+def domain_options(domains):
+    return {
+        item.hostname: {"port": item.target_port, "path": item.path_prefix}
+        for item in domains if item.target_port or item.path_prefix
+    }
 
 
 def service_hostnames(labels):
@@ -90,10 +104,20 @@ class DomainForm(forms.ModelForm):
         widget=forms.TextInput(attrs={"class": "input", "spellcheck": "false",
                                       "placeholder": "api.example.org"}),
     )
+    target_port = forms.IntegerField(required=False, min_value=1, max_value=65535, label="Container port",
+                                     widget=forms.NumberInput(attrs={"class": "input"}))
+    path_prefix = forms.CharField(required=False, max_length=200, label="Path prefix",
+                                  widget=forms.TextInput(attrs={"class": "input", "placeholder": "/api/v3"}))
 
     class Meta:
         model = ServiceDomain
-        fields = ["hostname"]
+        fields = ["hostname", "target_port", "path_prefix"]
+
+    def clean_path_prefix(self):
+        try:
+            return domain_path(self.cleaned_data["path_prefix"])
+        except DomainError as exc:
+            raise forms.ValidationError(str(exc)) from exc
 
     def __init__(self, *args, app, **kwargs):
         self.app = app

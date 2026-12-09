@@ -156,6 +156,7 @@ class Orchestrator(ABC):
         poll_interval: float = 1.0,
         progress_interval: float = 10.0,
         on_progress: Callable[[ConvergenceProgress], None] | None = None,
+        expect_rollback: bool = False,
     ) -> ConvergenceResult:
         """Poll until the service has the requested number of running tasks.
 
@@ -185,7 +186,7 @@ class Orchestrator(ABC):
                 raise ServiceNotFound(f"service {service_id} disappeared during rollout")
             tasks = [
                 task for task in self.service_tasks(service_id)
-                if task.desired_state != "shutdown"
+                if task.desired_state != "shutdown" and task.force_update == service.force_update
             ]
             running = sum(1 for task in tasks if task.is_running)
             failed = sum(1 for task in tasks if task.is_failed)
@@ -194,7 +195,17 @@ class Orchestrator(ABC):
             pulling = running < desired and any(task.is_pulling for task in tasks)
             signature = tuple(sorted((task.state, task.message) for task in tasks))
 
-            if desired == 0 or running >= desired:
+            update = service.update_state
+            if update in {"paused", "rollback_paused"} or (
+                not expect_rollback and update in {"rollback_started", "rollback_completed"}
+            ):
+                return ConvergenceResult(
+                    converged=False, desired=desired, running=running, failed=failed,
+                    elapsed_s=round(elapsed, 2), tasks=tuple(tasks),
+                    message=f"Swarm reported {update.replace('_', ' ')}",
+                    rollback_started=update.startswith("rollback_"),
+                )
+            if (desired == 0 or running >= desired) and update not in {"updating", "rollback_started", "rollback_paused"}:
                 return ConvergenceResult(
                     converged=True,
                     desired=desired,

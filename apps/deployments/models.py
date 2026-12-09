@@ -147,6 +147,8 @@ class Application(TimeStampedModel):
 class ServiceDomain(models.Model):
     application = models.ForeignKey(Application, on_delete=models.CASCADE, related_name="domains")
     hostname = models.CharField(max_length=253, unique=True)
+    target_port = models.PositiveIntegerField(null=True, blank=True, validators=[MinValueValidator(1), MaxValueValidator(65535)])
+    path_prefix = models.CharField(max_length=200, blank=True)
 
     class Meta:
         ordering = ["hostname"]

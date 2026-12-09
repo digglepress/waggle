@@ -122,6 +122,22 @@ class FakeOrchestratorTests(SimpleTestCase):
         self.assertTrue(result.converged)
         self.assertEqual(result.running, 2)
 
+    def test_running_replicas_after_automatic_rollback_do_not_mean_update_succeeded(self):
+        service_id = self.orch.create_service(self.spec())
+        service = self.orch.get_service(service_id)
+        self.orch.get_service = lambda _: replace(service, update_state="rollback_completed")
+        result = self.orch.wait_for_convergence(service_id, timeout=0.2, poll_interval=0.01)
+        self.assertFalse(result.converged)
+        self.assertTrue(result.rollback_started)
+
+    def test_previous_generation_does_not_count_as_running_for_the_update(self):
+        service_id = self.orch.create_service(self.spec())
+        service = self.orch.get_service(service_id)
+        self.orch.get_service = lambda _: replace(service, force_update=1)
+        result = self.orch.wait_for_convergence(service_id, timeout=0.05, poll_interval=0.01)
+        self.assertFalse(result.converged)
+        self.assertEqual(result.running, 0)
+
     def test_convergence_times_out_when_tasks_are_pending(self):
         service_id = self.orch.create_service(self.spec())
         self.orch.set_running("app", 0)

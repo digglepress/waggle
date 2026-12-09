@@ -64,6 +64,7 @@ class ServiceInfo:
     labels: dict[str, str] = field(default_factory=dict)
     ports: tuple[str, ...] = ()
     created_at: datetime | None = None
+    force_update: int = 0
 
     @property
     def is_converged(self) -> bool:
@@ -82,6 +83,7 @@ class TaskInfo:
     message: str = ""
     updated_at: datetime | None = None
     container_id: str = ""
+    force_update: int = 0
 
     @property
     def is_running(self) -> bool:
@@ -116,6 +118,7 @@ class ConvergenceResult:
     tasks: tuple[TaskInfo, ...] = ()
     message: str = ""
     pulling: bool = False
+    rollback_started: bool = False
 
 
 @dataclass(frozen=True, slots=True)

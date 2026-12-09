@@ -14,6 +14,8 @@ from apps.deployments.build_logs import run_build
 from apps.deployments.docker_settings import relative_path
 from apps.deployments.domains import (
     DomainError,
+    domain_options,
+    domain_path,
     requested_domains,
     service_hostnames,
     validate_routing,
@@ -39,9 +41,11 @@ class DeploymentError(RuntimeError):
 
 
 def snapshot(app):
+    domains = list(app.domains.all())
     return {
         **{key: getattr(app, key) for key in DEPLOY_FIELDS},
-        "domains": list(app.domains.values_list("hostname", flat=True)),
+        "domains": [item.hostname for item in domains],
+        "domain_options": domain_options(domains),
         "submodule_connection_ids": list(app.submodule_connections.values_list("pk", flat=True)),
         "build_registry_namespace": (
             app.build_registry.registry_namespace if app.build_registry_id else ""
@@ -139,22 +143,40 @@ def make_spec(deployment, image, registry_auth=None):
     labels = {"waggle.managed": "true", "waggle.app-id": str(app.pk)}
     domains = requested_domains(values)
     if domains:
-        router = f"traefik.http.routers.{name}"
+        options = values.get("domain_options", {})
+        routes = {}
+        for host in domains:
+            option = options.get(host, {})
+            port = option.get("port") or values["port"]
+            if type(port) is not int or not 1 <= port <= 65535:
+                raise DomainError("A domain’s container port must be between 1 and 65535.")
+            path = domain_path(option.get("path", ""))
+            routes.setdefault((port, path), []).append(host)
         labels.update({
             "traefik.enable": "true",
             "traefik.swarm.network": settings.PROXY_NETWORK,
             "waggle.domains": ",".join(domains),
-            f"{router}.rule": " || ".join(f"Host(`{hostname}`)" for hostname in domains),
-            f"{router}.entrypoints": "websecure" if settings.ROUTE_TLS else "web",
-            f"{router}.service": name,
-            f"traefik.http.services.{name}.loadbalancer.server.port": str(values["port"]),
         })
-        if settings.ROUTE_TLS:
-            labels[f"{router}.tls"] = "true"
-            if settings.TRAEFIK_CERT_RESOLVER:
-                labels[f"{router}.tls.certresolver"] = settings.TRAEFIK_CERT_RESOLVER
-                for index, hostname in enumerate(domains):
-                    labels[f"{router}.tls.domains[{index}].main"] = hostname
+        if options:
+            labels["waggle.domain-options"] = json.dumps(options, sort_keys=True)
+        for index, ((port, path), hosts) in enumerate(routes.items()):
+            route_name = f"{name}-{index}" if index else name
+            router = f"traefik.http.routers.{route_name}"
+            rule = " || ".join(f"Host(`{hostname}`)" for hostname in hosts)
+            if path:
+                rule = f"({rule}) && (Path(`{path}`) || PathPrefix(`{path}/`))"
+            labels.update({
+                f"{router}.rule": rule,
+                f"{router}.entrypoints": "websecure" if settings.ROUTE_TLS else "web",
+                f"{router}.service": route_name,
+                f"traefik.http.services.{route_name}.loadbalancer.server.port": str(port),
+            })
+            if settings.ROUTE_TLS:
+                labels[f"{router}.tls"] = "true"
+                if settings.TRAEFIK_CERT_RESOLVER:
+                    labels[f"{router}.tls.certresolver"] = settings.TRAEFIK_CERT_RESOLVER
+                    for host_index, hostname in enumerate(hosts):
+                        labels[f"{router}.tls.domains[{host_index}].main"] = hostname
     cpu = values.get("cpu_millicores")
     health = values.get("healthcheck")
     return ServiceSpec(
@@ -241,6 +263,8 @@ def _await_convergence(orchestrator, service_id, replicas, *, updating, on_progr
     if result.converged:
         return
     reason = result.message or f"{result.running}/{result.desired} tasks running"
+    if result.rollback_started:
+        raise DeploymentError(f"Deployment did not converge ({reason}). Swarm started a rollback.")
     if updating and policy.auto_rollback:
         try:
             orchestrator.rollback_service(service_id)
@@ -340,6 +364,7 @@ def rollback(app, *, on_progress=None):
     policy = DeploymentPolicy.current()
     result = orchestrator.wait_for_convergence(
         service.id, replicas=service.replicas_desired,
+        expect_rollback=True,
         timeout=policy.convergence_timeout,
         pull_timeout=policy.pull_timeout,
         progress_interval=policy.progress_interval,

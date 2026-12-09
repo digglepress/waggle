@@ -6,10 +6,14 @@
 
   <div class="coolify-grid-2">
     <c-card title="Domains">
-      <p class="muted">Domains route to container port <code>{{ app.port }}</code>. {% if caddy_edge %}Point DNS at the public IP of the Waggle manager.{% else %}Point DNS at your Traefik entrypoint.{% endif %} Changes trigger a deployment.</p>
+      <p class="muted">Point each hostname’s DNS at {% if caddy_edge %}the public IP of the Waggle manager{% else %}your Traefik entrypoint{% endif %}. Each hostname can use a different container port or path. Changes trigger a deployment.</p>
       <form method="post" class="stack">
         {% csrf_token %}
         <c-field :field="form.hostname" />
+        <div class="grid-2">
+          <c-field :field="form.target_port" hint="Leave blank to use the service port." />
+          <c-field :field="form.path_prefix" hint="Optional. The request path is preserved." />
+        </div>
         <c-form-actions>
           {% if editing_domain_id %}
             <c-button type="submit" variant="primary">Save domain</c-button>
@@ -22,7 +26,10 @@
       <ul class="domain-chips-list configured-domains" aria-label="Configured domains">
         {% for domain in domains %}
           <li class="domain-chip-item">
-            <span>{{ domain.hostname }}</span>
+            <div>
+              <strong>{{ domain.hostname }}{{ domain.path_prefix }}</strong>
+              <div class="muted">Container port {{ domain.target_port|default:app.port }}</div>
+            </div>
             <form class="domain-row-actions" method="post" action="{% url 'deployments:edit_domain' app.pk domain.pk %}" data-confirm="Delete {{ domain.hostname }} and redeploy?">
               {% csrf_token %}
               <c-button href="{% url 'deployments:edit_domain' app.pk domain.pk %}" aria-label="Edit {{ domain.hostname }}">Edit</c-button>
@@ -40,7 +47,7 @@
         {% if pending_job %}
           <c-alert tone="info" class="pl-alert--spaced">Waiting for the <a class="link" href="{% url 'deployments:job' app.pk pending_job.pk %}">deployment</a> to apply domain changes.</c-alert>
         {% else %}
-          <c-alert tone="info" class="pl-alert--spaced">Live routes differ from the saved domains. Check the latest deployment for details.</c-alert>
+          <c-alert tone="info" class="pl-alert--spaced">Live routes differ from the saved domains.{% if latest_job %} Check the <a class="link" href="{% url 'deployments:job' app.pk latest_job.pk %}">latest deployment</a> for details.{% endif %}</c-alert>
         {% endif %}
       {% endif %}
       {% if active is None %}

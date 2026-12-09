@@ -1,3 +1,5 @@
+import json
+
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, user_passes_test
@@ -17,7 +19,12 @@ from apps.core import audit
 from apps.core.logs import deployment_log_path
 from apps.core.orchestration import get_orchestrator
 from apps.deployments import git_oauth
-from apps.deployments.domains import DomainForm, service_hostnames, service_tls_enabled
+from apps.deployments.domains import (
+    DomainForm,
+    domain_options,
+    service_hostnames,
+    service_tls_enabled,
+)
 from apps.deployments.envvars import (
     SwarmSecretsForm,
     TextVariablesForm,
@@ -362,12 +369,11 @@ def domains(request, pk, domain_id=None):
         try:
             with transaction.atomic():
                 domain = get_object_or_404(app.domains, pk=domain_id) if domain_id is not None else None
-                previous = domain.hostname if domain else None
                 form = DomainForm(request.POST if action == "save" else None, app=app, instance=domain)
                 if action == "delete" or form.is_valid():
                     if action == "delete":
                         domain.delete()
-                    elif previous == form.cleaned_data["hostname"]:
+                    elif domain and not form.has_changed():
                         return redirect("deployments:domains", pk=pk)
                     else:
                         form.save()
@@ -397,18 +403,25 @@ def domains(request, pk, domain_id=None):
 
 def _domain_page(request, app, form, domain_id):
     active_tls = False
+    active_options = "{}"
     try:
         service = owned_service(get_orchestrator(), app)
         active = sorted(service_hostnames(service.labels)) if service else []
         active_tls = (settings.CADDY_EDGE or service_tls_enabled(service.labels)) if service else False
+        if service:
+            active_options = service.labels.get("waggle.domain-options", "{}")
     except OrchestratorError:
         active = None
     configured = list(app.domains.all())
     pending_job = app.deployments.filter(state__in=ACTIVE_DEPLOYMENT_STATES).order_by("-pk").first()
+    latest_job = pending_job or app.deployments.order_by("-pk").first()
     return render(request, "deployments/domains.html", {
         "app": app, "form": form, "active": active,
-        "domains": configured, "editing_domain_id": domain_id, "pending_job": pending_job,
-        "has_pending": active is not None and [domain.hostname for domain in configured] != active,
+        "domains": configured, "editing_domain_id": domain_id, "pending_job": pending_job, "latest_job": latest_job,
+        "has_pending": active is not None and (
+            [domain.hostname for domain in configured] != active
+            or json.dumps(domain_options(configured), sort_keys=True) != active_options
+        ),
         "active_tls": active_tls, "route_tls": settings.ROUTE_TLS,
         "caddy_edge": settings.CADDY_EDGE,
         "cert_resolver": settings.TRAEFIK_CERT_RESOLVER,

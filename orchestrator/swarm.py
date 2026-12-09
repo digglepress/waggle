@@ -257,6 +257,7 @@ class SwarmOrchestrator(Orchestrator):
                     error=status.get("Err", "") or "",
                     message=status.get("Message", "") or "",
                     container_id=(status.get("ContainerStatus") or {}).get("ContainerID", ""),
+                    force_update=int((task.get("Spec") or {}).get("ForceUpdate", 0)),
                 )
             )
         return tasks
@@ -474,6 +475,7 @@ class SwarmOrchestrator(Orchestrator):
             update_state=(attrs.get("UpdateStatus") or {}).get("State", ""),
             labels=dict(spec.get("Labels") or {}),
             ports=tuple(ports),
+            force_update=int((spec.get("TaskTemplate") or {}).get("ForceUpdate", 0)),
         )
 
     @staticmethod
