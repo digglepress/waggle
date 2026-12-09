@@ -1,10 +1,11 @@
 import base64
+import re
 import shlex
 from unittest.mock import MagicMock, Mock, patch
 
 import paramiko
 from django.contrib.auth import get_user_model
-from django.test import Client, SimpleTestCase, TestCase, override_settings
+from django.test import Client, SimpleTestCase, TestCase
 from django.urls import reverse
 
 from apps.deployments.models import Application, Environment, Project
@@ -20,7 +21,6 @@ from apps.deployments.terminal import (
 from orchestrator.types import ServiceInfo, SwarmInfo, TaskInfo
 
 
-@override_settings(WEB_TERMINAL=True)
 class TerminalViewTests(TestCase):
     def setUp(self):
         project = Project.objects.create(name="Demo", slug="demo")
@@ -51,19 +51,25 @@ class TerminalViewTests(TestCase):
             self.assertEqual(self.client.post(self.url, {}).status_code, 403)
             run.assert_not_called()
 
-    def test_command_requires_post_and_csrf(self):
+    def test_replica_forms_include_csrf_and_command_requires_it(self):
         client = Client(enforce_csrf_checks=True)
         client.force_login(self.operator)
         self.assertEqual(client.get(self.url).status_code, 405)
         self.assertEqual(client.post(self.url, {"task": "task-1", "command": "pwd"}).status_code, 403)
-
-    @override_settings(WEB_TERMINAL=False)
-    def test_terminal_is_opt_in(self):
-        self.client.force_login(self.operator)
-        self.assertEqual(self.client.post(self.url, {}).status_code, 403)
-        page = self.client.get(reverse("deployments:terminal", args=[self.app.pk]))
-        self.assertContains(page, "browser terminal is disabled")
-
+        task = Mock(id="task-1", node_id="worker-1")
+        with patch("apps.deployments.terminal_views.select_tasks", return_value=[task]), \
+                patch("apps.deployments.terminal_views.get_orchestrator"):
+            for view, marker in (("terminal", "terminal"), ("files", "files")):
+                page = client.get(reverse(f"deployments:{view}", args=[self.app.pk]))
+                fields = page.content.decode().split(f"data-{marker}-form>", 1)[1].split("</form>", 1)[0]
+                token = re.search(r'name="csrfmiddlewaretoken" value="([^"]+)"', fields)
+                self.assertIsNotNone(token)
+        with patch("apps.deployments.terminal_views.run_terminal", return_value=Output().result(0)) as run:
+            response = client.post(self.url, {
+                "task": task.id, "command": "pwd", "csrfmiddlewaretoken": token.group(1),
+            })
+        self.assertEqual(response.status_code, 200)
+        run.assert_called_once()
 
 class TerminalRunnerTests(SimpleTestCase):
     def setUp(self):

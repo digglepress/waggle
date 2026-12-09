@@ -50,6 +50,25 @@ class AuditEvent(models.Model):
         return f"{self.action} {self.target_label}".strip()
 
 
+class DeploymentPolicy(models.Model):
+    convergence_timeout = models.PositiveIntegerField()
+    pull_timeout = models.PositiveIntegerField()
+    progress_interval = models.PositiveIntegerField()
+    auto_rollback = models.BooleanField()
+
+    def __str__(self) -> str:
+        return "Control-plane deployment policy"
+
+    @classmethod
+    def current(cls):
+        return cls.objects.filter(pk=1).first() or cls(
+            convergence_timeout=settings.DEPLOY_CONVERGE_TIMEOUT,
+            pull_timeout=settings.DEPLOY_PULL_TIMEOUT,
+            progress_interval=settings.DEPLOY_PROGRESS_INTERVAL,
+            auto_rollback=settings.DEPLOY_AUTO_ROLLBACK,
+        )
+
+
 class APIToken(models.Model):
     """A scoped bearer token for automation.
 

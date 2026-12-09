@@ -8,12 +8,11 @@
   <c-card title="Web Terminal" subtitle="Execute commands inside running container replicas." class="terminal-card">
     {% if error %}
       <c-alert tone="warning">{{ error }}</c-alert>
-    {% elif not enabled %}
-      <p class="muted">The browser terminal is disabled. Enable <code>WAGGLE_WEB_TERMINAL=1</code> for trusted operators.</p>
     {% elif not rows %}
       <p class="muted">No running replicas. Deploy the service, then refresh this page.</p>
     {% else %}
       <form method="post" action="{% url 'deployments:terminal_execute' app.pk %}" class="stack" data-terminal-form>
+        {% csrf_token %}
         <div class="card-head">
           <div class="field pl-form-field">
             <label for="terminal-task">Select Replica</label>

@@ -1,7 +1,6 @@
 import hashlib
 import logging
 
-from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.http import JsonResponse
@@ -49,17 +48,16 @@ def access_page(request, pk, *, template):
     require_operator(request)
     app = get_object_or_404(Application.objects.select_related("scope__project"), pk=pk)
     rows, error = [], ""
-    if settings.WEB_TERMINAL:
-        try:
-            orchestrator = get_orchestrator()
-            tasks = select_tasks(orchestrator, app)
-            if tasks:
-                names = {item.id: item.hostname for item in orchestrator.list_nodes()}
-                rows = [(item, names.get(item.node_id, item.node_id)) for item in tasks]
-        except OrchestratorError:
-            error = "Could not read running replicas from Swarm."
+    try:
+        orchestrator = get_orchestrator()
+        tasks = select_tasks(orchestrator, app)
+        if tasks:
+            names = {item.id: item.hostname for item in orchestrator.list_nodes()}
+            rows = [(item, names.get(item.node_id, item.node_id)) for item in tasks]
+    except OrchestratorError:
+        error = "Could not read running replicas from Swarm."
     return render(request, template, {
-        "app": app, "rows": rows, "error": error, "enabled": settings.WEB_TERMINAL,
+        "app": app, "rows": rows, "error": error,
         "command_limit": COMMAND_LIMIT,
     })
 
@@ -69,8 +67,6 @@ def access_page(request, pk, *, template):
 @require_POST
 def execute(request, pk):
     require_operator(request)
-    if not settings.WEB_TERMINAL:
-        raise PermissionDenied
     app = get_object_or_404(Application, pk=pk)
     command = request.POST.get("command", "")
     task_id = request.POST.get("task", "")
@@ -103,8 +99,6 @@ def execute(request, pk):
 @require_POST
 def browse_files(request, pk):
     require_operator(request)
-    if not settings.WEB_TERMINAL:
-        raise PermissionDenied
     app = get_object_or_404(Application, pk=pk)
     task_id = request.POST.get("task", "")
     action = request.POST.get("action")

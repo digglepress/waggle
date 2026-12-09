@@ -19,7 +19,7 @@ class InitialSetupTests(TestCase):
 
     @override_settings(WEB_SETUP=True, SETUP_TOKEN="top-secret-token")
     def test_setup_requires_token_when_configured(self):
-        self.assertEqual(self.client.get(reverse("initial_setup")).status_code, 403)
+        self.assertContains(self.client.get(reverse("initial_setup")), 'name="token"')
         self.assertEqual(
             self.client.get(reverse("initial_setup"), {"token": "wrong"}).status_code,
             403,
@@ -74,9 +74,9 @@ class InitialSetupTests(TestCase):
         self.assertEqual(response["Location"], reverse("initial_setup"))
 
     @override_settings(WEB_SETUP=True, SETUP_TOKEN="token-required")
-    def test_login_does_not_redirect_when_setup_token_is_required(self):
+    def test_login_redirects_to_setup_when_setup_token_is_required(self):
         response = self.client.get(reverse("login"))
-        self.assertEqual(response.status_code, 200)
+        self.assertRedirects(response, reverse("initial_setup"))
 
     @override_settings(WEB_SETUP=True, SETUP_TOKEN="")
     def test_setup_page_has_no_inline_scripts(self):

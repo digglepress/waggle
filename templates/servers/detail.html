@@ -92,6 +92,21 @@
   </c-card>
 
   <div class="stack">
+    {% if memory_form %}
+      <c-card title="Docker memory limit">
+        <p class="muted">Caps the combined memory of Docker containers on this node. A node that has never been configured may need to be drained first.</p>
+        {% if show_memory_status %}
+          {% if memory_phase == 'running' %}<p role="status">Applying memory limit…</p>
+          {% elif memory_phase == 'failed' %}<p role="status">Could not apply the memory limit. Check the host service log on the manager.</p>
+          {% elif memory_phase == 'succeeded' %}<p role="status">Memory limit applied.</p>{% endif %}
+        {% endif %}
+        <form method="post" action="{% url 'servers:memory' server.pk %}" class="stack">
+          {% csrf_token %}
+          <c-field :field="memory_form.limit" />
+          <c-form-actions><c-button type="submit" variant="primary">Apply memory limit</c-button></c-form-actions>
+        </form>
+      </c-card>
+    {% endif %}
     <c-card title="Node">
       <dl class="meta">
         <div><dt>Role</dt><dd>{{ server.get_role_display }}</dd></div>

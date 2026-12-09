@@ -103,6 +103,20 @@ class AuthAndPageTests(WaggleTestCase):
 
 
 class ServerFormTests(WaggleTestCase):
+    def test_only_owner_can_change_one_nodes_docker_memory(self):
+        server = self.make_server(swarm_node_id="a" * 25, ram_mb=1024, status=Server.Status.READY)
+        url = reverse("servers:memory", args=[server.pk])
+        with mock.patch("apps.servers.views.apply_docker_memory_limit") as apply:
+            self.assertEqual(self.client.post(url, {"limit": 512}).status_code, 403)
+            self.user.is_superuser = True
+            self.user.save(update_fields=["is_superuser"])
+            self.assertRedirects(self.client.post(url, {"limit": 2048}), server.get_absolute_url(),
+                                 fetch_redirect_response=False)
+            apply.assert_not_called()
+            self.assertRedirects(self.client.post(url, {"limit": 512}), server.get_absolute_url(),
+                                 fetch_redirect_response=False)
+            apply.assert_called_once_with(server, 512)
+
     def test_add_server_creates_and_enqueues_bootstrap(self):
         payload = {
             "name": "edge-1",

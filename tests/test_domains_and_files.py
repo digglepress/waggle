@@ -53,7 +53,6 @@ class ReplicaFileTests(SimpleTestCase):
         self.assertEqual(view["text"], "")
 
 
-@override_settings(WEB_TERMINAL=True)
 class DomainsAndFilesViewsTests(TestCase):
     def setUp(self):
         project = Project.objects.create(name="Demo", slug="demo")

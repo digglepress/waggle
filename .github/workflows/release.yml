@@ -109,6 +109,8 @@ jobs:
             deploy/host-firewall.sh \
             deploy/upgrade.sh \
             deploy/upgrade-agent.sh \
+            deploy/control-plane-settings.sh \
+            deploy/node-memory.sh \
             deploy/backup.sh \
             deploy/volume-backup.sh \
             deploy/Caddyfile.example \
@@ -157,7 +159,7 @@ jobs:
             echo "With a public hostname and Caddy TLS:"
             echo
             echo '```bash'
-            echo "curl -fsSL https://github.com/${REPOSITORY}/releases/download/${VERSION}/install.sh | sudo bash -s -- --domain waggle.example.org"
+            echo "curl -fsSL https://github.com/${REPOSITORY}/releases/download/${VERSION}/install.sh | sudo bash -s -- --version ${VERSION}"
             echo '```'
             echo
             echo "Verify the image signature before installing:"

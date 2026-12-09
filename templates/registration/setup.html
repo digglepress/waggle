@@ -20,6 +20,11 @@
       {% csrf_token %}
       {% if setup_token %}
         <input type="hidden" name="token" value="{{ setup_token }}">
+      {% elif token_required %}
+        <div class="field pl-form-field">
+          <label for="setup-token">Setup token</label>
+          <input class="input" id="setup-token" name="token" type="password" required autocomplete="off">
+        </div>
       {% endif %}
       <div class="field pl-form-field">
         <label for="{{ form.username.id_for_label }}">Username</label>

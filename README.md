@@ -42,71 +42,15 @@ Run all commands below as `root` or a user with `sudo`.
 curl -fsSL https://github.com/digglepress/waggle/releases/latest/download/install.sh | sudo bash
 ```
 
-This fetches the latest `waggle-release.env` and `waggle-deploy.tar.gz`, verifies their SHA-256 checksums, extracts runtime manifests into `/opt/waggle/deploy/`, installs Docker Engine (24+ recommended) if missing, configures `/etc/docker/daemon.json` log rotation and BuildKit, initializes Docker Swarm, creates the `paas_proxy` overlay network, starts the `web` and `worker` services, generates an admin password, and reconciles the local Swarm node.
+The installer verifies the release assets, prepares Docker Swarm, and starts Waggle and Caddy. It prompts for the dashboard hostname and offers the detected server public IPv4 address as the default. If a public address cannot be detected, it offers the manager address. On an existing install it offers the saved dashboard hostname. Use `--yes` to accept the default without a prompt.
 
-To open the UI from your workstation:
+For a public certificate, point a DNS name at the manager and allow inbound TCP ports 80 and 443. Caddy may serve IP addresses with a locally issued certificate, which requires clients to trust Caddy's local CA.
 
-```bash
-ssh -L 8000:127.0.0.1:8000 user@your-server-ip
-```
+Open the HTTPS dashboard address printed by the installer. Waggle redirects to **Initial setup** until the first administrator is created. Enter the setup token printed by the installer and choose the username and password in the browser. `WAGGLE_WEB_SETUP=1` enables this flow.
 
-Then open <http://127.0.0.1:8000/login/>.
+Change the dashboard hostname, Docker port exposure, or web container memory under **Management → Control plane**. Applying settings briefly restarts the web container. Caddy remains the public HTTPS entrypoint, and the Docker port defaults to loopback. Direct port exposure is intended for networks protected by a firewall or external proxy. Set deployment timeouts, progress logging, and automatic rollback on the same page. These deployment policy changes take effect without restarting the control plane.
 
----
-
-### Install with a Custom Domain & Automatic Caddy TLS
-
-Point your domain's DNS `A`/`AAAA` record at the manager and allow inbound TCP `80` and `443`, then run:
-
-```bash
-curl -fsSL https://github.com/digglepress/waggle/releases/latest/download/install.sh \
-  | sudo bash -s -- --domain waggle.example.org --caddy
-```
-
-This sets `WAGGLE_ALLOWED_HOSTS`, `WAGGLE_CSRF_TRUSTED_ORIGINS=https://waggle.example.org`, and `WAGGLE_SECURE_COOKIES=1`, installs Caddy (on supported distros), writes `/etc/caddy/Caddyfile` from [Caddyfile.example](deploy/Caddyfile.example), and reloads Caddy.
-
-Then open <https://waggle.example.org/login/>.
-
----
-
-### Browser-Based First-Run Setup (`--web-setup`)
-
-Instead of generating an admin password in the terminal, you can claim the instance in the browser on first visit:
-
-```bash
-curl -fsSL https://github.com/digglepress/waggle/releases/latest/download/install.sh \
-  | sudo bash -s -- --domain waggle.example.org --caddy --web-setup
-```
-
-The installer sets `WAGGLE_WEB_SETUP=1` and generates a one-time `WAGGLE_SETUP_TOKEN`, printing a `/setup/?token=...` URL at completion. Once you create the first administrator account, `/setup/` disables itself permanently.
-
----
-
-### Pre-Seeded Admin or Private Network Access
-
-- **Pre-seed admin credentials non-interactively:**
-
-  ```bash
-  curl -fsSL https://github.com/digglepress/waggle/releases/latest/download/install.sh \
-    | sudo WAGGLE_ADMIN_USER=admin WAGGLE_ADMIN_PASSWORD='your-strong-password' bash
-  ```
-
-- **Bind directly on `0.0.0.0:8000` (private network / VPN only):**
-
-  ```bash
-  curl -fsSL https://github.com/digglepress/waggle/releases/latest/download/install.sh \
-    | sudo bash -s -- --public
-  ```
-
-  > [!CAUTION]
-  > Do not expose plain HTTP on port `8000` to the public internet. Use `--domain ... --caddy` or an SSH tunnel instead.
-
-- **Install a specific release tag:**
-
-  ```bash
-  curl -fsSL https://github.com/digglepress/waggle/releases/download/v0.2.0/install.sh \
-    | sudo bash -s -- --version v0.2.0
-  ```
+Set or clear a node’s combined Docker container memory limit under **Servers → server → Docker memory limit**. This uses a systemd slice on Linux hosts with Docker and cgroup v2. A remote node needs a pinned provisioning SSH key. Drain an existing remote node before setting its first limit if it has not been prepared for memory limits. Preparing it can restart Docker. For an existing manager, refresh the installer during a maintenance window so it can prepare Docker before you set the limit. The limit applies to Docker containers on the node, including the control plane on the manager. Lowering a limit reduces the memory available for all those containers.
 
 ---
 
@@ -212,9 +156,9 @@ sudo systemctl enable --now waggle-backup.timer
 3. Open **Servers → Add server**, enter the node address, SSH user, and role (`worker`).
 
 ### 4. Deploy Application Edge Routing (Traefik)
-If you installed Waggle with `--domain <dashboard-hostname> --caddy`, the installer starts Traefik on a loopback port and configures Caddy to serve application domains. Point each application's DNS at the manager, add its hostname in the service's **Domains** tab, and deploy. Traefik discovers the route from Swarm labels and Caddy obtains a certificate on the first HTTPS request. Public TCP ports 80 and 443 must reach Caddy.
+The installer starts Traefik on a loopback port and configures Caddy to serve application domains. Point each application's DNS at the manager, add its hostname in the service's **Domains** tab, and deploy. Traefik discovers the route from Swarm labels and Caddy obtains a certificate on the first HTTPS request. Public TCP ports 80 and 443 must reach Caddy.
 
-For an existing Caddy installation, rerun the current release installer with your original `--domain` and `--caddy` options to enable this integration. Redeploy service routes that previously used Traefik's TLS entrypoint so they use the HTTP entrypoint behind Caddy.
+For an existing Caddy installation, rerun the current release installer and accept the saved dashboard hostname to enable this integration. Redeploy service routes that previously used Traefik's TLS entrypoint so they use the HTTP entrypoint behind Caddy.
 
 For installations that use Traefik as the public edge:
 
@@ -281,18 +225,12 @@ Set runtime environment variables and attach existing Swarm secrets during creat
 
 | Flag | Description |
 | --- | --- |
-| `--domain HOST` | Adds `HOST` to `WAGGLE_ALLOWED_HOSTS`, sets `WAGGLE_CSRF_TRUSTED_ORIGINS=https://HOST`, and sets `WAGGLE_SECURE_COOKIES=1`. |
-| `--caddy` | Used with `--domain`: installs Caddy and writes `/etc/caddy/Caddyfile` from `deploy/Caddyfile.example`. |
-| `--public` | Binds `0.0.0.0:8000` and adds detected host IPs to `WAGGLE_ALLOWED_HOSTS`. |
-| `--bind ADDR:PORT` | Custom host bind address and port (default `127.0.0.1:8000`). |
-| `--web-setup` | Skips CLI admin creation and enables one-time `/setup/` browser onboarding with a generated `WAGGLE_SETUP_TOKEN`. |
 | `--version TAG` | Installs a specific GitHub release tag (e.g. `v0.2.0`) instead of `latest`. |
 | `--repo OWNER/REPO` | GitHub repository for release downloads (default `digglepress/waggle`). |
 | `--image REF` | Digest-pinned container image (`repo@sha256:...`). |
 | `--offline TARBALL` | Loads image from an offline `.tar` archive (requires `--image`). |
 | `--source URL` | Clones a trusted HTTPS Git repository instead of downloading a release bundle. |
 | `--ref REF` | Git tag or branch to clone (requires `--source`). |
-| `-y`, `--yes` | Non-interactive mode; generates an admin password if `WAGGLE_ADMIN_PASSWORD` is unset. |
 
 ### Key Environment Variables
 
@@ -302,18 +240,15 @@ Set runtime environment variables and attach existing Swarm secrets during creat
 | `WAGGLE_REPO` | `digglepress/waggle` | GitHub repository for release assets |
 | `WAGGLE_HTTP_PORT` | `127.0.0.1:8000` | Published host address/port for the control plane |
 | `WAGGLE_ALLOWED_HOSTS` | `localhost,127.0.0.1` | Comma-separated allowed HTTP `Host` headers (`*` is rejected in prod) |
-| `WAGGLE_SECURE_COOKIES` | `0` (`1` with `--domain`) | Sets `Secure` on session and CSRF cookies |
-| `WAGGLE_ADMIN_USER` | `admin` | Initial superuser username |
-| `WAGGLE_ADMIN_PASSWORD` | generated / prompted | Initial superuser password (min 8 chars) |
-| `WAGGLE_WEB_SETUP` | `0` | Enable `/setup/` while zero users exist |
-| `WAGGLE_SETUP_TOKEN` | generated with `--web-setup` | One-time token required by `/setup/` |
+| `WAGGLE_SECURE_COOKIES` | `1` for installer-managed Caddy | Sets `Secure` on session and CSRF cookies |
+| `WAGGLE_WEB_SETUP` | `1` | Enable `/setup/` while zero users exist |
 | `WAGGLE_SWARM_ADVERTISE_ADDR` | auto-detected default route | IP address advertised to joining Swarm workers |
 | `WAGGLE_DOCKER_POOL_BASE` | unset | Optional Docker `default-address-pools` CIDR base |
 | `WAGGLE_DOCKER_POOL_SIZE` | `24` | Optional Docker `default-address-pools` prefix length (`16`–`28`) |
 | `WAGGLE_FORCE_DOCKER_RESTART` | `0` | Set `1` to apply `daemon.json` changes even while containers run |
 | `WAGGLE_SWARM_FIREWALL_CIDRS` | Private IPv4 ranges | Space-separated IPv4 CIDRs allowed to reach Swarm ports on the manager and added nodes |
 
-With `--domain ... --caddy`, the installer allows inbound TCP 80 and 443 in supported host firewalls and checks the HTTPS readiness endpoint. Point the domain at the manager and allow those ports in the cloud firewall. For node joins, allow TCP 2377, TCP/UDP 7946, and UDP 4789 between Swarm hosts in the cloud firewall.
+The installer allows inbound TCP 80 and 443 in supported host firewalls and checks the HTTPS readiness endpoint. Point the domain at the manager and allow those ports in the cloud firewall. For node joins, allow TCP 2377, TCP/UDP 7946, and UDP 4789 between Swarm hosts in the cloud firewall.
 | `WAGGLE_REQUIRE_SIGNATURE` | `0` | Set `1` to require `cosign` verification during install/upgrade |
 
 ---

@@ -102,6 +102,7 @@ class Server(TimeStampedModel):
     arch = models.CharField(max_length=32, blank=True)
     cpu_cores = models.PositiveIntegerField(null=True, blank=True)
     ram_mb = models.PositiveIntegerField(null=True, blank=True)
+    docker_memory_limit_mb = models.PositiveIntegerField(null=True, blank=True)
     disk_gb = models.PositiveIntegerField(null=True, blank=True)
 
     is_builder = models.BooleanField(

@@ -44,6 +44,14 @@ class SSHKeyForm(StyledFormMixin, forms.ModelForm):
         return value + "\n"
 
 
+class NodeMemoryForm(StyledFormMixin, forms.Form):
+    limit = forms.IntegerField(
+        required=False, min_value=128, max_value=1048576,
+        label="Docker container memory limit (MiB)",
+        help_text="Leave blank to clear the limit.",
+    )
+
+
 class ServerForm(StyledFormMixin, forms.ModelForm):
     labels = forms.JSONField(
         required=False,

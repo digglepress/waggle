@@ -7,21 +7,24 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import user_passes_test
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
+from django.core.exceptions import PermissionDenied
 from django.http import StreamingHttpResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 from django.views.generic import CreateView, DetailView, ListView
 
-from apps.core import audit
+from apps.core import audit, upgrades
+from apps.core.locks import LockBusy, operation_lock
 from apps.core.logs import read_new_lines
 from apps.core.orchestration import cluster_status
 from orchestrator.errors import OrchestratorError
 
 from .constants import STEP_IDS, STEP_TITLES
-from .forms import ServerForm, SSHKeyForm
+from .forms import NodeMemoryForm, ServerForm, SSHKeyForm
 from .models import Server, SSHKey
 from .services import (
+    apply_docker_memory_limit,
     bootstrap_log_path,
     refresh_server,
     remove_server,
@@ -92,6 +95,18 @@ class ServerDetailView(StaffOnlyMixin, DetailView):
         context["log_exists"] = bootstrap_log_path(server).exists()
         context["is_busy"] = server.is_busy
         context["cluster"] = cluster_status()
+        if self.request.user.is_superuser and server.swarm_node_id:
+            limit = server.docker_memory_limit_mb
+            if server.is_local:
+                try:
+                    node, value = (upgrades.BRIDGE / "status" / "node-memory").read_text().split()
+                    if node == server.swarm_node_id:
+                        limit = int(value) or None
+                except (OSError, ValueError):
+                    pass
+                context["memory_phase"], target = upgrades.upgrade_status()
+                context["show_memory_status"] = target == "memory"
+            context["memory_form"] = NodeMemoryForm(initial={"limit": limit})
         return context
 
 
@@ -101,6 +116,41 @@ def _step_state(index: int, server: Server) -> str:
     if index == server.step_index and server.is_busy:
         return "active"
     return "pending"
+
+
+@staff_required
+@require_POST
+def server_memory(request, pk):
+    if not request.user.is_superuser:
+        raise PermissionDenied
+    server = get_object_or_404(Server, pk=pk)
+    form = NodeMemoryForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, form.errors["limit"][0])
+        return redirect(server.get_absolute_url())
+    limit = form.cleaned_data["limit"] or 0
+    if not server.swarm_node_id or server.is_busy or (server.ram_mb and limit > server.ram_mb):
+        messages.error(request, "Choose an available node and a limit within its physical memory.")
+        return redirect(server.get_absolute_url())
+    if server.is_local:
+        try:
+            if upgrades.host_settings() is None or upgrades.upgrade_status()[0] in {"queued", "running", "unavailable"}:
+                raise ValueError("The host service cannot apply a memory limit right now.")
+            upgrades.queue_upgrade(f"memory {server.swarm_node_id} {limit}")
+        except (OSError, ValueError) as exc:
+            messages.error(request, str(exc) if isinstance(exc, ValueError) else "The host service could not accept the change.")
+            return redirect(server.get_absolute_url())
+        messages.success(request, "Docker memory limit queued on the manager.")
+    else:
+        try:
+            with operation_lock(f"node-memory-{server.pk}"):
+                apply_docker_memory_limit(server, limit)
+        except (ValueError, OSError, OrchestratorError, LockBusy) as exc:
+            messages.error(request, str(exc))
+            return redirect(server.get_absolute_url())
+        messages.success(request, "Docker memory limit applied.")
+    audit.record(request, "server.docker_memory_limit_requested", target=server, detail={"limit_mb": limit})
+    return redirect(server.get_absolute_url())
 
 
 @staff_required

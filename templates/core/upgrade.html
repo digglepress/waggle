@@ -3,14 +3,42 @@
 {% block title %}Control plane · {{ app_name }}{% endblock %}
 {% block extra_head %}<link rel="stylesheet" href="{% static 'css/upgrade.css' %}">{% endblock %}
 {% block content %}
-<c-page-header title="Control plane" subtitle="Manage the Waggle version running on this server." />
+<c-page-header title="Control plane" subtitle="Manage dashboard access, web resources, and software updates." />
+
+<section class="upgrade-panel" aria-labelledby="control-plane-settings">
+  <h2 id="control-plane-settings">Dashboard settings</h2>
+  {% if settings_form %}
+    <form method="post" class="stack">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="settings">
+      <c-field :field="settings_form.domain" hint="Point the new hostname’s DNS at this server before saving." />
+      <c-field :field="settings_form.web_memory" />
+      <c-field :field="settings_form.public" hint="Caddy already serves the dashboard on HTTPS. Enable this only if you also need direct access to the Docker port." />
+      <c-form-actions><c-button type="submit" variant="primary" :disabled="busy">Apply settings</c-button></c-form-actions>
+    </form>
+  {% else %}
+    <p class="muted">Refresh the installation on the manager to enable dashboard settings.</p>
+  {% endif %}
+</section>
+
+<section class="upgrade-panel" aria-labelledby="deployment-policy">
+  <h2 id="deployment-policy">Deployment policy</h2>
+  <form method="post" class="stack">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="deployment_policy">
+    <div class="grid-2">
+      {% for field in policy_form %}<c-field :field="field" />{% endfor %}
+    </div>
+    <c-form-actions><c-button type="submit" variant="primary">Save deployment policy</c-button></c-form-actions>
+  </form>
+</section>
 
 <section class="upgrade-panel" aria-labelledby="upgrade-heading" data-upgrade-phase="{{ phase }}">
   <div class="upgrade-intro">
     <h2 id="upgrade-heading">Software updates</h2>
     <span class="upgrade-state" role="status" data-upgrade-status>
-      {% if phase == 'running' %}Upgrade running
-      {% elif phase == 'queued' %}Upgrade queued
+      {% if phase == 'running' %}{% if target == 'settings' %}Applying settings{% else %}Upgrade running{% endif %}
+      {% elif phase == 'queued' %}Host change queued
       {% elif phase == 'unavailable' %}Host service unavailable
       {% elif newer %}Update available
       {% elif available %}Up to date
@@ -23,7 +51,7 @@
       <dd>{{ build_tag|default:"Development build" }}</dd>
     </div>
     <div>
-      <dt>{% if busy %}Upgrade target{% else %}Latest published version{% endif %}</dt>
+      <dt>{% if busy %}Pending change{% else %}Latest published version{% endif %}</dt>
       <dd data-upgrade-target>{% if busy %}{{ target|default:"Waiting for host" }}{% else %}{{ available|default:"Unavailable" }}{% endif %}</dd>
     </div>
   </dl>
@@ -52,9 +80,13 @@
 
 {% if phase == 'succeeded' or phase == 'failed' %}
   <section class="upgrade-result" aria-labelledby="upgrade-result-heading">
-    <h2 id="upgrade-result-heading">Last upgrade</h2>
+    <h2 id="upgrade-result-heading">{% if target == 'settings' or target == 'memory' %}Last settings change{% else %}Last upgrade{% endif %}</h2>
     <p>
-      {% if phase == 'succeeded' %}{{ target }} passed its readiness check.
+      {% if target == 'settings' and phase == 'succeeded' %}Settings applied and the dashboard passed its readiness check.
+      {% elif target == 'settings' %}The host could not apply the settings.
+      {% elif target == 'memory' and phase == 'succeeded' %}The manager Docker memory limit was applied.
+      {% elif target == 'memory' %}The host could not apply the Docker memory limit.
+      {% elif phase == 'succeeded' %}{{ target }} passed its readiness check.
       {% else %}The host did not complete the upgrade{% if target %} to {{ target }}{% endif %}.{% endif %}
     </p>
     {% if phase == 'failed' %}

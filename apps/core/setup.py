@@ -60,7 +60,9 @@ def initial_setup(request):
     supplied_token = (
         request.POST.get("token", "") if request.method == "POST" else request.GET.get("token", "")
     )
-    if expected_token and not constant_time_compare(supplied_token, expected_token):
+    if expected_token and (request.method == "POST" or supplied_token) and not constant_time_compare(
+        supplied_token, expected_token,
+    ):
         return HttpResponseForbidden("A valid setup token is required.")
 
     form = InitialAdminForm(request.POST if request.method == "POST" else None)
@@ -89,7 +91,7 @@ def initial_setup(request):
     response = render(
         request,
         "registration/setup.html",
-        {"form": form, "setup_token": supplied_token if expected_token else ""},
+        {"form": form, "setup_token": supplied_token if expected_token else "", "token_required": bool(expected_token)},
     )
     response["Cache-Control"] = "no-store"
     return response

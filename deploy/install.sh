@@ -4,11 +4,6 @@
 #
 #   curl -fsSL https://github.com/digglepress/waggle/releases/latest/download/install.sh | sudo bash
 #
-# With a custom domain + Caddy TLS:
-#
-#   curl -fsSL https://github.com/digglepress/waggle/releases/latest/download/install.sh \
-#     | sudo bash -s -- --domain waggle.example.org --caddy
-#
 # Or from a checkout:
 #
 #   sudo ./deploy/install.sh
@@ -21,12 +16,7 @@
 # Environment overrides:
 #   WAGGLE_REPO=digglepress/waggle   GitHub repository for release downloads
 #   WAGGLE_INSTALL_DIR=/opt/waggle   installation directory for piped installs
-#   WAGGLE_HTTP_PORT=127.0.0.1:8000  host publish address and port for the UI
-#   WAGGLE_ALLOWED_HOSTS=localhost   Django ALLOWED_HOSTS (comma separated)
-#   WAGGLE_SECURE_COOKIES=0          set to 1 once TLS terminates in front
-#   WAGGLE_ADMIN_USER=admin
-#   WAGGLE_ADMIN_PASSWORD=...        if unset, prompt, generate, or use --web-setup
-#   WAGGLE_WEB_SETUP=0               set to 1 to claim the first admin via /setup/
+#   WAGGLE_WEB_SETUP=1               allow claiming the first admin via /setup/
 #   WAGGLE_SWARM_ADVERTISE_ADDR=     address other nodes should use
 #   WAGGLE_SWARM_FIREWALL_CIDRS=     space-separated IPv4 CIDRs for Swarm peers
 #   WAGGLE_DOCKER_POOL_BASE=         optional Docker default-address-pool CIDR
@@ -119,11 +109,8 @@ SOURCE=""
 REF=""
 IMAGE="${WAGGLE_IMAGE:-}"
 OFFLINE="${WAGGLE_OFFLINE:-}"
-DOMAIN="${WAGGLE_DOMAIN:-}"
-INSTALL_CADDY="${WAGGLE_INSTALL_CADDY:-0}"
-PUBLIC_BIND="${WAGGLE_PUBLIC:-0}"
-CUSTOM_BIND="${WAGGLE_HTTP_PORT:-}"
-WEB_SETUP="${WAGGLE_WEB_SETUP:-0}"
+DOMAIN=""
+WEB_SETUP="${WAGGLE_WEB_SETUP:-1}"
 ASSUME_YES=0
 RAW_ARGS=("$@")
 
@@ -139,11 +126,7 @@ Usage:
     sudo bash deploy/install.sh [options]
 
 Options:
-  --domain HOST        Configure WAGGLE_ALLOWED_HOSTS, CSRF origins, and Secure cookies for HOST
-  --caddy              With --domain, install and configure Caddy as a TLS reverse proxy
-  --public             Bind UI on 0.0.0.0:8000 and allow detected host IPs (use only behind firewall/TLS)
-  --bind ADDR:PORT     Custom host bind address and port (default: 127.0.0.1:8000)
-  --web-setup          Skip CLI admin creation and enable one-time browser onboarding at /setup/
+  The installer prompts for a dashboard hostname or public IPv4 address and configures Caddy.
   --version TAG        Install a specific release tag (e.g. v0.2.0) instead of latest
   --repo OWNER/REPO    GitHub repository for release downloads (default: digglepress/waggle)
   --image REF          Digest-pinned container image (repo@sha256:...)
@@ -163,11 +146,6 @@ while [ "$#" -gt 0 ]; do
         --ref) [ "$#" -ge 2 ] || die "--ref needs a release tag or branch."; REF="$2"; shift 2 ;;
         --image) [ "$#" -ge 2 ] || die "--image needs a pinned image reference."; IMAGE="$2"; shift 2 ;;
         --offline) [ "$#" -ge 2 ] || die "--offline needs an image tarball."; OFFLINE="$2"; shift 2 ;;
-        --domain) [ "$#" -ge 2 ] || die "--domain needs a hostname."; DOMAIN="$2"; shift 2 ;;
-        --caddy) INSTALL_CADDY=1; shift ;;
-        --public) PUBLIC_BIND=1; shift ;;
-        --bind) [ "$#" -ge 2 ] || die "--bind needs ADDR:PORT."; CUSTOM_BIND="$2"; shift 2 ;;
-        --web-setup) WEB_SETUP=1; shift ;;
         -y|--yes) ASSUME_YES=1; shift ;;
         -h|--help) usage; exit 0 ;;
         *) die "Unknown option: $1" ;;
@@ -281,10 +259,6 @@ if [ -n "${SOURCE}" ]; then
     exec ${SUDO} env \
         ${IMAGE:+WAGGLE_IMAGE=${IMAGE}} \
         ${OFFLINE:+WAGGLE_OFFLINE=${OFFLINE}} \
-        ${DOMAIN:+WAGGLE_DOMAIN=${DOMAIN}} \
-        ${CUSTOM_BIND:+WAGGLE_HTTP_PORT=${CUSTOM_BIND}} \
-        WAGGLE_INSTALL_CADDY="${INSTALL_CADDY}" \
-        WAGGLE_PUBLIC="${PUBLIC_BIND}" \
         WAGGLE_WEB_SETUP="${WEB_SETUP}" \
         bash "${TARGET}/deploy/install.sh" ${RAW_ARGS[@]+"${RAW_ARGS[@]}"}
 fi
@@ -369,10 +343,6 @@ if [ ! -f "${SCRIPT}" ] || [ -n "${VERSION}" ]; then
         ${RELEASE_COSIGN_ID:+WAGGLE_COSIGN_IDENTITY=${RELEASE_COSIGN_ID}} \
         ${RELEASE_COSIGN_ISSUER:+WAGGLE_COSIGN_ISSUER=${RELEASE_COSIGN_ISSUER}} \
         ${OFFLINE:+WAGGLE_OFFLINE=${OFFLINE}} \
-        ${DOMAIN:+WAGGLE_DOMAIN=${DOMAIN}} \
-        ${CUSTOM_BIND:+WAGGLE_HTTP_PORT=${CUSTOM_BIND}} \
-        WAGGLE_INSTALL_CADDY="${INSTALL_CADDY}" \
-        WAGGLE_PUBLIC="${PUBLIC_BIND}" \
         WAGGLE_WEB_SETUP="${WEB_SETUP}" \
         bash "${TARGET}/deploy/install.sh" ${NEXT_ARGS[@]+"${NEXT_ARGS[@]}"}
 fi
@@ -392,13 +362,7 @@ LOG_FILE="${LOG_DIR}/install-${STAMP}.log"
 ${SUDO} touch "${LOG_FILE}"
 ${SUDO} chmod 600 "${LOG_FILE}" 2>/dev/null || true
 
-if [ -n "${CUSTOM_BIND}" ]; then
-    HTTP_BIND="${CUSTOM_BIND}"
-elif [ "${PUBLIC_BIND}" -eq 1 ]; then
-    HTTP_BIND="0.0.0.0:8000"
-else
-    HTTP_BIND="127.0.0.1:8000"
-fi
+HTTP_BIND="127.0.0.1:8000"
 PROXY_NETWORK="${WAGGLE_PROXY_NETWORK:-paas_proxy}"
 
 if [ ! -f "${DEPLOY_DIR}/docker-compose.yml" ]; then
@@ -489,6 +453,11 @@ configure_docker_daemon() {
             <<<"${current}")"
     fi
 
+    if [ -f /sys/fs/cgroup/cgroup.controllers ] &&
+       [ "$(${SUDO} docker info --format '{{.CgroupDriver}}' 2>/dev/null || true)" = systemd ]; then
+        updated="$(printf '%s' "${updated}" |
+            jq -S 'if has("cgroup-parent") then . else . + {"cgroup-parent": "wagglecontainers.slice"} end')"
+    fi
     if [ "${updated}" = "${current}" ] &&
         [ "$(${SUDO} docker info --format '{{.LiveRestoreEnabled}}')" != "true" ]; then
         step_done "already configured"
@@ -695,64 +664,53 @@ merge_missing_env_defaults() {
     done <"${ENV_EXAMPLE}"
 }
 
-detect_host_ips() {
-    local priv pub
-    priv="$(detect_advertise_addr || true)"
-    pub="$(curl -4fsS --max-time 3 https://ifconfig.io 2>/dev/null || true)"
-    printf '%s\n%s\n' "${priv}" "${pub}" | awk 'NF && !seen[$0]++' | paste -sd, -
+select_dashboard_address() {
+    local saved="" fallback label='[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?'
+    PUBLIC_IP="$(curl -4fsSL --max-time 5 https://ifconfig.io/ip 2>/dev/null || true)"
+    [[ "${PUBLIC_IP}" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || PUBLIC_IP=""
+    if [ -f "${ENV_FILE}" ]; then
+        saved="$(sed -n 's/^WAGGLE_DOMAIN=//p' "${ENV_FILE}" | tail -n 1)"
+        if [ -z "${saved}" ]; then
+            saved="$(sed -n 's/^WAGGLE_ALLOWED_HOSTS=//p' "${ENV_FILE}" |
+                tr ',' '\n' | awk '/[a-zA-Z].*\./ { print; exit }')"
+        fi
+    fi
+    fallback="${saved:-${PUBLIC_IP:-$(detect_advertise_addr || true)}}"
+    fallback="${fallback:-127.0.0.1}"
+    if [ "${ASSUME_YES}" -eq 0 ] && ( : </dev/tty ) 2>/dev/null; then
+        read -r -p "Dashboard hostname or IPv4 address [${fallback}]: " DOMAIN </dev/tty || DOMAIN=""
+    fi
+    DOMAIN="${DOMAIN:-${fallback}}"
+    DOMAIN="${DOMAIN,,}"
+    if ! [[ "${DOMAIN}" =~ ^($label\.)+$label$ && "${#DOMAIN}" -le 253 ]]; then
+        die "Enter a dashboard hostname or IPv4 address without a scheme, port, or path."
+    fi
 }
 
 SETUP_TOKEN=""
 
 write_env() {
     step_start "Configuring environment (${ENV_FILE})"
-    local allowed="${WAGGLE_ALLOWED_HOSTS:-localhost}"
-
-    if [ -n "${DOMAIN}" ]; then
-        case ",${allowed}," in
-            *",${DOMAIN},"*) ;;
-            *) allowed="${DOMAIN},${allowed}" ;;
-        esac
-    fi
-    if [ "${PUBLIC_BIND}" -eq 1 ]; then
-        local detected_ips
-        detected_ips="$(detect_host_ips || true)"
-        if [ -n "${detected_ips}" ]; then
-            allowed="${allowed},${detected_ips}"
-        fi
-    fi
-    if [ "${allowed}" != "*" ]; then
-        case ",${allowed}," in
-            *",127.0.0.1,"*) ;;
-            *) allowed="${allowed},127.0.0.1,localhost" ;;
-        esac
-    fi
+    local allowed
+    allowed="$(printf '%s\n' "${DOMAIN}" localhost 127.0.0.1 "${PUBLIC_IP}" | awk 'NF && !seen[$0]++' | paste -sd, -)"
 
     if [ -f "${ENV_FILE}" ]; then
         ${SUDO} cp -p "${ENV_FILE}" "${ENV_FILE}.bak-${STAMP}"
         ${SUDO} chmod 600 "${ENV_FILE}.bak-${STAMP}"
         merge_missing_env_defaults
 
-        if [ -z "${CUSTOM_BIND}" ] && [ "${PUBLIC_BIND}" -eq 0 ]; then
-            local saved_bind
-            saved_bind="$(sed -n 's/^WAGGLE_HTTP_PORT=//p' "${ENV_FILE}" | tail -n 1)"
-            HTTP_BIND="${saved_bind:-${HTTP_BIND}}"
-        else
-            set_env_value WAGGLE_HTTP_PORT "${HTTP_BIND}"
-        fi
+        local saved_bind
+        saved_bind="$(sed -n 's/^WAGGLE_HTTP_PORT=//p' "${ENV_FILE}" | tail -n 1)"
+        HTTP_BIND="${saved_bind:-${HTTP_BIND}}"
         [ -z "${IMAGE}" ] || set_env_value WAGGLE_IMAGE "${IMAGE}"
         [ -z "${WAGGLE_SWARM_FIREWALL_CIDRS:-}" ] ||
             set_env_value WAGGLE_SWARM_FIREWALL_CIDRS "${WAGGLE_SWARM_FIREWALL_CIDRS}"
-        if [ -n "${DOMAIN}" ]; then
-            set_env_value WAGGLE_ALLOWED_HOSTS "${allowed}"
-            set_env_value WAGGLE_CSRF_TRUSTED_ORIGINS "https://${DOMAIN}"
-            set_env_value WAGGLE_SECURE_COOKIES "1"
-            if [ "${INSTALL_CADDY}" -eq 1 ]; then
-                set_env_value WAGGLE_CADDY_EDGE "1"
-            fi
-        elif [ "${PUBLIC_BIND}" -eq 1 ]; then
-            set_env_value WAGGLE_ALLOWED_HOSTS "${allowed}"
-        fi
+        set_env_value WAGGLE_DOMAIN "${DOMAIN}"
+        set_env_value WAGGLE_PUBLIC_IP "${PUBLIC_IP}"
+        set_env_value WAGGLE_ALLOWED_HOSTS "${allowed}"
+        set_env_value WAGGLE_CSRF_TRUSTED_ORIGINS "https://${DOMAIN}"
+        set_env_value WAGGLE_SECURE_COOKIES "1"
+        set_env_value WAGGLE_CADDY_EDGE "1"
         step_done "preserved & updated"
         return
     fi
@@ -774,6 +732,8 @@ write_env() {
 WAGGLE_SECRET_KEY=${secret}
 WAGGLE_SECRET_KEYS=${secret}
 WAGGLE_DEBUG=0
+WAGGLE_DOMAIN=${DOMAIN}
+WAGGLE_PUBLIC_IP=${PUBLIC_IP}
 WAGGLE_ALLOWED_HOSTS=${allowed}
 ${csrf_origins}
 WAGGLE_HTTP_PORT=${HTTP_BIND}
@@ -782,7 +742,7 @@ WAGGLE_PROXY_NETWORK=${PROXY_NETWORK}
 ${IMAGE:+WAGGLE_IMAGE=${IMAGE}}
 # Set to 1 once TLS is in front. Cookies are marked Secure while this is 1.
 WAGGLE_SECURE_COOKIES=${secure_cookies}
-WAGGLE_CADDY_EDGE=${INSTALL_CADDY}
+WAGGLE_CADDY_EDGE=1
 WAGGLE_SSL_REDIRECT=${WAGGLE_SSL_REDIRECT:-0}
 WAGGLE_WEB_SETUP=${WEB_SETUP}
 ${SETUP_TOKEN:+WAGGLE_SETUP_TOKEN=${SETUP_TOKEN}}
@@ -846,7 +806,6 @@ wait_for_health() {
 }
 
 configure_caddy() {
-    [ -n "${DOMAIN}" ] && [ "${INSTALL_CADDY}" -eq 1 ] || return 0
     step_start "Configuring Caddy TLS proxy for ${DOMAIN}"
     configure_host_firewall web 80/tcp 443/tcp
     if ! command -v caddy >/dev/null 2>&1; then
@@ -917,45 +876,18 @@ configure_caddy() {
     fi
 }
 
-create_admin() {
-    if [ "${WEB_SETUP}" -eq 1 ]; then
-        return 0
-    fi
-    local user="${WAGGLE_ADMIN_USER:-admin}"
-    local password="${WAGGLE_ADMIN_PASSWORD:-}"
-
-    if [ -z "${password}" ]; then
-        if [ -t 0 ] && [ "${ASSUME_YES}" -eq 0 ]; then
-            printf 'Admin username [%s]: ' "${user}"
-            read -r answer
-            user="${answer:-$user}"
-            printf 'Admin password: '
-            read -rs password
-            printf '\n'
-        else
-            compose exec -T web python manage.py create_admin --generate --username "${user}"
-            return
-        fi
-    fi
-
-    [ -n "${password}" ] || die "an empty admin password is not allowed."
-
-    compose exec -T -e "WAGGLE_ADMIN_USER=${user}" -e "WAGGLE_ADMIN_PASSWORD=${password}" \
-        web python manage.py create_admin
-}
 
 # --------------------------------------------------------------------------- #
 # Main
 # --------------------------------------------------------------------------- #
 
-if [ -n "${DOMAIN}" ] && [ "${INSTALL_CADDY}" -eq 1 ]; then
-    STEP_TOTAL=9
-fi
+STEP_TOTAL=9
 
 printf '\n  %sWaggle Installer%s\n' "${C_BOLD}" "${C_RESET}"
 printf '  %sLog: %s%s\n\n' "${C_DIM}" "${LOG_FILE}" "${C_RESET}"
 
 preflight_checks
+select_dashboard_address
 install_docker
 configure_docker_daemon
 if [ -z "${WAGGLE_SWARM_FIREWALL_CIDRS:-}" ] && [ -f "${ENV_FILE}" ]; then
@@ -973,8 +905,7 @@ start_control_plane
 wait_for_health
 configure_caddy
 
-step_start "Finalising administrator & cluster sync"
-create_admin
+step_start "Synchronising cluster"
 run_logged compose exec -T web python manage.py sync_cluster || warn "sync_cluster failed; run it again once the UI is reachable."
 step_done
 
@@ -984,18 +915,14 @@ step_done
 
 PORT="${HTTP_BIND##*:}"
 PRIVATE_IP="$(detect_advertise_addr || true)"
-PUBLIC_IP="$(curl -4fsS --max-time 3 https://ifconfig.io 2>/dev/null || true)"
 
 printf '\n  %sWaggle is running.%s\n\n' "${C_GREEN}${C_BOLD}" "${C_RESET}"
 if [ -n "${DOMAIN}" ]; then
-    if [ "${INSTALL_CADDY}" -eq 1 ] && [ "${CADDY_HTTPS_READY}" -eq 0 ]; then
+    if [ "${CADDY_HTTPS_READY}" -eq 0 ]; then
         printf '  Pending  https://%s/ (HTTPS readiness unverified)\n' "${DOMAIN}"
     else
         printf '  URL      https://%s/\n' "${DOMAIN}"
     fi
-elif [ "${PUBLIC_BIND}" -eq 1 ] && [ -n "${PUBLIC_IP}" ]; then
-    printf '  Public   http://%s:%s/\n' "${PUBLIC_IP}" "${PORT}"
-    [ -z "${PRIVATE_IP}" ] || printf '  Private  http://%s:%s/\n' "${PRIVATE_IP}" "${PORT}"
 else
     printf '  Local    http://127.0.0.1:%s/\n' "${PORT}"
     if [ -n "${PUBLIC_IP}" ]; then
@@ -1006,9 +933,8 @@ fi
 if [ "${WEB_SETUP}" -eq 1 ]; then
     local_token="${SETUP_TOKEN:-$(sed -n 's/^WAGGLE_SETUP_TOKEN=//p' "${ENV_FILE}" | tail -n 1)}"
     if [ -n "${DOMAIN}" ]; then
-        printf '  Setup    https://%s/setup/%s\n' "${DOMAIN}" "${local_token:+?token=${local_token}}"
-    elif [ "${PUBLIC_BIND}" -eq 1 ] && [ -n "${PUBLIC_IP}" ]; then
-        printf '  Setup    http://%s:%s/setup/%s\n' "${PUBLIC_IP}" "${PORT}" "${local_token:+?token=${local_token}}"
+        printf '  Setup    https://%s/setup/\n' "${DOMAIN}"
+        [ -z "${local_token}" ] || printf '  Setup token  %s\n' "${local_token}"
     else
         printf '  Setup    http://127.0.0.1:%s/setup/%s\n' "${PORT}" "${local_token:+?token=${local_token}}"
     fi

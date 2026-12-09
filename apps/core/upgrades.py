@@ -7,6 +7,7 @@ from http.client import HTTPException
 from pathlib import Path
 from urllib.request import urlopen
 
+from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.cache import cache
@@ -15,13 +16,50 @@ from django.shortcuts import redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
+from apps.deployments.domains import DomainError, normalize_hostname
+
 from . import audit
+from .models import DeploymentPolicy
 from .version import BUILD_TAG, RELEASE_TAG
 
 BRIDGE = Path("/run/waggle-upgrade")
 RELEASES = "https://github.com/digglepress/waggle/releases"
 RELEASE_METADATA = RELEASES + "/latest/download/waggle-release.env"
 IMAGE = re.compile(r"ghcr\.io/digglepress/waggle@(sha256:[a-f0-9]{64})")
+
+
+class ControlPlaneSettingsForm(forms.Form):
+    domain = forms.CharField(max_length=254, label="Dashboard hostname or IPv4 address",
+                             widget=forms.TextInput(attrs={"class": "input"}))
+    public = forms.BooleanField(required=False, label="Publish the dashboard’s Docker port on all interfaces")
+    web_memory = forms.IntegerField(min_value=256, max_value=32768, label="Web container memory limit (MiB)",
+                                   widget=forms.NumberInput(attrs={"class": "input"}))
+
+    def clean_domain(self):
+        try:
+            return normalize_hostname(self.cleaned_data["domain"])
+        except DomainError as exc:
+            raise forms.ValidationError(str(exc)) from exc
+
+
+class DeploymentPolicyForm(forms.Form):
+    convergence_timeout = forms.IntegerField(min_value=10, max_value=3600, label="Convergence timeout (seconds)")
+    pull_timeout = forms.IntegerField(min_value=10, max_value=14400, label="Image pull timeout (seconds)")
+    progress_interval = forms.IntegerField(min_value=1, max_value=300, label="Progress log interval (seconds)")
+    auto_rollback = forms.BooleanField(required=False, label="Roll back failed service updates automatically")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for name in ("convergence_timeout", "pull_timeout", "progress_interval"):
+            self.fields[name].widget.attrs["class"] = "input"
+
+
+def host_settings():
+    try:
+        domain, public, memory = (BRIDGE / "status" / "settings").read_text().split()
+        return {"domain": domain, "public": public == "1", "web_memory": int(memory.removesuffix("m"))}
+    except (OSError, ValueError):
+        return None
 
 
 def release_order(tag):
@@ -86,6 +124,10 @@ def upgrade(request):
         raise PermissionDenied
     phase, target = upgrade_status()
     busy = phase in {"queued", "running"}
+    current_settings = host_settings()
+    settings_form = ControlPlaneSettingsForm(initial=current_settings) if current_settings else None
+    policy = DeploymentPolicy.current()
+    policy_form = DeploymentPolicyForm(initial={name: getattr(policy, name) for name in DeploymentPolicyForm.base_fields})
     installed = release_order(BUILD_TAG)
     available = latest_release() if not busy and installed else ""
     candidate = release_order(available)
@@ -93,7 +135,32 @@ def upgrade(request):
     can_upgrade = newer and not busy and phase != "unavailable"
 
     if request.method == "POST":
-        if not can_upgrade or request.POST.get("version") != available:
+        action = request.POST.get("action")
+        if action == "deployment_policy":
+            policy_form = DeploymentPolicyForm(request.POST)
+            if policy_form.is_valid():
+                DeploymentPolicy.objects.update_or_create(pk=1, defaults=policy_form.cleaned_data)
+                audit.record(request, "control_plane.deployment_policy_saved", detail=policy_form.cleaned_data)
+                messages.success(request, "Deployment policy saved.")
+                return redirect("core:upgrade")
+        elif action == "settings":
+            if busy or phase == "unavailable" or settings_form is None:
+                messages.error(request, "The host service cannot apply settings right now.")
+                return redirect("core:upgrade")
+            settings_form = ControlPlaneSettingsForm(request.POST)
+            if settings_form.is_valid():
+                values = settings_form.cleaned_data
+                if values == current_settings:
+                    return redirect("core:upgrade")
+                try:
+                    queue_upgrade(f"settings {values['domain']} {int(values['public'])} {values['web_memory']}")
+                except OSError:
+                    messages.error(request, "The host service could not accept the settings change.")
+                else:
+                    audit.record(request, "control_plane.settings_requested", detail=values)
+                    messages.success(request, "Settings queued. The dashboard may briefly disconnect.")
+                return redirect("core:upgrade")
+        elif not can_upgrade or request.POST.get("version") != available:
             messages.error(request, "This upgrade is no longer available. Check the current status.")
         else:
             try:
@@ -104,7 +171,8 @@ def upgrade(request):
                 messages.error(request, "The upgrade service could not accept the request.")
             else:
                 audit.record(request, "control_plane.upgrade_requested", detail={"version": available})
-        return redirect("core:upgrade")
+        if action not in {"settings", "deployment_policy"}:
+            return redirect("core:upgrade")
 
     return render(request, "core/upgrade.html", {
         "build_tag": BUILD_TAG if installed else "",
@@ -115,4 +183,6 @@ def upgrade(request):
         "phase": phase,
         "target": target,
         "busy": busy,
+        "settings_form": settings_form,
+        "policy_form": policy_form,
     })

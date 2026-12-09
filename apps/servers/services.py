@@ -7,6 +7,7 @@ called from a task, a management command or a test.
 from __future__ import annotations
 
 import logging
+import shlex
 from pathlib import Path
 
 from django.conf import settings
@@ -22,6 +23,25 @@ from provisioning.ssh import SSHExecutor
 from .models import Server
 
 logger = logging.getLogger("waggle.servers")
+
+
+def apply_docker_memory_limit(server, limit):
+    if not server.ssh_key_id or not server.ssh_host_key:
+        raise ValueError("A pinned provisioning SSH key is required to configure this node.")
+    node = next((item for item in get_orchestrator().list_nodes() if item.id == server.swarm_node_id), None)
+    if node is None or not node.is_ready:
+        raise ValueError("This node is unavailable in the current swarm.")
+    script = (settings.BASE_DIR / "deploy" / "node-memory.sh").read_text()
+    with build_executor(server) as executor:
+        result = executor.run(
+            shlex.join(["bash", "-c", script, "waggle-node-memory", str(limit), node.id,
+                        "1" if node.availability == "drain" else "0"]),
+            check=False, timeout=60,
+        )
+    if not result.ok:
+        raise ValueError(result.tail(2) or "The node could not apply the memory limit.")
+    server.docker_memory_limit_mb = limit or None
+    server.save(update_fields=["docker_memory_limit_mb", "updated_at"])
 
 
 # --------------------------------------------------------------------------- #

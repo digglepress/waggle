@@ -8,6 +8,7 @@ from pathlib import Path
 from django.conf import settings
 
 from apps.core.logs import deployment_log_path
+from apps.core.models import DeploymentPolicy
 from apps.core.orchestration import get_orchestrator
 from apps.deployments.build_logs import run_build
 from apps.deployments.docker_settings import relative_path
@@ -230,16 +231,17 @@ def deploy(deployment, *, resolved_image=None, on_converge=None, on_progress=Non
 
 def _await_convergence(orchestrator, service_id, replicas, *, updating, on_progress=None):
     """Wait for the rollout to become healthy, rolling back a bad update."""
+    policy = DeploymentPolicy.current()
     result = orchestrator.wait_for_convergence(
-        service_id, replicas=replicas, timeout=settings.DEPLOY_CONVERGE_TIMEOUT,
-        pull_timeout=settings.DEPLOY_PULL_TIMEOUT,
-        progress_interval=settings.DEPLOY_PROGRESS_INTERVAL,
+        service_id, replicas=replicas, timeout=policy.convergence_timeout,
+        pull_timeout=policy.pull_timeout,
+        progress_interval=policy.progress_interval,
         on_progress=on_progress,
     )
     if result.converged:
         return
     reason = result.message or f"{result.running}/{result.desired} tasks running"
-    if updating and settings.DEPLOY_AUTO_ROLLBACK:
+    if updating and policy.auto_rollback:
         try:
             orchestrator.rollback_service(service_id)
         except OrchestratorError as exc:
@@ -335,11 +337,12 @@ def rollback(app, *, on_progress=None):
     except DomainError as exc:
         raise DeploymentError(str(exc)) from exc
     orchestrator.rollback_service(service.id)
+    policy = DeploymentPolicy.current()
     result = orchestrator.wait_for_convergence(
         service.id, replicas=service.replicas_desired,
-        timeout=settings.DEPLOY_CONVERGE_TIMEOUT,
-        pull_timeout=settings.DEPLOY_PULL_TIMEOUT,
-        progress_interval=settings.DEPLOY_PROGRESS_INTERVAL,
+        timeout=policy.convergence_timeout,
+        pull_timeout=policy.pull_timeout,
+        progress_interval=policy.progress_interval,
         on_progress=on_progress,
     )
     if not result.converged:

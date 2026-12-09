@@ -10,7 +10,7 @@ from apps.core.setup import initial_setup, setup_available
 
 
 def login_view(request):
-    if setup_available() and not settings.SETUP_TOKEN:
+    if setup_available():
         return redirect("initial_setup")
     return auth_views.LoginView.as_view()(request)
 

@@ -31,6 +31,19 @@ trusted_deployment() {
     done
 }
 
+write_settings() {
+    local temp
+    temp="$(mktemp "$bridge/status/.settings.XXXXXX")"
+    awk -F= '
+        $1 == "WAGGLE_DOMAIN" { domain = $2 }
+        $1 == "WAGGLE_HTTP_PORT" { public = ($2 ~ /^0[.]0[.]0[.]0:/) }
+        $1 == "WAGGLE_WEB_MEMORY" { memory = $2 }
+        END { if (domain) print domain, (public ? 1 : 0), (memory ? memory : "384m") }
+    ' "$deploy_dir/.env" >"$temp"
+    chmod 644 "$temp"
+    mv -fT "$temp" "$bridge/status/settings"
+}
+
 case "${1:-}" in
     install)
         [[ "$deploy_dir" =~ ^/[a-zA-Z0-9_./-]+$ ]] ||
@@ -75,13 +88,49 @@ EOF
         systemctl daemon-reload
         systemctl enable --now waggle-upgrade.path
         [ -f "$state" ] || write_state idle
+        write_settings
         ;;
     run)
         if [[ ! -f "$pending" || -L "$pending" ]]; then
             rm -f -- "$pending"
             exit 0
         fi
-        tag="$(dd if="$pending" bs=64 count=1 iflag=nofollow,nonblock status=none)" || tag=
+        tag="$(dd if="$pending" bs=384 count=1 iflag=nofollow,nonblock status=none)" || tag=
+        if [[ "$tag" =~ ^memory\ ([a-z0-9]{20,64})\ (0|[1-9][0-9]{2,6})$ ]]; then
+            node="${BASH_REMATCH[1]}" limit="${BASH_REMATCH[2]}"
+            write_state running memory
+            if trusted_deployment && require_trusted_path "$deploy_dir/node-memory.sh" &&
+               bash "$deploy_dir/node-memory.sh" "$limit" "$node"; then
+                temp="$(mktemp "$bridge/status/.memory.XXXXXX")"
+                printf '%s %s\n' "$node" "$limit" >"$temp"
+                chmod 644 "$temp"
+                mv -fT "$temp" "$bridge/status/node-memory"
+                rm -f -- "$pending"
+                write_state succeeded memory
+            else
+                rm -f -- "$pending"
+                write_state failed memory
+                exit 1
+            fi
+            exit 0
+        fi
+        if [[ "$tag" =~ ^settings\ ([a-z0-9.-]{1,253})\ ([01])\ ([0-9]{3,5})$ ]]; then
+            domain="${BASH_REMATCH[1]}" public="${BASH_REMATCH[2]}" memory="${BASH_REMATCH[3]}"
+            write_state running settings
+            if trusted_deployment &&
+               require_trusted_path "$deploy_dir/control-plane-settings.sh" &&
+               require_trusted_path "$deploy_dir/Caddyfile.example" &&
+               bash "$deploy_dir/control-plane-settings.sh" "$domain" "$public" "$memory" &&
+               write_settings; then
+                rm -f -- "$pending"
+                write_state succeeded settings
+            else
+                rm -f -- "$pending"
+                write_state failed settings
+                exit 1
+            fi
+            exit 0
+        fi
         if [[ ! "$tag" =~ ^v(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})\.(0|[1-9][0-9]{0,8})$ ]]; then
             rm -f -- "$pending"
             write_state failed

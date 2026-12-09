@@ -11,7 +11,8 @@ DEPLOY_DIR = REPO_ROOT / "deploy"
 
 
 class DeployScriptsTests(SimpleTestCase):
-    SCRIPTS = ("install.sh", "upgrade.sh", "backup.sh", "lab.sh")
+    SCRIPTS = ("install.sh", "upgrade.sh", "upgrade-agent.sh", "control-plane-settings.sh", "node-memory.sh",
+               "backup.sh", "lab.sh")
 
     def test_scripts_use_lf_line_endings(self):
         for name in self.SCRIPTS:
@@ -36,7 +37,7 @@ class DeployScriptsTests(SimpleTestCase):
         if not bash:
             self.skipTest("bash not available on PATH")
         for name, expected in (
-            ("install.sh", "--domain HOST"),
+            ("install.sh", "prompts for a dashboard hostname"),
             ("upgrade.sh", "--latest"),
         ):
             result = subprocess.run(

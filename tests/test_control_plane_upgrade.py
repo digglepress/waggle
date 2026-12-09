@@ -8,7 +8,7 @@ from django.test import TestCase
 from django.urls import reverse
 
 from apps.core import upgrades
-from apps.core.models import AuditEvent
+from apps.core.models import AuditEvent, DeploymentPolicy
 
 
 class ControlPlaneUpgradeTests(TestCase):
@@ -33,7 +33,7 @@ class ControlPlaneUpgradeTests(TestCase):
         self.client.force_login(self.owner)
         self.assertContains(self.client.get(self.url), "Upgrade to v1.0.2")
         self.assertRedirects(self.client.post(self.url, {"version": "v1.0.2"}), self.url)
-        self.assertContains(self.client.get(self.url), "Upgrade queued")
+        self.assertContains(self.client.get(self.url), "Host change queued")
         self.client.post(self.url, {"version": "v1.0.2"})
         self.assertEqual((self.bridge / "requests" / "pending").read_text(), "v1.0.2\n")
         self.assertEqual(AuditEvent.objects.filter(action="control_plane.upgrade_requested").count(), 1)
@@ -62,6 +62,29 @@ class ControlPlaneUpgradeTests(TestCase):
         with self.assertRaises(FileExistsError):
             upgrades.queue_upgrade("v1.0.3")
         self.assertEqual((self.bridge / "requests" / "pending").read_text(), "v1.0.2\n")
+
+    def test_owner_can_queue_settings_but_cannot_inject_shell_arguments(self):
+        self.client.force_login(self.owner)
+        (self.bridge / "status" / "settings").write_text("waggle.example.org 0 384m\n")
+        form = {"action": "settings", "domain": "new.example.org", "public": "on", "web_memory": "512"}
+        response = self.client.post(self.url, {**form, "domain": "new.example.org; echo test"})
+        self.assertContains(response, "Enter DNS hostnames")
+        pending = self.bridge / "requests" / "pending"
+        self.assertFalse(pending.exists())
+        self.assertRedirects(self.client.post(self.url, form), self.url)
+        self.assertEqual(pending.read_text(), "settings new.example.org 1 512\n")
+        self.assertContains(self.client.get(self.url), "Host change queued")
+
+    def test_deployment_policy_updates_without_queuing_a_host_restart(self):
+        self.client.force_login(self.owner)
+        self.assertRedirects(self.client.post(self.url, {
+            "action": "deployment_policy", "convergence_timeout": 300,
+            "pull_timeout": 900, "progress_interval": 15, "auto_rollback": "on",
+        }), self.url)
+        policy = DeploymentPolicy.current()
+        self.assertEqual((policy.convergence_timeout, policy.pull_timeout, policy.progress_interval), (300, 900, 15))
+        self.assertTrue(policy.auto_rollback)
+        self.assertFalse((self.bridge / "requests" / "pending").exists())
 
 
 class ReleaseDiscoveryTests(TestCase):

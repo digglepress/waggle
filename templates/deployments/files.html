@@ -8,12 +8,11 @@
   <c-card title="Container File Browser" subtitle="Inspect filesystem and file contents of live container replicas.">
     {% if error %}
       <c-alert tone="warning">{{ error }}</c-alert>
-    {% elif not enabled %}
-      <p class="muted">File browsing is disabled. Enable <code>WAGGLE_WEB_TERMINAL=1</code> for trusted operators.</p>
     {% elif not rows %}
       <p class="muted">No running replicas. Deploy the service, then refresh this page.</p>
     {% else %}
       <form method="post" action="{% url 'deployments:browse_files' app.pk %}" class="stack" data-files-form>
+        {% csrf_token %}
         <div class="field pl-form-field pl-field-narrow">
           <label for="files-task">Select Replica</label>
           <select class="input" name="task" id="files-task">
