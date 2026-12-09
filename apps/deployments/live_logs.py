@@ -1,13 +1,11 @@
 import json
 import time
-from collections import deque
 from itertools import islice
 
 from django.http import StreamingHttpResponse
 
 from apps.core.logs import deployment_log_path
 from apps.deployments.models import ACTIVE_DEPLOYMENT_STATES, Deployment
-from orchestrator.errors import OrchestratorError
 
 WINDOW_SECONDS = 25
 
@@ -68,24 +66,8 @@ def deployment_events(job_id, last_id=""):
 def runtime_tail(orchestrator, service_id):
     logs = orchestrator.service_logs(service_id, tail=200, timestamps=True)
     try:
-        return [line[:8192] for line in islice(logs, 400)]
+        return "\n".join(line[:8192] for line in islice(logs, 400))[-64 * 1024:]
     finally:
         close = getattr(logs, "close", None)
         if close:
             close()
-
-
-def runtime_events(orchestrator, service_id):
-    deadline = time.monotonic() + WINDOW_SECONDS
-    recent = deque(maxlen=1000)
-    while time.monotonic() < deadline:
-        try:
-            for line in runtime_tail(orchestrator, service_id):
-                if line not in recent:
-                    recent.append(line)
-                    yield event(line)
-        except OrchestratorError:
-            yield event("Runtime logs are unavailable. Reopen this page to retry.", kind="done")
-            return
-        yield ": heartbeat\n\n"
-        time.sleep(2)

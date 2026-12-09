@@ -1,6 +1,7 @@
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
@@ -68,6 +69,22 @@ class ServiceOperationsTests(TestCase):
         self.assertTrue(spec.mounts[0].read_only)
         self.assertEqual(spec.healthcheck.interval_s, 23)
         self.assertEqual(spec.labels[f"traefik.http.routers.{spec.name}.tls.certresolver"], "letsencrypt")
+
+    @patch("apps.deployments.views.get_orchestrator")
+    @patch("apps.deployments.views.owned_service", return_value=SimpleNamespace(id="service-1"))
+    def test_runtime_logs_page_loads_without_swarm_and_refreshes_with_a_bounded_snapshot(self, owned, get):
+        page = self.client.get(reverse("deployments:logs", args=[self.app.pk]))
+        self.assertContains(page, "data-runtime-logs")
+        get.assert_not_called()
+        get.return_value.service_logs.return_value = iter(["a" * 8192] * 10 + ["last line"])
+        result = self.client.get(reverse("deployments:runtime_stream", args=[self.app.pk]))
+        self.assertFalse(result.streaming)
+        self.assertIn("no-store", result["Cache-Control"])
+        output = result.json()["output"]
+        self.assertEqual(len(output), 64 * 1024)
+        self.assertTrue(output.endswith("last line"))
+        owned.assert_called_once_with(get.return_value, self.app)
+        get.return_value.service_logs.assert_called_once_with("service-1", tail=200, timestamps=True)
 
     def test_deployment_stream_resumes_and_ends(self):
         job = Deployment.objects.create(application=self.app, spec=snapshot(self.app), state="submitted")

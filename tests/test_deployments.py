@@ -134,7 +134,7 @@ class DeploymentTests(TestCase):
         self.assertIn("Waiting for image pull", output)
         self.assertIn("42s elapsed", output)
 
-    def test_runtime_logs_escape_output_and_rollback_targets_owned_service(self):
+    def test_runtime_logs_return_json_and_rollback_targets_owned_service(self):
         FakeOrchestrator.reset()
         fake = FakeOrchestrator()
         self.addCleanup(FakeOrchestrator.reset)
@@ -145,9 +145,10 @@ class DeploymentTests(TestCase):
             service = fake.get_service("waggle-app-demo")
             fake.log_lines[service.name] = ["<script>untrusted output</script>"]
             with patch("apps.deployments.views.get_orchestrator", return_value=fake):
-                response = self.client.get(reverse("deployments:logs", args=[self.app.pk]))
-                self.assertContains(response, "&lt;script&gt;")
-                self.assertEqual(response["Cache-Control"], "no-store")
+                response = self.client.get(reverse("deployments:runtime_stream", args=[self.app.pk]))
+                self.assertEqual(response["Content-Type"], "application/json")
+                self.assertEqual(response.json()["output"], "<script>untrusted output</script>")
+                self.assertIn("no-store", response["Cache-Control"])
             undo = Deployment.objects.create(
                 application=self.app, spec=snapshot(self.app),
                 operation=Deployment.Operation.ROLLBACK,

@@ -4,14 +4,14 @@ from django.contrib.auth.decorators import login_required, user_passes_test
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
 from django.db.models.deletion import ProtectedError
-from django.http import Http404
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
-from django.views.decorators.http import require_http_methods, require_POST
+from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from apps.core import audit
 from apps.core.logs import deployment_log_path
@@ -31,7 +31,7 @@ from apps.deployments.forms import (
     HealthcheckForm,
     NameForm,
 )
-from apps.deployments.live_logs import deployment_events, response, runtime_events, runtime_tail
+from apps.deployments.live_logs import deployment_events, response, runtime_tail
 from apps.deployments.models import (
     ACTIVE_DEPLOYMENT_STATES,
     Application,
@@ -465,36 +465,25 @@ def tasks(request, pk):
 
 
 @staff_required
+@never_cache
 def logs(request, pk):
     app = get_object_or_404(Application, pk=pk)
-    output, error = "", ""
-    try:
-        orchestrator = get_orchestrator()
-        service = owned_service(orchestrator, app)
-        if service is None:
-            error = "No Swarm service found."
-        else:
-            output = "\n".join(runtime_tail(orchestrator, service.id))[-64 * 1024:]
-    except OrchestratorError as exc:
-        error = str(exc)
-    response = render(request, "deployments/logs.html", {
-        "app": app, "output": output, "error": error,
-    })
-    response["Cache-Control"] = "no-store"
-    return response
+    return render(request, "deployments/logs.html", {"app": app})
 
 
 @staff_required
+@never_cache
+@require_GET
 def runtime_stream(request, pk):
     app = get_object_or_404(Application, pk=pk)
     try:
         orchestrator = get_orchestrator()
         service = owned_service(orchestrator, app)
+        if service is None:
+            return JsonResponse({"error": "No Swarm service found."}, status=404)
+        return JsonResponse({"output": runtime_tail(orchestrator, service.id)})
     except OrchestratorError:
-        service = None
-    if not service:
-        raise Http404
-    return response(runtime_events(orchestrator, service.id))
+        return JsonResponse({"error": "Runtime logs are temporarily unavailable."}, status=503)
 
 
 @staff_required

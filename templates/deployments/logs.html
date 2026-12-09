@@ -6,16 +6,9 @@
   {% include "deployments/app_header.html" with active_tab="logs" %}
 
   <c-card title="Live Runtime Logs">
-    <c-slot name="actions"><p class="muted" data-log-status>Connecting to swarm log stream…</p></c-slot>
-
-    {% if error %}
-      <c-alert tone="error" class="pl-alert--spaced">{{ error }}</c-alert>
-    {% endif %}
-
-    {% if not error %}
-      <pre class="log" data-deduplicate="true" data-log-stream="{% url 'deployments:runtime_stream' app.pk %}">{{ output }}</pre>
-      <script src="{% static 'js/service-log-stream.js' %}" defer></script>
-    {% endif %}
+    <c-slot name="actions"><p class="muted" data-log-status role="status">Waiting for logs…</p></c-slot>
+    <pre class="log" data-runtime-logs="{% url 'deployments:runtime_stream' app.pk %}"></pre>
+    <script src="{% static 'js/runtime-logs.js' %}" defer></script>
   </c-card>
 </div>
 {% endblock %}
