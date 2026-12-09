@@ -6,7 +6,7 @@
 
   <div class="coolify-grid-2">
     <c-card title="Routing Hostnames">
-      <p class="muted">Enter one hostname per line. Each hostname routes to container port <code>{{ app.port }}</code>. Point its DNS at your Traefik entrypoint.</p>
+      <p class="muted">Enter one hostname per line. Each hostname routes to container port <code>{{ app.port }}</code>. {% if caddy_edge %}Point its DNS at the public IP of the Waggle manager.{% else %}Point its DNS at your Traefik entrypoint.{% endif %}</p>
       <form method="post" class="stack">
         {% csrf_token %}
         <c-field :field="form.hostnames" />
@@ -38,7 +38,9 @@
       {% endif %}
 
       <div class="pl-card-note pl-note-block">
-        {% if route_tls and cert_resolver %}
+        {% if caddy_edge %}
+          <p class="muted">Caddy issues certificates on the first HTTPS request. The hostname must resolve to the manager, with ports 80 and 443 reachable.</p>
+        {% elif route_tls and cert_resolver %}
           <p class="muted">TLS resolver: <code>{{ cert_resolver }}</code>. Public DNS and reachable Traefik ports are required for issuance.</p>
         {% elif route_tls %}
           <p class="muted">HTTPS enabled. No automatic certificate resolver is configured.</p>

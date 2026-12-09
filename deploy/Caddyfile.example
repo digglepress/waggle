@@ -1,8 +1,8 @@
-# Reference Caddy configuration for the Waggle control plane.
+# Managed Caddy configuration for the Waggle control plane and deployed services.
 #
 #   sudo cp deploy/Caddyfile.example /etc/caddy/Caddyfile
 #   sudo sed -i 's/waggle.example.org/your.host/' /etc/caddy/Caddyfile
-#   sudo systemctl reload caddy
+#   Set WAGGLE_CADDY_EDGE=1 and start deploy/edge-caddy.yml before reloading.
 #
 # Caddy obtains and renews the certificate. Keep Waggle bound to localhost:
 #   WAGGLE_HTTP_PORT=127.0.0.1:8000
@@ -10,7 +10,19 @@
 #   WAGGLE_CSRF_TRUSTED_ORIGINS=https://your.host
 #   WAGGLE_SECURE_COOKIES=1
 
+{
+	servers {
+		strict_sni_host on
+	}
+	on_demand_tls {
+		ask http://127.0.0.1:8000/_waggle/edge/certificate
+	}
+}
+
 waggle.example.org {
+	@internal path /_waggle/edge/certificate
+	respond @internal 404
+
 	encode zstd gzip
 	reverse_proxy 127.0.0.1:8000
 
@@ -27,4 +39,11 @@ waggle.example.org {
 			roll_keep 5
 		}
 	}
+}
+
+https:// {
+	tls {
+		on_demand
+	}
+	reverse_proxy 127.0.0.1:18080
 }

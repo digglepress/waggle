@@ -344,7 +344,7 @@ def detail(request, pk):
         "app": app, "jobs": app.deployments.defer("spec")[:5],
         "service": service, "cluster_error": cluster_error,
         "hostnames": sorted(service_hostnames(service.labels)) if service else [],
-        "active_tls": service_tls_enabled(service.labels) if service else False,
+        "active_tls": (settings.CADDY_EDGE or service_tls_enabled(service.labels)) if service else False,
     })
 
 
@@ -367,7 +367,7 @@ def domains(request, pk):
     try:
         service = owned_service(get_orchestrator(), app)
         active = sorted(service_hostnames(service.labels)) if service else []
-        active_tls = service_tls_enabled(service.labels) if service else False
+        active_tls = (settings.CADDY_EDGE or service_tls_enabled(service.labels)) if service else False
     except OrchestratorError:
         active = None
     configured = list(app.domains.values_list("hostname", flat=True))
@@ -375,6 +375,7 @@ def domains(request, pk):
         "app": app, "form": form, "active": active,
         "has_pending": active is not None and configured != active,
         "active_tls": active_tls, "route_tls": settings.ROUTE_TLS,
+        "caddy_edge": settings.CADDY_EDGE,
         "cert_resolver": settings.TRAEFIK_CERT_RESOLVER,
     })
 

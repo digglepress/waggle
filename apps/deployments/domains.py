@@ -1,7 +1,11 @@
 import re
 
 from django import forms
+from django.conf import settings
 from django.db import transaction
+from django.http import HttpResponse
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_GET
 
 from apps.deployments.models import ServiceDomain
 
@@ -22,6 +26,19 @@ def normalize_hostname(value):
     if len(hostname) > 253 or not HOSTNAME.fullmatch(hostname):
         raise DomainError("Enter DNS hostnames without a scheme, port, path, or wildcard.")
     return hostname
+
+
+@never_cache
+@require_GET
+def allow_certificate(request):
+    if not settings.CADDY_EDGE or request.get_host().split(":", 1)[0] != "127.0.0.1":
+        return HttpResponse(status=404)
+    try:
+        hostname = normalize_hostname(request.GET.get("domain"))
+    except DomainError:
+        return HttpResponse(status=404)
+    allowed = ServiceDomain.objects.filter(hostname=hostname).exists()
+    return HttpResponse(status=204 if allowed else 404)
 
 
 def requested_domains(values):

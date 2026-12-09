@@ -212,7 +212,11 @@ sudo systemctl enable --now waggle-backup.timer
 3. Open **Servers → Add server**, enter the node address, SSH user, and role (`worker`).
 
 ### 4. Deploy Application Edge Routing (Traefik)
-To route deployed applications by hostname:
+If you installed Waggle with `--domain <dashboard-hostname> --caddy`, the installer starts Traefik on a loopback port and configures Caddy to serve application domains. Point each application's DNS at the manager, add its hostname in the service's **Domains** tab, and deploy. Traefik discovers the route from Swarm labels and Caddy obtains a certificate on the first HTTPS request. Public TCP ports 80 and 443 must reach Caddy.
+
+For an existing Caddy installation, rerun the current release installer with your original `--domain` and `--caddy` options to enable this integration. Redeploy service routes that previously used Traefik's TLS entrypoint so they use the HTTP entrypoint behind Caddy.
+
+For installations that use Traefik as the public edge:
 
 ```bash
 # HTTP only:

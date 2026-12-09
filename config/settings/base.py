@@ -202,7 +202,8 @@ GIT_OAUTH_CLIENTS = {
     for provider in ("github", "gitlab", "bitbucket")
 }
 BUILD_TIMEOUT = env_int("WAGGLE_BUILD_TIMEOUT", 900)
-ROUTE_TLS = env_bool("WAGGLE_ROUTE_TLS", False)
+CADDY_EDGE = env_bool("WAGGLE_CADDY_EDGE", False)
+ROUTE_TLS = env_bool("WAGGLE_ROUTE_TLS", False) and not CADDY_EDGE
 TRAEFIK_CERT_RESOLVER = env("WAGGLE_TRAEFIK_CERT_RESOLVER", "")
 METRICS_TOKEN = env("WAGGLE_METRICS_TOKEN", "")
 WEB_TERMINAL = env_bool("WAGGLE_WEB_TERMINAL", False)

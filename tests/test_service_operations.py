@@ -100,6 +100,18 @@ class ServiceOperationsTests(TestCase):
         self.assertIn("2026-01-01T00:00:01+00:00 second", content)
         self.assertIn("event: done", content)
 
+    @override_settings(CADDY_EDGE=True, ALLOWED_HOSTS=["127.0.0.1", "dashboard.example.org"])
+    def test_caddy_certificate_approval_is_scoped_to_registered_service_domains(self):
+        self.app.domains.create(hostname="api.example.org")
+        url = reverse("core:allow_certificate")
+        self.client.logout()
+        self.assertEqual(self.client.get(url, {"domain": "API.EXAMPLE.ORG."}, HTTP_HOST="127.0.0.1:8000").status_code, 204)
+        for hostname in ("unknown.example.org", "*.example.org", "https://api.example.org"):
+            self.assertEqual(self.client.get(url, {"domain": hostname}, HTTP_HOST="127.0.0.1").status_code, 404)
+        self.assertEqual(
+            self.client.get(url, {"domain": "api.example.org"}, HTTP_HOST="dashboard.example.org").status_code, 404,
+        )
+
     def test_tags_and_notification_inbox(self):
         self.app.tags.add(Tag.objects.create(name="backend"))
         self.assertContains(self.client.get(reverse("deployments:index") + "?tag=backend"), "Services tagged backend")

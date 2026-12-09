@@ -112,6 +112,7 @@ jobs:
             deploy/backup.sh \
             deploy/volume-backup.sh \
             deploy/Caddyfile.example \
+            deploy/edge-caddy.yml \
             deploy/edge.yml \
             deploy/edge-acme.yml \
             deploy/edge-tls.yml \

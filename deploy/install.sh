@@ -747,6 +747,9 @@ write_env() {
             set_env_value WAGGLE_ALLOWED_HOSTS "${allowed}"
             set_env_value WAGGLE_CSRF_TRUSTED_ORIGINS "https://${DOMAIN}"
             set_env_value WAGGLE_SECURE_COOKIES "1"
+            if [ "${INSTALL_CADDY}" -eq 1 ]; then
+                set_env_value WAGGLE_CADDY_EDGE "1"
+            fi
         elif [ "${PUBLIC_BIND}" -eq 1 ]; then
             set_env_value WAGGLE_ALLOWED_HOSTS "${allowed}"
         fi
@@ -779,6 +782,7 @@ WAGGLE_PROXY_NETWORK=${PROXY_NETWORK}
 ${IMAGE:+WAGGLE_IMAGE=${IMAGE}}
 # Set to 1 once TLS is in front. Cookies are marked Secure while this is 1.
 WAGGLE_SECURE_COOKIES=${secure_cookies}
+WAGGLE_CADDY_EDGE=${INSTALL_CADDY}
 WAGGLE_SSL_REDIRECT=${WAGGLE_SSL_REDIRECT:-0}
 WAGGLE_WEB_SETUP=${WEB_SETUP}
 ${SETUP_TOKEN:+WAGGLE_SETUP_TOKEN=${SETUP_TOKEN}}
@@ -869,16 +873,30 @@ configure_caddy() {
     fi
 
     if command -v caddy >/dev/null 2>&1 && [ -f "${DEPLOY_DIR}/Caddyfile.example" ]; then
-        if [ -f /etc/caddy/Caddyfile ]; then
-            ${SUDO} cp /etc/caddy/Caddyfile "/etc/caddy/Caddyfile.bak-${STAMP}"
-        fi
-        ${SUDO} mkdir -p /etc/caddy /var/log/caddy
+        run_logged ${SUDO} docker compose --env-file "${ENV_FILE}" \
+            -f "${DEPLOY_DIR}/edge-caddy.yml" up -d
+        local candidate backup=""
+        candidate="$(mktemp)"
         sed -e "s/waggle\.example\.org/${DOMAIN}/g" \
             -e "s/127\.0\.0\.1:8000/127.0.0.1:${HTTP_BIND##*:}/g" \
-            "${DEPLOY_DIR}/Caddyfile.example" | ${SUDO} tee /etc/caddy/Caddyfile >/dev/null
+            "${DEPLOY_DIR}/Caddyfile.example" >"${candidate}"
+        ${SUDO} mkdir -p /etc/caddy /var/log/caddy
+        if ! run_logged ${SUDO} caddy validate --config "${candidate}" --adapter caddyfile; then
+            rm -f "${candidate}"
+            die "could not validate the Caddy configuration."
+        fi
+        if [ -f /etc/caddy/Caddyfile ]; then
+            backup="/etc/caddy/Caddyfile.bak-${STAMP}"
+            ${SUDO} cp -p /etc/caddy/Caddyfile "${backup}"
+        fi
+        ${SUDO} install -m 0644 "${candidate}" /etc/caddy/Caddyfile
+        rm -f "${candidate}"
         if command -v systemctl >/dev/null 2>&1; then
-            run_logged ${SUDO} systemctl enable --now caddy
-            run_logged ${SUDO} systemctl reload caddy
+            if ! run_logged ${SUDO} systemctl enable --now caddy ||
+               ! run_logged ${SUDO} systemctl reload caddy; then
+                [ -z "${backup}" ] || ${SUDO} cp -p "${backup}" /etc/caddy/Caddyfile
+                die "could not activate the Caddy configuration."
+            fi
         fi
         local deadline=$((SECONDS + 180)) status
         while [ "${SECONDS}" -lt "${deadline}" ]; do

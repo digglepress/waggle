@@ -1,0 +1,23 @@
+name: waggle-edge
+
+services:
+  traefik:
+    image: traefik:v3.6
+    restart: unless-stopped
+    command:
+      - --providers.swarm.endpoint=unix:///var/run/docker.sock
+      - --providers.swarm.exposedbydefault=false
+      - '--providers.swarm.constraints=Label(`waggle.managed`, `true`)'
+      - --entrypoints.web.address=:8080
+      - --entrypoints.web.forwardedheaders.insecure=true
+    ports:
+      - "127.0.0.1:18080:8080"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - proxy
+
+networks:
+  proxy:
+    external: true
+    name: "${WAGGLE_PROXY_NETWORK:-paas_proxy}"
