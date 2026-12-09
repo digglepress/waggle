@@ -23,12 +23,18 @@ class DeploymentQueueError(RuntimeError):
 
 
 def queue_deployment(app, operation, *, target=None) -> Deployment:
+    job = create_deployment(app, operation, target=target)
+    enqueue_deployment(job)
+    return job
+
+
+def create_deployment(app, operation, *, target=None) -> Deployment:
     spec = target.spec if target else snapshot(app)
     if not target and operation == Deployment.Operation.DEPLOY and app.git_branch:
         spec["revision"] = resolve_branch(app.connection, app.repository, app.git_branch)
     try:
         with transaction.atomic():
-            job = Deployment.objects.create(
+            return Deployment.objects.create(
                 application=app,
                 operation=operation,
                 spec=spec,
@@ -37,6 +43,9 @@ def queue_deployment(app, operation, *, target=None) -> Deployment:
             )
     except IntegrityError as exc:
         raise DeploymentConflict from exc
+
+
+def enqueue_deployment(job):
     try:
         deploy_application(job.pk)
     except Exception as exc:  # noqa: BLE001 - surface a clean API/UI error
@@ -46,4 +55,3 @@ def queue_deployment(app, operation, *, target=None) -> Deployment:
             error="Could not queue deployment. Check the worker logs.",
         )
         raise DeploymentQueueError from exc
-    return job

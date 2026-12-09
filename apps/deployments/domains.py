@@ -2,7 +2,6 @@ import re
 
 from django import forms
 from django.conf import settings
-from django.db import transaction
 from django.http import HttpResponse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
@@ -85,39 +84,29 @@ def validate_routing(orchestrator, app, domains):
             raise DomainError(f"{', '.join(active)} is still routed by {service.name}. Remove the domain there and redeploy first.")
 
 
-class DomainsForm(forms.Form):
-    hostnames = forms.CharField(
-        required=False, max_length=6000, label="Hostnames",
-        widget=forms.Textarea(attrs={"class": "input mono", "rows": 6, "spellcheck": "false",
-                                     "placeholder": "api.example.org\napi-alt.example.org"}),
+class DomainForm(forms.ModelForm):
+    hostname = forms.CharField(
+        max_length=254, label="Hostname",
+        widget=forms.TextInput(attrs={"class": "input", "spellcheck": "false",
+                                      "placeholder": "api.example.org"}),
     )
+
+    class Meta:
+        model = ServiceDomain
+        fields = ["hostname"]
 
     def __init__(self, *args, app, **kwargs):
         self.app = app
         super().__init__(*args, **kwargs)
-        self.initial.setdefault("hostnames", "\n".join(app.domains.values_list("hostname", flat=True)))
+        self.instance.application = app
 
-    def clean_hostnames(self):
+    def clean_hostname(self):
         try:
-            domains = requested_domains({
-                "domains": [line for line in self.cleaned_data["hostnames"].splitlines() if line.strip()],
-            })
+            hostname = normalize_hostname(self.cleaned_data["hostname"])
         except DomainError as exc:
             raise forms.ValidationError(str(exc)) from exc
-        conflict = (
-            ServiceDomain.objects.filter(hostname__in=domains).exclude(application=self.app)
-            .values_list("hostname", flat=True).first()
-        )
-        if conflict:
-            raise forms.ValidationError(f"{conflict} is already assigned to another service.")
-        return domains
-
-    @transaction.atomic
-    def save(self):
-        hostnames = self.cleaned_data["hostnames"]
-        current = set(self.app.domains.values_list("hostname", flat=True))
-        self.app.domains.exclude(hostname__in=hostnames).delete()
-        ServiceDomain.objects.bulk_create([
-            ServiceDomain(application=self.app, hostname=hostname)
-            for hostname in hostnames if hostname not in current
-        ])
+        if ServiceDomain.objects.filter(hostname=hostname).exclude(pk=self.instance.pk).exists():
+            raise forms.ValidationError(f"{hostname} is already assigned to a service.")
+        if self.instance.pk is None and self.app.domains.count() >= MAX_DOMAINS:
+            raise forms.ValidationError(f"Use at most {MAX_DOMAINS} domains per service.")
+        return hostname

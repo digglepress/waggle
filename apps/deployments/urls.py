@@ -27,6 +27,7 @@ urlpatterns = [
     path("<int:pk>/edit/", views.edit, name="edit"),
     path("<int:pk>/health-checks/", views.health_checks, name="health_checks"),
     path("<int:pk>/domains/", views.domains, name="domains"),
+    path("<int:pk>/domains/<int:domain_id>/", views.domains, name="edit_domain"),
     path("<int:pk>/deploy/", views.launch, name="launch"),
     path("<int:pk>/rollback/", views.revert, name="rollback"),
     path("<int:pk>/history/", views.history, name="history"),

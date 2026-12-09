@@ -63,26 +63,60 @@ class DomainsAndFilesViewsTests(TestCase):
         self.client.force_login(self.operator)
 
     @override_settings(ROUTE_TLS=True, TRAEFIK_CERT_RESOLVER="letsencrypt")
-    def test_save_multiple_domains_and_generate_letsencrypt_routes(self):
+    @patch("apps.deployments.queueing.deploy_application")
+    def test_domain_crud_queues_each_change_and_generates_letsencrypt_routes(self, enqueue):
         url = reverse("deployments:domains", args=[self.app.pk])
-        self.assertRedirects(self.client.post(url, {
-            "hostnames": "API.Example.org.\nbackup.example.org\napi.example.org",
-        }), url, fetch_redirect_response=False)
-        values = snapshot(self.app)
+        self.app.domains.create(hostname="backup.example.org")
+        self.assertRedirects(self.client.post(url, {"hostname": "API.Example.org."}), url,
+                             fetch_redirect_response=False)
+        job = self.app.deployments.get()
+        enqueue.assert_called_once_with(job.pk)
+        values = job.spec
         self.assertEqual(values["domains"], ["api.example.org", "backup.example.org"])
         spec = make_spec(Deployment(application=self.app, spec=values), self.app.image)
         router = f"traefik.http.routers.{spec.name}"
         self.assertEqual(spec.labels[f"{router}.rule"], "Host(`api.example.org`) || Host(`backup.example.org`)")
         self.assertEqual(spec.labels[f"{router}.tls.certresolver"], "letsencrypt")
         self.assertEqual(spec.labels[f"{router}.tls.domains[1].main"], "backup.example.org")
+        job.state = Deployment.State.SUBMITTED
+        job.save(update_fields=["state"])
+
+        domain = self.app.domains.get(hostname="api.example.org")
+        edit = reverse("deployments:edit_domain", args=[self.app.pk, domain.pk])
+        with patch("apps.deployments.views.owned_service", return_value=None):
+            self.assertContains(self.client.get(edit), 'value="api.example.org"')
+        self.assertRedirects(self.client.post(edit, {"hostname": "app.example.org"}), url,
+                             fetch_redirect_response=False)
+        job = self.app.deployments.latest("pk")
+        self.assertEqual(job.spec["domains"], ["app.example.org", "backup.example.org"])
+        domain.refresh_from_db()
+        self.assertEqual(domain.hostname, "app.example.org")
+        job.state = Deployment.State.SUBMITTED
+        job.save(update_fields=["state"])
+
+        self.assertRedirects(self.client.post(edit, {"action": "delete"}), url, fetch_redirect_response=False)
+        job = self.app.deployments.latest("pk")
+        self.assertEqual(job.spec["domains"], ["backup.example.org"])
+        self.assertFalse(self.app.domains.filter(pk=domain.pk).exists())
+        self.assertEqual(enqueue.call_count, 3)
+        enqueue.assert_called_with(job.pk)
+
+    @patch("apps.deployments.queueing.deploy_application")
+    def test_domain_change_rolls_back_when_deployment_is_already_queued(self, enqueue):
+        Deployment.objects.create(application=self.app, spec=snapshot(self.app))
+        url = reverse("deployments:domains", args=[self.app.pk])
+        self.assertRedirects(self.client.post(url, {"hostname": "api.example.org"}), url,
+                             fetch_redirect_response=False)
+        self.assertFalse(self.app.domains.exists())
+        enqueue.assert_not_called()
 
     def test_rejects_assigned_domains_and_rule_injection(self):
         other = Application.objects.create(scope=self.env, slug="web")
         other.domains.create(hostname="claimed.example.org")
         url = reverse("deployments:domains", args=[self.app.pk])
         with patch("apps.deployments.views.owned_service", return_value=None):
-            claimed = self.client.post(url, {"hostnames": "claimed.example.org"})
-            invalid = self.client.post(url, {"hostnames": "bad.example.org`) || Host(`other.org"})
+            claimed = self.client.post(url, {"hostname": "claimed.example.org"})
+            invalid = self.client.post(url, {"hostname": "bad.example.org`) || Host(`other.org"})
         self.assertContains(claimed, "already assigned")
         self.assertContains(invalid, "Enter DNS hostnames")
         self.assertFalse(self.app.domains.exists())

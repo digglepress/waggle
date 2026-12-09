@@ -4,7 +4,7 @@ from django.contrib.auth.decorators import login_required, user_passes_test
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
 from django.db.models.deletion import ProtectedError
-from django.http import Http404, JsonResponse
+from django.http import Http404, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -17,7 +17,7 @@ from apps.core import audit
 from apps.core.logs import deployment_log_path
 from apps.core.orchestration import get_orchestrator
 from apps.deployments import git_oauth
-from apps.deployments.domains import DomainsForm, service_hostnames, service_tls_enabled
+from apps.deployments.domains import DomainForm, service_hostnames, service_tls_enabled
 from apps.deployments.envvars import (
     SwarmSecretsForm,
     TextVariablesForm,
@@ -44,6 +44,8 @@ from apps.deployments.models import (
 from apps.deployments.queueing import (
     DeploymentConflict,
     DeploymentQueueError,
+    create_deployment,
+    enqueue_deployment,
     queue_deployment,
 )
 from apps.deployments.services import owned_service, service_name
@@ -350,19 +352,50 @@ def detail(request, pk):
 
 @staff_required
 @require_http_methods(["GET", "POST"])
-def domains(request, pk):
+def domains(request, pk, domain_id=None):
     app = get_object_or_404(Application.objects.select_related("scope__project"), pk=pk)
-    form = DomainsForm(request.POST if request.method == "POST" else None, app=app)
-    if request.method == "POST" and form.is_valid():
+    if request.method == "POST":
+        action = request.POST.get("action", "save")
+        if action not in {"save", "delete"} or (action == "delete" and domain_id is None):
+            return HttpResponseBadRequest()
+        job = None
         try:
-            form.save()
+            with transaction.atomic():
+                domain = get_object_or_404(app.domains, pk=domain_id) if domain_id is not None else None
+                previous = domain.hostname if domain else None
+                form = DomainForm(request.POST if action == "save" else None, app=app, instance=domain)
+                if action == "delete" or form.is_valid():
+                    if action == "delete":
+                        domain.delete()
+                    elif previous == form.cleaned_data["hostname"]:
+                        return redirect("deployments:domains", pk=pk)
+                    else:
+                        form.save()
+                    job = create_deployment(app, Deployment.Operation.DEPLOY)
         except IntegrityError:
-            form.add_error("hostnames", "A hostname was assigned to another service. Refresh and try again.")
+            messages.error(request, "That hostname was assigned to another service. Refresh and try again.")
+        except DeploymentConflict:
+            messages.error(request, "A deployment is already in progress. Try again when it finishes.")
+        except git_oauth.GitProviderError as exc:
+            messages.error(request, str(exc))
         else:
+            if job is None:
+                return _domain_page(request, app, form, domain_id)
             audit.record(request, "service.domains", target=app,
-                         detail={"hostnames": list(app.domains.values_list("hostname", flat=True))})
-            messages.success(request, "Domains saved. Deploy the service to update its routing.")
-            return redirect("deployments:domains", pk=pk)
+                         detail={"action": action, "deployment_id": job.pk, "hostnames": job.spec["domains"]})
+            try:
+                enqueue_deployment(job)
+            except DeploymentQueueError:
+                messages.error(request, "Domain change saved, but the deployment could not be queued. Use Deploy to retry.")
+            else:
+                messages.success(request, "Domain change saved. Deployment queued.")
+        return redirect("deployments:domains", pk=pk)
+
+    domain = get_object_or_404(app.domains, pk=domain_id) if domain_id is not None else None
+    return _domain_page(request, app, DomainForm(app=app, instance=domain), domain_id)
+
+
+def _domain_page(request, app, form, domain_id):
     active_tls = False
     try:
         service = owned_service(get_orchestrator(), app)
@@ -370,10 +403,12 @@ def domains(request, pk):
         active_tls = (settings.CADDY_EDGE or service_tls_enabled(service.labels)) if service else False
     except OrchestratorError:
         active = None
-    configured = list(app.domains.values_list("hostname", flat=True))
+    configured = list(app.domains.all())
+    pending_job = app.deployments.filter(state__in=ACTIVE_DEPLOYMENT_STATES).order_by("-pk").first()
     return render(request, "deployments/domains.html", {
         "app": app, "form": form, "active": active,
-        "has_pending": active is not None and configured != active,
+        "domains": configured, "editing_domain_id": domain_id, "pending_job": pending_job,
+        "has_pending": active is not None and [domain.hostname for domain in configured] != active,
         "active_tls": active_tls, "route_tls": settings.ROUTE_TLS,
         "caddy_edge": settings.CADDY_EDGE,
         "cert_resolver": settings.TRAEFIK_CERT_RESOLVER,

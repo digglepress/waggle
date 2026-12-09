@@ -1030,6 +1030,22 @@ code {
   background: var(--surface-2);
 }
 
+.configured-domains {
+  padding: 0;
+  list-style: none;
+}
+
+.configured-domains .domain-chip-item {
+  flex-wrap: wrap;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+
+.domain-row-actions {
+  display: flex;
+  gap: 6px;
+}
+
 .deployment-jobs-list {
   display: flex;
   flex-direction: column;
