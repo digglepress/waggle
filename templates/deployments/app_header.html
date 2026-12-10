@@ -15,7 +15,11 @@
         <div class="app-title-row">
           <h1 class="app-title">{{ app.slug }}</h1>
           {% if service %}
-            <span class="badge-tag tag-web"><span class="status-dot-pulse"></span> {{ service.replicas_running }}/{{ service.replicas_desired }} running</span>
+            {% if service.replicas_desired or service.replicas_running %}
+              <span class="badge-tag tag-web"><span class="status-dot-pulse"></span> {{ service.replicas_running }}/{{ service.replicas_desired }} running</span>
+            {% else %}
+              <span class="badge-tag tag-sass">Stopped</span>
+            {% endif %}
             {% if service.update_state %}
               <span class="badge-tag tag-sass">{{ service.update_state }}</span>
             {% endif %}
@@ -40,13 +44,26 @@
       {% endif %}
 
       {% if user.is_staff %}
+        {% if service.replicas_desired %}
+          <form method="post" action="{% url 'deployments:lifecycle' app.pk %}">
+            {% csrf_token %}
+            <c-button type="submit" name="operation" value="stop" size="sm">Stop</c-button>
+            <c-button type="submit" name="operation" value="restart" size="sm">Restart</c-button>
+          </form>
+        {% endif %}
+        {% if app.repository %}
+          <form method="post" action="{% url 'deployments:lifecycle' app.pk %}">
+            {% csrf_token %}
+            <c-button type="submit" name="operation" value="no_cache" size="sm">Redeploy without cache</c-button>
+          </form>
+        {% endif %}
         <form method="post" action="{% url 'deployments:launch' app.pk %}">
           {% csrf_token %}
           <c-button type="submit" variant="new" size="sm">
             <c-slot name="icon">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
             </c-slot>
-            <span>Deploy</span>
+            <span>{% if service %}Redeploy{% else %}Deploy{% endif %}</span>
           </c-button>
         </form>
       {% endif %}

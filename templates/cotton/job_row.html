@@ -4,7 +4,7 @@
   <div class="job-meta-left">
     <a class="job-pk-link" href="{% url 'deployments:job' app_pk job.pk %}">{% if pk_label %}{{ pk_label }}{% else %}#{{ job.pk }}{% endif %}</a>
     <span class="job-op-badge pl-chip">{{ job.get_operation_display }}</span>
-    <span class="badge badge-{% if job.state == 'applied' %}ok{% elif job.state == 'failed' %}bad{% else %}info{% endif %} pl-badge">{{ job.get_state_display }}</span>
+    <span class="badge badge-{% if job.state == 'applied' %}ok{% elif job.state == 'failed' %}bad{% else %}info{% endif %} pl-badge">{{ job.status_label }}</span>
     {{ meta }}
   </div>
   <div class="job-meta-right">

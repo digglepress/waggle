@@ -218,6 +218,27 @@ class SwarmOrchestrator(Orchestrator):
             }}})
             yield api
 
+    @_wrap("change service state")
+    def change_service_state(self, service_id: str, *, stop: bool, version: int) -> None:
+        service = self.client.services.get(service_id)
+        if service.attrs["Version"]["Index"] != version:
+            raise OrchestratorError("The service changed before the action could be applied. Try again.")
+        spec = service.attrs["Spec"]
+        replicas = spec["Mode"].get("Replicated")
+        if replicas is None:
+            raise OrchestratorError("This action requires a replicated service.")
+        if stop:
+            replicas["Replicas"] = 0
+        else:
+            task = spec["TaskTemplate"]
+            task["ForceUpdate"] = int(task.get("ForceUpdate", 0)) + 1
+        response = self.api._post_json(
+            self.api._url(f"/services/{service_id}/update"),
+            data=spec,
+            params={"version": version, "registryAuthFrom": "spec"},
+        )
+        self.api._raise_for_status(response)
+
     @_wrap("remove service")
     def remove_service(self, name_or_id: str) -> None:
         self.client.services.get(name_or_id).remove()

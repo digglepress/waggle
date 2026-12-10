@@ -3,6 +3,7 @@ import os
 import re
 import subprocess
 import tempfile
+import time
 from pathlib import Path
 
 from django.conf import settings
@@ -23,7 +24,7 @@ from apps.deployments.domains import (
 )
 from apps.deployments.git_checkout import checkout
 from apps.deployments.git_oauth import GitProviderError
-from apps.deployments.models import SourceConnection
+from apps.deployments.models import Deployment, SourceConnection
 from apps.deployments.registry_credentials import build_environment
 from apps.deployments.sources import image_host, registry_host, registry_namespace, repository_host
 from orchestrator.errors import OrchestratorError
@@ -82,6 +83,8 @@ def build_image(deployment, connection=None):
             "docker", "buildx", "build", "--progress=plain", "--push",
             "--metadata-file", str(metadata), "--tag", f"{name}:deploy-{deployment.pk}",
         ]
+        if deployment.operation == Deployment.Operation.NO_CACHE:
+            command.append("--no-cache")
         if source.get("build_target"):
             command.extend(["--target", source["build_target"]])
         submodules = SourceConnection.objects.filter(pk__in=source.get("submodule_connection_ids", []),
@@ -286,6 +289,31 @@ def deploy(deployment, *, resolved_image=None, on_converge=None, on_progress=Non
         on_progress=on_progress,
     )
     return image
+
+
+def change_service_state(app, operation, *, on_converge=None, on_progress=None):
+    orchestrator = get_orchestrator()
+    service = owned_service(orchestrator, app)
+    if not service or service.mode != "replicated":
+        raise DeploymentError("This action requires a deployed replicated service.")
+    stopping = operation == Deployment.Operation.STOP
+    if not stopping and not service.replicas_desired:
+        raise DeploymentError("This service is stopped. Redeploy it to start it again.")
+    if stopping and not service.replicas_desired and not service.replicas_running:
+        return
+    orchestrator.change_service_state(service.id, stop=stopping, version=service.version)
+    if on_converge:
+        on_converge()
+    if stopping:
+        deadline = time.monotonic() + DeploymentPolicy.current().convergence_timeout
+        while time.monotonic() < deadline:
+            current = orchestrator.get_service(service.id)
+            if current and current.replicas_desired == 0 and current.replicas_running == 0:
+                return
+            time.sleep(1)
+        raise DeploymentError("Swarm did not confirm the service stopped before the timeout.")
+    _await_convergence(orchestrator, service.id, service.replicas_desired,
+                       updating=True, on_progress=on_progress)
 
 
 def _await_convergence(orchestrator, service_id, replicas, *, updating, on_progress=None):

@@ -164,6 +164,9 @@ class Deployment(TimeStampedModel):
     class Operation(models.TextChoices):
         DEPLOY = "deploy", "Deploy"
         ROLLBACK = "rollback", "Rollback"
+        STOP = "stop", "Stop"
+        RESTART = "restart", "Restart"
+        NO_CACHE = "no_cache", "Redeploy without cache"
 
     class State(models.TextChoices):
         QUEUED = "queued", "Queued"
@@ -189,6 +192,14 @@ class Deployment(TimeStampedModel):
                 name="one_active_deployment_per_application",
             )
         ]
+
+    @property
+    def status_label(self):
+        if self.state == self.State.SUBMITTED and self.operation == self.Operation.STOP:
+            return "Stopped"
+        if self.state == self.State.SUBMITTED and self.operation == self.Operation.RESTART:
+            return "Restarted"
+        return self.get_state_display()
 
 
 #: A deployment in one of these states is still being worked on.

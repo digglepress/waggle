@@ -49,7 +49,8 @@ def deployment_events(job_id, last_id=""):
                     yield event(line.decode("utf-8", "replace").rstrip("\r\n"), event_id=position)
         except FileNotFoundError:
             pass
-        state = Deployment.objects.filter(pk=job_id).values_list("state", flat=True).first()
+        job = Deployment.objects.only("state", "operation").filter(pk=job_id).first()
+        state = job.state if job else None
         if state not in {*ACTIVE_DEPLOYMENT_STATES}:
             # Re-read if the worker wrote the final line while the state query ran.
             try:
@@ -57,7 +58,7 @@ def deployment_events(job_id, last_id=""):
                     continue
             except FileNotFoundError:
                 pass
-            yield event(Deployment.State(state).label if state else "Not found", kind="done")
+            yield event(job.status_label if job else "Not found", kind="done")
             return
         yield ": heartbeat\n\n"
         time.sleep(0.75)

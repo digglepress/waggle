@@ -24,7 +24,7 @@ def _deployment(job) -> dict:
         "id": job.pk,
         "operation": job.operation,
         "state": job.state,
-        "state_label": job.get_state_display(),
+        "state_label": job.status_label,
         "image": job.image,
         "error": job.error,
         "rollback_target": job.rollback_target_id,

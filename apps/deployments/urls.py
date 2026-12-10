@@ -31,6 +31,7 @@ urlpatterns = [
     path("<int:pk>/domains/", views.domains, name="domains"),
     path("<int:pk>/domains/<int:domain_id>/", views.domains, name="edit_domain"),
     path("<int:pk>/deploy/", views.launch, name="launch"),
+    path("<int:pk>/actions/", views.lifecycle, name="lifecycle"),
     path("<int:pk>/rollback/", views.revert, name="rollback"),
     path("<int:pk>/history/", views.history, name="history"),
     path("<int:pk>/containers/", views.tasks, name="tasks"),

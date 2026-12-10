@@ -7,7 +7,7 @@ from apps.core import notify
 from apps.core.logs import deployment_log_path
 from apps.deployments.build_logs import deployment_line
 from apps.deployments.models import Deployment
-from apps.deployments.services import DeploymentError, deploy, rollback
+from apps.deployments.services import DeploymentError, change_service_state, deploy, rollback
 from config.huey import huey
 from orchestrator.errors import OrchestratorError
 
@@ -39,14 +39,21 @@ def _run(pk):
     def mark_converging():
         job.state = state.CONVERGING
         Deployment.objects.filter(pk=pk).update(state=state.CONVERGING, updated_at=timezone.now())
-        write_line("Waiting for the new tasks to become healthy.")
+        if job.operation == Deployment.Operation.STOP:
+            write_line("Waiting for the running tasks to stop.")
+        else:
+            write_line("Waiting for the new tasks to become healthy.")
 
     def log_progress(progress):
         write_line(progress.message)
 
     try:
         deployment_line(path, f"Starting {job.get_operation_display().lower()} for {job.application.slug}.")
-        if job.operation == Deployment.Operation.ROLLBACK and not job.image:
+        if job.operation in {Deployment.Operation.STOP, Deployment.Operation.RESTART}:
+            change_service_state(job.application, job.operation, on_converge=mark_converging,
+                                 on_progress=log_progress)
+            job.state = state.SUBMITTED
+        elif job.operation == Deployment.Operation.ROLLBACK and not job.image:
             rollback(job.application, on_progress=log_progress)
             job.state = state.SUBMITTED
         else:
@@ -62,7 +69,11 @@ def _run(pk):
         job.state, job.error = state.FAILED, "Unexpected failure. Check the worker logs."
     try:
         if job.state == state.SUBMITTED:
-            deployment_line(path, "Deployment converged and is running.")
+            message = (
+                "Service stopped." if job.operation == Deployment.Operation.STOP
+                else "Deployment converged and is running."
+            )
+            deployment_line(path, message)
         else:
             deployment_line(path, job.error or "Deployment failed.")
     except OSError:

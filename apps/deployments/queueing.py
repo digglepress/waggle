@@ -30,7 +30,7 @@ def queue_deployment(app, operation, *, target=None) -> Deployment:
 
 def create_deployment(app, operation, *, target=None) -> Deployment:
     spec = target.spec if target else snapshot(app)
-    if not target and operation == Deployment.Operation.DEPLOY and app.git_branch:
+    if not target and operation in {Deployment.Operation.DEPLOY, Deployment.Operation.NO_CACHE} and app.git_branch:
         spec["revision"] = resolve_branch(app.connection, app.repository, app.git_branch)
     try:
         with transaction.atomic():

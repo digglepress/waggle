@@ -450,6 +450,18 @@ def launch(request, pk):
 
 @staff_required
 @require_POST
+def lifecycle(request, pk):
+    app = get_object_or_404(Application, pk=pk)
+    operation = request.POST.get("operation")
+    if operation not in {Deployment.Operation.STOP, Deployment.Operation.RESTART, Deployment.Operation.NO_CACHE}:
+        return HttpResponseBadRequest("Unknown service action.")
+    if operation == Deployment.Operation.NO_CACHE and not app.repository:
+        return HttpResponseBadRequest("Build cache can only be bypassed for Git services.")
+    return _queue(request, pk, operation)
+
+
+@staff_required
+@require_POST
 def revert(request, pk):
     return _queue(request, pk, Deployment.Operation.ROLLBACK)
 

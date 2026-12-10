@@ -20,6 +20,8 @@ from apps.deployments.models import (
     Tag,
 )
 from apps.deployments.services import make_spec, snapshot
+from apps.deployments.tasks import _run
+from orchestrator.fake import FakeOrchestrator
 
 
 class ServiceOperationsTests(TestCase):
@@ -30,6 +32,29 @@ class ServiceOperationsTests(TestCase):
         source = SourceConnection.objects.create(name="Docker Hub", host="docker.io", kind="registry")
         self.app = Application.objects.create(slug="api", scope=scope, connection=source, image="nginx:alpine")
         self.client.force_login(get_user_model().objects.create_user("operator", is_staff=True))
+
+    def test_lifecycle_uses_live_service_and_stop_keeps_the_swarm_service(self):
+        FakeOrchestrator.reset()
+        fake = FakeOrchestrator()
+        spec = make_spec(Deployment(application=self.app, spec=snapshot(self.app)), self.app.image)
+        service_id = fake.create_service(spec)
+        endpoint = reverse("deployments:lifecycle", args=[self.app.pk])
+        self.assertEqual(self.client.get(endpoint).status_code, 405)
+        self.assertEqual(self.client.post(endpoint, {"operation": "no_cache"}).status_code, 400)
+        self.app.image = "nginx:latest"
+        self.app.save(update_fields=["image"])
+        with patch("apps.deployments.queueing.deploy_application"), patch(
+            "apps.deployments.services.get_orchestrator", return_value=fake,
+        ):
+            for operation, running in (("restart", 1), ("stop", 0)):
+                self.assertEqual(self.client.post(endpoint, {"operation": operation}).status_code, 302)
+                job = self.app.deployments.first()
+                _run(job.pk)
+                job.refresh_from_db()
+                self.assertEqual(job.state, Deployment.State.SUBMITTED)
+                service = fake.get_service(service_id)
+                self.assertEqual(service.replicas_running, running)
+                self.assertEqual(service.image, spec.image)
 
     def test_variables_and_deployment_history_are_encrypted_at_rest(self):
         self.app.environment = {"MARKER": "plaintext-marker"}

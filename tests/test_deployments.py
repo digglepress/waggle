@@ -168,11 +168,14 @@ class DeploymentTests(TestCase):
         def build(command, **kwargs):
             self.assertEqual(command[-1], f"{self.app.repository}#{self.app.revision}")
             self.assertIn("--push", command)
+            self.assertEqual("--no-cache" in command, job.operation == Deployment.Operation.NO_CACHE)
             file = Path(command[command.index("--metadata-file") + 1])
             file.write_text('{"containerimage.digest":"' + digest + '"}', encoding="utf-8")
 
         with TemporaryDirectory() as temp, override_settings(BUILD_LOG_DIR=Path(temp)):
             with patch("apps.deployments.services.run_build", side_effect=build):
+                self.assertEqual(build_image(job), f"registry.example.org:5000/waggle-app-demo@{digest}")
+                job.operation = Deployment.Operation.NO_CACHE
                 self.assertEqual(build_image(job), f"registry.example.org:5000/waggle-app-demo@{digest}")
 
     @override_settings(REGISTRY_HOST="registry.example.org:5000")

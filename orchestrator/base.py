@@ -66,6 +66,9 @@ class Orchestrator(ABC):
     def update_service(self, name_or_id: str, spec: ServiceSpec, *, force: bool = False) -> None: ...
 
     @abstractmethod
+    def change_service_state(self, service_id: str, *, stop: bool, version: int) -> None: ...
+
+    @abstractmethod
     def remove_service(self, name_or_id: str) -> None: ...
 
     @abstractmethod

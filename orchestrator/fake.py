@@ -192,6 +192,16 @@ class FakeOrchestrator(Orchestrator):
         record["running"] = spec.replicas
         record["version"] += 1
 
+    def change_service_state(self, service_id: str, *, stop: bool, version: int) -> None:
+        self._record("change_service_state", service_id, stop=stop, version=version)
+        record = self._find(service_id)
+        if record["version"] != version:
+            raise OrchestratorError("The service changed before the action could be applied.")
+        if stop:
+            record["spec"] = replace(record["spec"], replicas=0)
+            record["running"] = 0
+        record["version"] += 1
+
     def remove_service(self, name_or_id: str) -> None:
         self._record("remove_service", name_or_id)
         record = self._find(name_or_id)

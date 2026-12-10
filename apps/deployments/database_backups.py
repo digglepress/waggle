@@ -59,7 +59,7 @@ def execute(run):
         raise BackupError("Deploy the database and wait for its replica to start.")
     engine = DATABASE_TEMPLATES[app.database_engine]
     # Use the credentials from the deployed specification rather than an edited draft.
-    deployment = app.deployments.filter(state="submitted").order_by("-updated_at", "-pk").first()
+    deployment = app.deployments.filter(state="submitted").exclude(operation__in=["stop", "restart"]).order_by("-updated_at", "-pk").first()
     if not deployment:
         raise BackupError("No successful deployment was found.")
     env = deployment.spec["environment"]
