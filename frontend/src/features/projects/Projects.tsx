@@ -6,8 +6,8 @@ import type { Bootstrap } from '@/lib/api/contracts';
 import { serviceSchema } from '@/lib/api/contracts';
 import { useUrlFilter } from '@/lib/hooks';
 import {
-  EmptyState, ErrorState, LoadingState, MissingState, PageHeader, PartialNotice, SearchField,
-  StatusBadge, WaggleButton, WaggleCard, WaggleGroup, WaggleStack, WaggleText,
+  EmptyState, ErrorState, LoadingState, MissingState, PageHeader, PartialNotice, ResourceRow,
+  SearchField, StatusBadge, WaggleButton, WaggleGroup,
 } from '@/ui';
 
 const environment = z.object({ id: z.number(), name: z.string(), slug: z.string().default('') });
@@ -31,17 +31,20 @@ export function Projects({ bootstrap }: { bootstrap: Bootstrap }) {
         eyebrow={current ? 'Project' : 'Workspace'}
         title={current?.name ?? 'Projects'}
         description={current
-          ? 'Environments group services that share a deployment target and configuration.'
-          : 'Group applications and databases by project, then promote them through environments.'}
+          ? 'Environments isolate deployment targets and runtime configuration.'
+          : 'Group applications and databases by project, then promote across environments.'}
         actions={bootstrap.staff && (
-          <WaggleButton component="a" href={href} leftSection={<Plus size={15} />}>
+          <WaggleButton component="a" href={href} leftSection={<Plus size={15} strokeWidth={1.75} />}>
             {id ? 'New environment' : 'New project'}
           </WaggleButton>
         )}
         meta={data && (
-          <span className="wg-page-meta-item">
-            {count} {current ? (count === 1 ? 'environment' : 'environments') : (count === 1 ? 'project' : 'projects')}
-          </span>
+          <>
+            <span className="wg-page-meta-item wg-mono">
+              {count} {current ? (count === 1 ? 'environment' : 'environments') : (count === 1 ? 'project' : 'projects')}
+            </span>
+            {refreshing && <span className="wg-page-meta-item">Refreshing…</span>}
+          </>
         )}
       />
 
@@ -53,18 +56,22 @@ export function Projects({ bootstrap }: { bootstrap: Bootstrap }) {
 
       {data && (
         <>
-          <WaggleGroup justify="space-between" align="center" wrap="wrap">
-            <SearchField value={query} onChange={setQuery} label={id ? 'Search environments' : 'Search projects'}
-              placeholder={id ? 'Filter environments…' : 'Filter projects…'} />
+          <div className="wg-toolbar">
+            <SearchField
+              value={query}
+              onChange={setQuery}
+              label={id ? 'Search environments' : 'Search projects'}
+              placeholder={id ? 'Filter environments…' : 'Filter projects…'}
+            />
+            <span className="wg-spacer" />
             <span className="wg-count">
               {(current ? visibleEnvironments.length : visibleProjects.length)} of {(current ? current.environments : data).length} shown
-              {refreshing ? ' · refreshing' : ''}
             </span>
-          </WaggleGroup>
+          </div>
 
           {(current ? visibleEnvironments.length : visibleProjects.length) === 0 && needle ? (
             <EmptyState
-              icon={<SearchX size={21} />}
+              icon={<SearchX size={20} strokeWidth={1.75} />}
               title="No matches"
               description={`Nothing matches “${query}”. Clear the filter to see everything.`}
               actions={<WaggleButton variant="default" onClick={() => setQuery('')}>Clear filter</WaggleButton>}
@@ -72,7 +79,7 @@ export function Projects({ bootstrap }: { bootstrap: Bootstrap }) {
           ) : current ? (
             visibleEnvironments.length === 0 ? (
               <EmptyState
-                icon={<Layers size={21} />}
+                icon={<Layers size={20} strokeWidth={1.75} />}
                 title="No environments yet"
                 description="An environment is a deployment target, such as staging or production."
                 actions={bootstrap.staff && (
@@ -80,61 +87,70 @@ export function Projects({ bootstrap }: { bootstrap: Bootstrap }) {
                 )}
               />
             ) : (
-              <div className="wg-grid wg-grid-3">
+              <div className="wg-rows-panel">
                 {visibleEnvironments.map((item) => (
-                  <WaggleCard key={item.id}>
-                    <div className="wg-card-head">
-                      <div>
-                        <a className="wg-card-title" href={'/apps/environments/' + item.id + '/'}>{item.name}</a>
-                        <p className="wg-card-hint">{item.slug ? '/' + item.slug : 'Deployment environment'}</p>
-                      </div>
-                      <span className="wg-state-icon" aria-hidden="true"><Layers size={18} /></span>
-                    </div>
-                    <div className="wg-card-foot">
+                  <ResourceRow
+                    key={item.id}
+                    title={item.name}
+                    href={'/apps/environments/' + item.id + '/'}
+                    detail={item.slug ? '/' + item.slug : 'Deployment environment'}
+                    trailing={
                       <WaggleButton component="a" href={'/apps/environments/' + item.id + '/'} variant="default" size="xs">
-                        Open environment
+                        Open
                       </WaggleButton>
-                    </div>
-                  </WaggleCard>
+                    }
+                  />
                 ))}
               </div>
             )
           ) : visibleProjects.length === 0 ? (
             <EmptyState
-              icon={<FolderKanban size={21} />}
+              icon={<FolderKanban size={20} strokeWidth={1.75} />}
               title="No projects yet"
               description="Create a project to group environments, services, and databases."
               actions={bootstrap.staff && <WaggleButton component="a" href="/apps/projects/new/">Create a project</WaggleButton>}
             />
           ) : (
-            <div className="wg-grid wg-grid-3">
-              {visibleProjects.map((item) => (
-                <WaggleCard key={item.id}>
-                  <div className="wg-card-head">
-                    <div>
-                      <a className="wg-card-title" href={'/apps/projects/' + item.id + '/'}>{item.name}</a>
-                      <p className="wg-card-hint">{item.environments.length} {item.environments.length === 1 ? 'environment' : 'environments'}</p>
-                    </div>
-                    <span className="wg-state-icon" aria-hidden="true"><FolderKanban size={18} /></span>
-                  </div>
-                  <div className="wg-card-body">
-                    {item.environments.length === 0 ? (
-                      <WaggleText size="sm" c="dimmed">No environments yet.</WaggleText>
-                    ) : (
-                      <WaggleStack gap={4}>
-                        {item.environments.map((env) => (
-                          <a key={env.id} className="wg-list-title" href={'/apps/environments/' + env.id + '/'}>{env.name}</a>
-                        ))}
-                      </WaggleStack>
-                    )}
-                  </div>
-                  <div className="wg-card-foot">
-                    <WaggleButton component="a" href={'/apps/projects/' + item.id + '/'} variant="default" size="xs">
-                      Open project
-                    </WaggleButton>
-                  </div>
-                </WaggleCard>
-              ))}
+            <div className="wg-table-wrap">
+              <table className="wg-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Project</th>
+                    <th scope="col">Environments</th>
+                    <th scope="col" className="wg-numeric">Count</th>
+                    <th scope="col" className="wg-numeric"><span className="wg-visually-hidden">Actions</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleProjects.map((item) => (
+                    <tr key={item.id}>
+                      <td>
+                        <a href={'/apps/projects/' + item.id + '/'}>{item.name}</a>
+                        {item.slug && <p className="wg-list-detail wg-mono">/{item.slug}</p>}
+                      </td>
+                      <td>
+                        {item.environments.length === 0 ? (
+                          <span className="wg-help">No environments</span>
+                        ) : (
+                          <WaggleGroup gap="xs" wrap="wrap">
+                            {item.environments.map((env) => (
+                              <a key={env.id} className="wg-badge" href={'/apps/environments/' + env.id + '/'}>
+                                {env.name}
+                              </a>
+                            ))}
+                          </WaggleGroup>
+                        )}
+                      </td>
+                      <td className="wg-numeric wg-mono">{item.environments.length}</td>
+                      <td className="wg-numeric">
+                        <WaggleButton component="a" href={'/apps/projects/' + item.id + '/'} variant="default" size="xs">
+                          Open
+                        </WaggleButton>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           )}
         </>
@@ -156,12 +172,17 @@ export function Environment({ bootstrap }: { bootstrap: Bootstrap }) {
       <PageHeader
         eyebrow={data ? data.project.name : 'Environment'}
         title={data?.name ?? 'Environment'}
-        description={data ? `Services running in the ${data.name} environment.` : undefined}
+        description={data ? `Services and databases running in ${data.name}.` : undefined}
         actions={bootstrap.staff && (
-          <WaggleButton component="a" href={base + 'new/'}>Add a resource</WaggleButton>
+          <WaggleButton component="a" href={base + 'new/'} leftSection={<Plus size={15} strokeWidth={1.75} />}>
+            Add a resource
+          </WaggleButton>
         )}
         meta={data && (
-          <span className="wg-page-meta-item">{data.services.length} {data.services.length === 1 ? 'service' : 'services'}</span>
+          <>
+            <span className="wg-page-meta-item wg-mono">{data.services.length} {data.services.length === 1 ? 'resource' : 'resources'}</span>
+            {refreshing && <span className="wg-page-meta-item">Refreshing…</span>}
+          </>
         )}
       />
 
@@ -173,14 +194,15 @@ export function Environment({ bootstrap }: { bootstrap: Bootstrap }) {
 
       {data && (
         <>
-          <WaggleGroup justify="space-between" align="center" wrap="wrap">
+          <div className="wg-toolbar">
             <SearchField value={query} onChange={setQuery} label="Search services" placeholder="Filter services…" />
-            <span className="wg-count">{services.length} of {data.services.length} shown{refreshing ? ' · refreshing' : ''}</span>
-          </WaggleGroup>
+            <span className="wg-spacer" />
+            <span className="wg-count">{services.length} of {data.services.length} shown</span>
+          </div>
 
           {data.services.length === 0 ? (
             <EmptyState
-              icon={<Layers size={21} />}
+              icon={<Layers size={20} strokeWidth={1.75} />}
               title="This environment is empty"
               description="Add a Git repository, a container image, or a managed database to start deploying."
               actions={bootstrap.staff && (
@@ -192,7 +214,7 @@ export function Environment({ bootstrap }: { bootstrap: Bootstrap }) {
             />
           ) : services.length === 0 ? (
             <EmptyState
-              icon={<SearchX size={21} />}
+              icon={<SearchX size={20} strokeWidth={1.75} />}
               title="No matching services"
               description={`Nothing in this environment matches “${query}”.`}
               actions={<WaggleButton variant="default" onClick={() => setQuery('')}>Clear filter</WaggleButton>}
@@ -213,10 +235,14 @@ export function Environment({ bootstrap }: { bootstrap: Bootstrap }) {
                     <tr key={service.id}>
                       <td>
                         <a href={'/apps/' + service.id + '/'}>{service.slug}</a>
-                        <p className="wg-list-detail">Port {service.port}</p>
+                        <p className="wg-list-detail wg-mono">:{service.port}</p>
                       </td>
                       <td><code>{service.image || service.repository || '—'}</code></td>
-                      <td>{service.domains.length > 0 ? service.domains.join(', ') : <span className="wg-help">Not routed</span>}</td>
+                      <td>
+                        {service.domains.length > 0
+                          ? <span className="wg-mono">{service.domains.join(', ')}</span>
+                          : <span className="wg-help">Not routed</span>}
+                      </td>
                       <td>
                         {service.latest_deployment
                           ? <StatusBadge state={service.latest_deployment.state} label={service.latest_deployment.state_label} />

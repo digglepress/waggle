@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ExternalLink, RefreshCw, Rocket, Square, TerminalSquare } from 'lucide-react';
+import { ExternalLink, FileText, RefreshCw, Rocket, Square, TerminalSquare } from 'lucide-react';
 import { z } from 'zod';
 
 import { errorDescription, request, useResource } from '@/lib/api/client';
@@ -39,6 +39,7 @@ export function Service({ bootstrap }: { bootstrap: Bootstrap }) {
   const [confirmStop, setConfirmStop] = useState(false);
 
   async function run(operation: Operation) {
+    if (pending) return;
     setActionError('');
     setPending(operation);
     try {
@@ -64,23 +65,30 @@ export function Service({ bootstrap }: { bootstrap: Bootstrap }) {
           <>
             {!!data.live?.desired && (
               <>
-                <WaggleButton variant="default" disabled={!!pending}
-                  leftSection={<Square size={14} />} onClick={() => setConfirmStop(true)}>
+                <WaggleButton
+                  variant="default"
+                  disabled={!!pending}
+                  leftSection={<Square size={14} strokeWidth={1.75} />}
+                  onClick={() => setConfirmStop(true)}
+                >
                   Stop
                 </WaggleButton>
-                <WaggleButton variant="default" disabled={!!pending}
-                  leftSection={<RefreshCw size={14} />} onClick={() => void run('restart')}>
+                <WaggleButton
+                  variant="default"
+                  disabled={!!pending}
+                  leftSection={<RefreshCw size={14} strokeWidth={1.75} />}
+                  onClick={() => void run('restart')}
+                >
                   Restart
                 </WaggleButton>
               </>
             )}
-            {!!data.repository && (
-              <WaggleButton variant="default" disabled={!!pending} onClick={() => void run('no_cache')}>
-                Redeploy without cache
-              </WaggleButton>
-            )}
-            <WaggleButton disabled={!!pending} loading={pending === 'deploy'}
-              leftSection={<Rocket size={15} />} onClick={() => void run('deploy')}>
+            <WaggleButton
+              disabled={!!pending}
+              loading={pending === 'deploy'}
+              leftSection={<Rocket size={15} strokeWidth={1.75} />}
+              onClick={() => void run('deploy')}
+            >
               {data.live ? 'Redeploy' : 'Deploy'}
             </WaggleButton>
           </>
@@ -112,12 +120,14 @@ export function Service({ bootstrap }: { bootstrap: Bootstrap }) {
               <WaggleGroup justify="space-between" align="flex-start" wrap="wrap">
                 <div>
                   <WaggleText size="xs" c="dimmed" fw={600}>Replica health</WaggleText>
-                  <WaggleText size="xl" fw={700} mt={2}>
+                  <WaggleText size="xl" fw={680} mt={2} ff="monospace">
                     {data.live ? `${data.live.running} / ${data.live.desired}` : '—'}
                   </WaggleText>
                 </div>
                 {data.live && data.live.desired > 0 && (
-                  <ProgressMeter value={data.live.running} max={data.live.desired} label="Running replicas" />
+                  <div style={{ minWidth: 160, flex: '0 1 220px' }}>
+                    <ProgressMeter value={data.live.running} max={data.live.desired} label="Running replicas" />
+                  </div>
                 )}
               </WaggleGroup>
               {data.live && data.live.running !== data.live.desired && data.live.desired > 0 && (
@@ -125,23 +135,28 @@ export function Service({ bootstrap }: { bootstrap: Bootstrap }) {
                   Swarm is still converging this service. Deployment logs show the current step.
                 </WaggleText>
               )}
-              {data.latest_deployment && (
-                <WaggleGroup>
+              <WaggleGroup>
+                {data.latest_deployment && (
                   <WaggleButton component="a" href={base + 'deployments/' + data.latest_deployment.id + '/'} variant="default" size="xs">
                     Open deployment #{data.latest_deployment.id}
                   </WaggleButton>
-                  <WaggleButton component="a" href={base + 'history/'} variant="default" size="xs">
-                    All deployments
+                )}
+                <WaggleButton component="a" href={base + 'history/'} variant="default" size="xs">
+                  All deployments
+                </WaggleButton>
+                {bootstrap.staff && (
+                  <WaggleButton component="a" href={base + 'logs/'} variant="default" size="xs" leftSection={<FileText size={14} strokeWidth={1.75} />}>
+                    Runtime logs
                   </WaggleButton>
-                </WaggleGroup>
-              )}
+                )}
+              </WaggleGroup>
             </WaggleCard>
 
             <WaggleCard>
-              <SectionHeaderRow title="Configuration" />
+              <h2 className="wg-card-title">Configuration</h2>
               <KeyValue>
-                <Fact label="Image">{data.image || data.repository || '—'}</Fact>
-                <Fact label="Container port">{data.port}</Fact>
+                <Fact label="Image / source"><code>{data.image || data.repository || '—'}</code></Fact>
+                <Fact label="Container port"><span className="wg-mono">{data.port}</span></Fact>
                 <Fact label="Project">{data.project}</Fact>
                 <Fact label="Environment">{data.environment}</Fact>
                 {data.database_engine && <Fact label="Database engine">{data.database_engine}</Fact>}
@@ -152,15 +167,14 @@ export function Service({ bootstrap }: { bootstrap: Bootstrap }) {
               <div>
                 <span className="wg-help">Domains</span>
                 {data.domains.length === 0 ? (
-                  <p className="wg-help">No domains are routed to this service yet.</p>
+                  <p className="wg-help" style={{ margin: '4px 0 0' }}>No domains are routed to this service yet.</p>
                 ) : (
                   <div className="wg-domain-list" style={{ marginTop: 6 }}>
                     {data.domains.map((domain) => (
                       <span className="wg-domain" key={domain}>
                         <span>{domain}</span>
-                        <a href={scheme + '://' + domain} target="_blank" rel="noreferrer"
-                          aria-label={`Open ${domain}`}>
-                          Open <ExternalLink size={11} aria-hidden="true" />
+                        <a href={scheme + '://' + domain} target="_blank" rel="noreferrer" aria-label={`Open ${domain}`}>
+                          Open <ExternalLink size={11} strokeWidth={1.75} aria-hidden="true" />
                         </a>
                       </span>
                     ))}
@@ -170,41 +184,63 @@ export function Service({ bootstrap }: { bootstrap: Bootstrap }) {
             </WaggleCard>
           </Section>
 
-          <Section title="Operations" hint="Changes are queued as deployments and can be followed in real time.">
+          <Section title="Operations" hint="Changes queue a deployment and stream output in real time.">
             <WaggleCard>
               <WaggleStack gap="sm">
-                <WaggleButton disabled={!!pending} loading={pending === 'deploy'} onClick={() => void run('deploy')}
-                  leftSection={<Rocket size={15} />}>
-                  {data.live ? 'Deploy a fresh revision' : 'Deploy this service'}
-                </WaggleButton>
-                {!!data.live?.desired && (
-                  <WaggleButton variant="default" disabled={!!pending} onClick={() => void run('restart')}>
-                    Restart replicas
-                  </WaggleButton>
+                {bootstrap.staff && (
+                  <>
+                    <WaggleButton
+                      disabled={!!pending}
+                      loading={pending === 'deploy'}
+                      onClick={() => void run('deploy')}
+                      leftSection={<Rocket size={15} strokeWidth={1.75} />}
+                    >
+                      {data.live ? 'Deploy fresh revision' : 'Deploy this service'}
+                    </WaggleButton>
+                    {!!data.live?.desired && (
+                      <WaggleButton variant="default" disabled={!!pending} onClick={() => void run('restart')}>
+                        Restart replicas
+                      </WaggleButton>
+                    )}
+                    {!!data.repository && (
+                      <WaggleButton variant="default" disabled={!!pending} onClick={() => void run('no_cache')}>
+                        Rebuild without cache
+                      </WaggleButton>
+                    )}
+                    <WaggleButton
+                      component="a"
+                      href={base + 'terminal/'}
+                      variant="default"
+                      leftSection={<TerminalSquare size={15} strokeWidth={1.75} />}
+                    >
+                      Open terminal
+                    </WaggleButton>
+                  </>
                 )}
-                {!!data.repository && (
-                  <WaggleButton variant="default" disabled={!!pending} onClick={() => void run('no_cache')}>
-                    Rebuild without cache
-                  </WaggleButton>
-                )}
-                <WaggleButton component="a" href={base + 'terminal/'} variant="default"
-                  leftSection={<TerminalSquare size={15} />}>
-                  Open terminal
-                </WaggleButton>
               </WaggleStack>
             </WaggleCard>
-            <WaggleCard>
-              <SectionHeaderRow title="Danger zone" />
-              <WaggleText size="sm" c="dimmed">
-                Stopping keeps the service definition and its volumes. Deleting the service is permanent.
-              </WaggleText>
-              <WaggleGroup>
-                <WaggleButton variant="default" disabled={!!pending} onClick={() => setConfirmStop(true)}>Stop service</WaggleButton>
-                <WaggleButton component="a" href={base + (data.database_engine ? 'webhooks/' : 'delete/')} variant="default" color="red">
-                  {data.database_engine ? 'Manage webhooks' : 'Delete service'}
-                </WaggleButton>
-              </WaggleGroup>
-            </WaggleCard>
+
+            {bootstrap.staff && (
+              <section className="wg-card wg-card--danger">
+                <h2 className="wg-card-title">Danger zone</h2>
+                <WaggleText size="sm" c="dimmed">
+                  Stopping scales replicas to zero while keeping variables and volumes. Deleting the service cannot be undone.
+                </WaggleText>
+                <WaggleGroup>
+                  <WaggleButton variant="default" disabled={!!pending} onClick={() => setConfirmStop(true)}>
+                    Stop service
+                  </WaggleButton>
+                  <WaggleButton
+                    component="a"
+                    href={base + (data.database_engine ? 'webhooks/' : 'delete/')}
+                    variant="default"
+                    color="red"
+                  >
+                    {data.database_engine ? 'Manage webhooks' : 'Delete service'}
+                  </WaggleButton>
+                </WaggleGroup>
+              </section>
+            )}
           </Section>
         </div>
       )}
@@ -213,20 +249,16 @@ export function Service({ bootstrap }: { bootstrap: Bootstrap }) {
         opened={confirmStop}
         onClose={() => setConfirmStop(false)}
         onConfirm={() => { setConfirmStop(false); void run('stop'); }}
-        title="Stop this service?"
+        title={`Stop ${data?.slug ?? 'service'}?`}
         confirmLabel="Stop service"
         busy={pending === 'stop'}
         description={data && (
           <span>
-            Swarm will stop all replicas of <strong>{data.slug}</strong> and pause its routing.
-            The service definition, environment variables, and volumes are kept, so you can deploy again later.
+            Swarm will stop all running replicas of <strong>{data.slug}</strong> and pause incoming traffic.
+            Configuration, environment variables, and persistent volumes are preserved.
           </span>
         )}
       />
     </>
   );
-}
-
-function SectionHeaderRow({ title }: { title: string }) {
-  return <h2 className="wg-card-title">{title}</h2>;
 }

@@ -11,14 +11,25 @@ import {
 const nameSchema = z.object({ name: z.string().trim().min(1, 'Enter a name.').max(80) });
 const resultSchema = z.object({ url: z.string().startsWith('/apps/') });
 
+function toSlugPreview(value: string) {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 64);
+}
+
 export function NameForm({ bootstrap }: { bootstrap: Bootstrap }) {
   const environment = bootstrap.screen === 'newEnvironment';
   const [name, setName, clearDraft] = useDraft('waggle-draft:' + bootstrap.screen + ':' + (bootstrap.id ?? 'new'));
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   useUnsavedChanges(name.trim().length > 0);
+  const slug = toSlugPreview(name);
 
   async function save() {
+    if (busy) return;
     const parsed = nameSchema.safeParse({ name });
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? 'Enter a valid name.');
@@ -49,10 +60,10 @@ export function NameForm({ bootstrap }: { bootstrap: Bootstrap }) {
 
       <FormSection
         title={environment ? 'Environment details' : 'Project details'}
-        description="Waggle creates a URL-safe slug from the name. You can change the display name later."
+        description="Waggle generates a URL-safe slug from the name. You can change the display name later."
       >
         {error && <WaggleAlert color="red" title="Could not save">{error}</WaggleAlert>}
-        <form className="wg-form" onSubmit={(event) => { event.preventDefault(); void save(); }}>
+        <form className="wg-form wg-form-narrow" onSubmit={(event) => { event.preventDefault(); void save(); }}>
           <WaggleTextInput
             label="Name"
             description={environment ? 'For example Staging or Production.' : 'For example Customer portal or Internal tools.'}
@@ -64,11 +75,21 @@ export function NameForm({ bootstrap }: { bootstrap: Bootstrap }) {
             autoComplete="off"
             data-autofocus
           />
+          {slug && (
+            <div className="wg-slug-preview" aria-live="polite">
+              <span>Slug preview</span>
+              <code>{slug}</code>
+            </div>
+          )}
           <FormActions hint={name.trim() ? 'Draft saved for this browser session.' : undefined}>
             <WaggleButton type="submit" loading={busy} disabled={busy}>
               Create
             </WaggleButton>
-            <WaggleButton component="a" href={environment ? '/apps/projects/' + bootstrap.id + '/' : '/apps/'} variant="default">
+            <WaggleButton
+              component="a"
+              href={environment ? '/apps/projects/' + bootstrap.id + '/' : '/apps/'}
+              variant="default"
+            >
               Cancel
             </WaggleButton>
           </FormActions>

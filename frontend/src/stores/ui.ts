@@ -1,15 +1,17 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+
+type Scheme = 'light' | 'dark';
 
 type UiState = {
   navigationOpen: boolean;
-  scheme: 'light' | 'dark';
+  scheme: Scheme;
   toggleNavigation: () => void;
   closeNavigation: () => void;
   toggleScheme: () => void;
+  setScheme: (scheme: Scheme) => void;
 };
 
-function initialScheme(): 'light' | 'dark' {
+function initialScheme(): Scheme {
   try {
     const saved = localStorage.getItem('waggle_theme');
     if (saved === 'light' || saved === 'dark') return saved;
@@ -19,13 +21,30 @@ function initialScheme(): 'light' | 'dark' {
   return 'dark';
 }
 
-export const useUiStore = create<UiState>()(persist((set) => ({
+function persistScheme(scheme: Scheme) {
+  try {
+    localStorage.setItem('waggle_theme', scheme);
+  } catch {
+    /* Storage may be unavailable. */
+  }
+  if (typeof document !== 'undefined') {
+    document.documentElement.dataset.theme = scheme;
+    document.documentElement.style.colorScheme = scheme;
+  }
+}
+
+export const useUiStore = create<UiState>()((set) => ({
   navigationOpen: false,
   scheme: initialScheme(),
   toggleNavigation: () => set((state) => ({ navigationOpen: !state.navigationOpen })),
   closeNavigation: () => set({ navigationOpen: false }),
-  toggleScheme: () => set((state) => ({ scheme: state.scheme === 'dark' ? 'light' : 'dark' })),
-}), {
-  name: 'waggle-ui-preferences',
-  partialize: ({ scheme }) => ({ scheme }),
+  setScheme: (scheme) => {
+    persistScheme(scheme);
+    set({ scheme });
+  },
+  toggleScheme: () => set((state) => {
+    const next: Scheme = state.scheme === 'dark' ? 'light' : 'dark';
+    persistScheme(next);
+    return { scheme: next };
+  }),
 }));

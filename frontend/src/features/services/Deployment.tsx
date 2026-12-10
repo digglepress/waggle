@@ -6,8 +6,7 @@ import { errorDescription, useResource } from '@/lib/api/client';
 import { deploymentSchema } from '@/lib/api/contracts';
 import type { Bootstrap } from '@/lib/api/contracts';
 import {
-  ErrorState, LoadingState, PageHeader, StatusBadge, WaggleAlert, WaggleButton, WaggleCard,
-  WaggleGroup, WaggleText,
+  ConsoleView, ErrorState, LoadingState, PageHeader, StatusBadge, WaggleAlert, WaggleButton,
 } from '@/ui';
 
 const schema = deploymentSchema.extend({
@@ -51,10 +50,14 @@ export function Deployment({ bootstrap }: { bootstrap: Bootstrap }) {
         eyebrow={data ? 'Deployment #' + data.id : 'Deployment'}
         title={data ? data.service + ' · ' + data.operation_label : 'Deployment'}
         description={data ? 'Live rollout output from the Swarm control plane.' : undefined}
-        actions={<WaggleButton component="a" href={base} variant="default" leftSection={<ArrowLeft size={15} />}>Back to service</WaggleButton>}
+        actions={
+          <WaggleButton component="a" href={base} variant="default" leftSection={<ArrowLeft size={15} strokeWidth={1.75} />}>
+            Back to service
+          </WaggleButton>
+        }
         meta={data && (
           <span className="wg-page-meta-item">
-            <StatusBadge state={data.state} label={status || data.state_label} />
+            <StatusBadge state={status || data.state} label={status || data.state_label} />
           </span>
         )}
       />
@@ -66,23 +69,22 @@ export function Deployment({ bootstrap }: { bootstrap: Bootstrap }) {
           {data?.error || 'Swarm could not bring the service to its desired state. Review the log output below.'}
         </WaggleAlert>
       )}
+      {reconnecting && (
+        <WaggleAlert color="yellow" icon={<WifiOff size={16} strokeWidth={1.75} />}>
+          Reconnecting to deployment logs. Output may pause briefly.
+        </WaggleAlert>
+      )}
       {loading && <LoadingState label="Loading deployment" rows={2} />}
 
       {data && (
-        <WaggleCard>
-          <WaggleGroup justify="space-between" align="center" wrap="wrap">
-            <WaggleText size="sm" fw={650}>Rollout log</WaggleText>
-            <WaggleText size="xs" c="dimmed">Streaming while the deployment is active.</WaggleText>
-          </WaggleGroup>
-          {reconnecting && (
-            <WaggleAlert color="yellow" icon={<WifiOff size={16} />}>
-              Reconnecting to deployment logs. Output may pause briefly.
-            </WaggleAlert>
-          )}
-          <pre className="wg-console" data-size="tall" tabIndex={0} aria-label="Deployment log">
-            {output || 'Waiting for deployment log output…'}
-          </pre>
-        </WaggleCard>
+        <ConsoleView
+          title="Rollout log"
+          meta={`deployment #${data.id} · ${status ? 'stream closed' : 'streaming'}`}
+          content={output}
+          emptyText="Waiting for deployment log output…"
+          label="Deployment log"
+          size="tall"
+        />
       )}
     </>
   );

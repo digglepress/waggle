@@ -1,12 +1,12 @@
-import { Boxes, FolderKanban, Plus, Rocket, Server } from 'lucide-react';
+import { Activity, Boxes, FolderKanban, Plus, Rocket, Server } from 'lucide-react';
 import { z } from 'zod';
 
 import { errorDescription, useResource } from '@/lib/api/client';
 import { deploymentSchema } from '@/lib/api/contracts';
 import type { Bootstrap } from '@/lib/api/contracts';
 import {
-  EmptyState, ErrorState, LoadingState, Metric, PageHeader, PartialNotice, ResourceRow,
-  Section, StatusBadge, WaggleAlert, WaggleButton,
+  EmptyState, ErrorState, LoadingState, PageHeader, PartialNotice, ResourceRow,
+  Section, StatusBadge, StatusBand, WaggleAlert, WaggleButton,
 } from '@/ui';
 
 const overviewSchema = z.object({
@@ -21,18 +21,19 @@ const overviewSchema = z.object({
 
 export function Dashboard({ bootstrap }: { bootstrap: Bootstrap }) {
   const { data, error, loading, refreshing, reload } = useResource('overview/', overviewSchema);
+
   return (
     <>
       <PageHeader
         eyebrow="Control plane"
         title="Dashboard"
-        description="The health of your Swarm, the services it runs, and the work that changed it most recently."
+        description="Swarm readiness, active hosts, and recent deployment activity."
         actions={bootstrap.staff && (
           <>
-            <WaggleButton component="a" href="/servers/add/" variant="default" leftSection={<Server size={15} />}>
+            <WaggleButton component="a" href="/servers/add/" variant="default" leftSection={<Server size={15} strokeWidth={1.75} />}>
               Add server
             </WaggleButton>
-            <WaggleButton component="a" href="/apps/projects/new/" leftSection={<Plus size={15} />}>
+            <WaggleButton component="a" href="/apps/projects/new/" leftSection={<Plus size={15} strokeWidth={1.75} />}>
               New project
             </WaggleButton>
           </>
@@ -40,10 +41,12 @@ export function Dashboard({ bootstrap }: { bootstrap: Bootstrap }) {
         meta={data && (
           <>
             <span className="wg-page-meta-item">
-              <StatusBadge state={data.cluster_ready ? 'ready' : 'unavailable'}
-                label={data.cluster_ready ? 'Swarm ready' : 'Swarm unavailable'} />
+              <StatusBadge
+                state={data.cluster_ready ? 'ready' : 'unavailable'}
+                label={data.cluster_ready ? 'Swarm ready' : 'Swarm unavailable'}
+              />
             </span>
-            <span className="wg-page-meta-item">{data.nodes_ready} of {data.nodes_total} nodes ready</span>
+            <span className="wg-page-meta-item wg-mono">{data.nodes_ready}/{data.nodes_total} nodes ready</span>
             {refreshing && <span className="wg-page-meta-item">Refreshing…</span>}
           </>
         )}
@@ -61,32 +64,51 @@ export function Dashboard({ bootstrap }: { bootstrap: Bootstrap }) {
             </WaggleAlert>
           )}
 
-          <div className="wg-grid wg-grid-4">
-            <Metric label="Projects" value={data.projects} icon={<FolderKanban size={14} />}
-              hint={data.projects === 1 ? 'One project' : 'Grouped environments'} />
-            <Metric label="Services" value={data.services} icon={<Rocket size={14} />}
-              hint="Applications and databases" />
-            <Metric label="Ready nodes" value={`${data.nodes_ready} / ${data.nodes_total}`} icon={<Boxes size={14} />}
-              hint={data.nodes_total === 0 ? 'No nodes registered' : data.nodes_ready === data.nodes_total ? 'Every node is ready' : 'A node needs attention'} />
-            <Metric label="Recent deployments" value={data.deployments.length} icon={<Rocket size={14} />}
-              hint="Latest deployment attempts" />
-          </div>
+          <StatusBand
+            label="Cluster summary"
+            items={[
+              {
+                label: 'Cluster',
+                value: data.cluster_ready ? 'Ready' : 'Unavailable',
+                hint: data.cluster_ready ? 'Docker Swarm reachable' : 'Socket unreachable',
+                icon: <Activity size={13} strokeWidth={1.75} />,
+              },
+              {
+                label: 'Nodes ready',
+                value: `${data.nodes_ready} / ${data.nodes_total}`,
+                hint: data.nodes_total === 0 ? 'No nodes registered' : data.nodes_ready === data.nodes_total ? 'All nodes healthy' : 'Node needs attention',
+                icon: <Boxes size={13} strokeWidth={1.75} />,
+              },
+              {
+                label: 'Services',
+                value: data.services,
+                hint: 'Applications and databases',
+                icon: <Rocket size={13} strokeWidth={1.75} />,
+              },
+              {
+                label: 'Projects',
+                value: data.projects,
+                hint: data.projects === 1 ? '1 project' : 'Grouped environments',
+                icon: <FolderKanban size={13} strokeWidth={1.75} />,
+              },
+            ]}
+          />
 
           <div className="wg-sidebar-grid">
             <Section
               title="Recent deployments"
-              hint="The last rollout attempts across every environment."
+              hint="Latest rollout attempts across every environment."
               actions={<WaggleButton component="a" href="/apps/" variant="default" size="xs">View projects</WaggleButton>}
             >
               {data.deployments.length === 0 ? (
                 <EmptyState
-                  icon={<Rocket size={21} />}
+                  icon={<Rocket size={20} strokeWidth={1.75} />}
                   title="No deployments yet"
-                  description="Deploy a service from a project to see rollout history here."
+                  description="Create a project, add a service, and run a deployment to track rollout history here."
                   actions={bootstrap.staff && <WaggleButton component="a" href="/apps/">Open projects</WaggleButton>}
                 />
               ) : (
-                <div className="wg-card">
+                <div className="wg-rows-panel">
                   {data.deployments.map((job) => (
                     <ResourceRow
                       key={job.id}
@@ -107,13 +129,13 @@ export function Dashboard({ bootstrap }: { bootstrap: Bootstrap }) {
             >
               {data.servers.length === 0 ? (
                 <EmptyState
-                  icon={<Server size={21} />}
+                  icon={<Server size={20} strokeWidth={1.75} />}
                   title="No servers registered"
-                  description="Add a host to give Waggle somewhere to run workloads."
+                  description="Add a host over SSH to give the Swarm capacity for workloads."
                   actions={bootstrap.staff && <WaggleButton component="a" href="/servers/add/">Add server</WaggleButton>}
                 />
               ) : (
-                <div className="wg-card">
+                <div className="wg-rows-panel">
                   {data.servers.map((server) => (
                     <ResourceRow
                       key={server.id}

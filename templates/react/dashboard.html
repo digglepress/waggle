@@ -1,9 +1,12 @@
-<!doctype html>
-<html lang="en">
+{% load static %}<!doctype html>
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#04080F" id="meta-theme-color">
   <title>Waggle</title>
+  <script src="{% static 'js/theme.js' %}"></script>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'><path d='M12 2.4 20.4 7.2 12 12 3.6 7.2 12 2.4Z' fill='%23507DBC'/><path d='M3.6 8.4 12 13.2v8.4L3.6 16.8V8.4Z' fill='%2304080F'/><path d='M12 13.2l8.4-4.8v8.4L12 21.6v-8.4Z' fill='%23A1C6EA'/></svg>">
   {% for style in styles %}<link rel="stylesheet" href="{{ style }}">{% endfor %}
   <script type="module" src="{{ entry }}"></script>
 </head>

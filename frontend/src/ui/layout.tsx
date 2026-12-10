@@ -10,14 +10,14 @@ import { ResourceTabs } from './patterns';
 export type Crumb = { label: string; href: string | null };
 
 export function Breadcrumbs({ items }: { items: Crumb[] }) {
-  if (items.length === 0) return <span className="wg-topbar-title">Waggle control plane</span>;
+  if (items.length === 0) return <span className="wg-topbar-title">Control plane</span>;
   return (
     <ol className="wg-breadcrumbs" aria-label="Breadcrumb">
       {items.map((item, index) => {
         const current = index === items.length - 1;
         return (
           <li key={`${item.label}-${index}`}>
-            {index > 0 && <ChevronRight className="wg-breadcrumb-sep" size={12} aria-hidden="true" />}
+            {index > 0 && <ChevronRight className="wg-breadcrumb-sep" size={12} strokeWidth={1.75} aria-hidden="true" />}
             {item.href ? (
               <a className="wg-breadcrumb-link" href={item.href} aria-current={current ? 'page' : undefined}>
                 {item.label}
@@ -30,6 +30,15 @@ export function Breadcrumbs({ items }: { items: Crumb[] }) {
       })}
     </ol>
   );
+}
+
+function focusableInside(container: HTMLElement | null): HTMLElement[] {
+  if (!container) return [];
+  return Array.from(
+    container.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), [tabindex]:not([tabindex="-1"])',
+    ),
+  ).filter((element) => element.offsetParent !== null);
 }
 
 export function AppFrame({
@@ -49,20 +58,38 @@ export function AppFrame({
   children: ReactNode;
 }) {
   const burger = useRef<HTMLButtonElement>(null);
+  const sidebar = useRef<HTMLElement>(null);
+  const closeBtn = useRef<HTMLButtonElement>(null);
   const firstLink = useRef<HTMLAnchorElement>(null);
   const wasOpen = useRef(false);
 
   useEffect(() => {
     if (navigationOpen) {
       document.body.style.overflow = 'hidden';
-      firstLink.current?.focus();
-      const escape = (event: KeyboardEvent) => {
-        if (event.key === 'Escape') onCloseNavigation();
+      (closeBtn.current ?? firstLink.current)?.focus();
+      const onKeyDown = (event: KeyboardEvent) => {
+        if (event.key === 'Escape') {
+          onCloseNavigation();
+          return;
+        }
+        if (event.key === 'Tab') {
+          const items = focusableInside(sidebar.current);
+          if (items.length === 0) return;
+          const first = items[0]!;
+          const last = items[items.length - 1]!;
+          if (event.shiftKey && document.activeElement === first) {
+            event.preventDefault();
+            last.focus();
+          } else if (!event.shiftKey && document.activeElement === last) {
+            event.preventDefault();
+            first.focus();
+          }
+        }
       };
-      document.addEventListener('keydown', escape);
+      document.addEventListener('keydown', onKeyDown);
       wasOpen.current = true;
       return () => {
-        document.removeEventListener('keydown', escape);
+        document.removeEventListener('keydown', onKeyDown);
         document.body.style.overflow = '';
       };
     }
@@ -81,12 +108,29 @@ export function AppFrame({
     <div className="wg-app">
       <a className="wg-skip" href="#main-content">Skip to content</a>
 
-      <aside id="waggle-navigation" className="wg-sidebar" data-open={navigationOpen} aria-label="Main navigation">
-        <a className="wg-brand" href="/" aria-label="Waggle dashboard">
-          <WaggleMark size={28} />
-          <WaggleWordmark />
-          <span className="wg-brand-version">v{bootstrap.version}</span>
-        </a>
+      <aside
+        ref={sidebar}
+        id="waggle-navigation"
+        className="wg-sidebar"
+        data-open={navigationOpen}
+        aria-label="Main navigation"
+      >
+        <div className="wg-brand-bar">
+          <a className="wg-brand" href="/" aria-label="Waggle dashboard">
+            <WaggleMark size={24} />
+            <WaggleWordmark />
+            <span className="wg-brand-version">v{bootstrap.version}</span>
+          </a>
+          <button
+            ref={closeBtn}
+            type="button"
+            className="wg-icon-button wg-drawer-close"
+            aria-label="Close navigation"
+            onClick={onCloseNavigation}
+          >
+            <X size={17} strokeWidth={1.75} aria-hidden="true" />
+          </button>
+        </div>
 
         <nav className="wg-nav" aria-label="Primary">
           {groups.map((group, groupIndex) => (
@@ -104,7 +148,7 @@ export function AppFrame({
                         aria-current={active ? 'page' : undefined}
                         onClick={onCloseNavigation}
                       >
-                        <Icon size={17} aria-hidden="true" />
+                        <Icon size={17} strokeWidth={1.75} aria-hidden="true" />
                         <span>{label}</span>
                       </a>
                     </li>
@@ -124,7 +168,7 @@ export function AppFrame({
             </span>
           </div>
           <div className="wg-foot-links">
-            <a className="wg-foot-link" href="/password_change/">Account</a>
+            <a className="wg-foot-link" href="/password/change/">Account</a>
             <form method="post" action={bootstrap.logout}>
               <input type="hidden" name="csrfmiddlewaretoken" value={bootstrap.csrf} />
               <button className="wg-foot-link" type="submit">Sign out</button>
@@ -155,7 +199,9 @@ export function AppFrame({
               aria-controls="waggle-navigation"
               onClick={onToggleNavigation}
             >
-              {navigationOpen ? <X size={18} aria-hidden="true" /> : <Menu size={18} aria-hidden="true" />}
+              {navigationOpen
+                ? <X size={17} strokeWidth={1.75} aria-hidden="true" />
+                : <Menu size={17} strokeWidth={1.75} aria-hidden="true" />}
             </button>
             <Breadcrumbs items={breadcrumbs} />
           </div>
@@ -168,11 +214,14 @@ export function AppFrame({
               type="button"
               className="wg-icon-button"
               aria-label={scheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+              title={scheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
               onClick={onToggleScheme}
             >
-              {scheme === 'dark' ? <Sun size={17} aria-hidden="true" /> : <Moon size={17} aria-hidden="true" />}
+              {scheme === 'dark'
+                ? <Sun size={16} strokeWidth={1.75} aria-hidden="true" />
+                : <Moon size={16} strokeWidth={1.75} aria-hidden="true" />}
             </button>
-            <a className="wg-topbar-avatar" href="/password_change/" aria-label={`Account settings for ${bootstrap.username}`}>
+            <a className="wg-topbar-avatar" href="/password/change/" aria-label={`Account settings for ${bootstrap.username}`}>
               {initials}
             </a>
           </div>

@@ -4,7 +4,7 @@
   var meta = document.getElementById("meta-theme-color");
 
   function current() {
-    return root.getAttribute("data-theme") || "light";
+    return root.getAttribute("data-theme") || "dark";
   }
 
   function updateLabel(theme) {
@@ -15,22 +15,22 @@
       button.setAttribute("title", theme === "dark" ? "Switch to light mode" : "Switch to dark mode");
       button.setAttribute("aria-label", theme === "dark" ? "Switch to light mode" : "Switch to dark mode");
     });
-    if (meta) meta.setAttribute("content", theme === "dark" ? "#12100d" : "#f7f4ef");
+    if (meta) meta.setAttribute("content", theme === "dark" ? "#04080F" : "#F4F7F9");
   }
 
   function apply(theme) {
     root.setAttribute("data-theme", theme);
+    root.style.colorScheme = theme;
     updateLabel(theme);
   }
 
   var saved = null;
   try {
-    saved = localStorage.getItem("waggle_theme") || localStorage.getItem("taskk_theme");
+    saved = localStorage.getItem("waggle_theme");
   } catch (error) {
     saved = null;
   }
-  var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-  apply(saved || (prefersDark ? "dark" : "light"));
+  apply(saved === "light" || saved === "dark" ? saved : "dark");
 
   document.addEventListener("DOMContentLoaded", function () {
     updateLabel(current());

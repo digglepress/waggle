@@ -1,24 +1,25 @@
 {% load static %}<!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f7f4ef" id="meta-theme-color">
+  <meta name="theme-color" content="#04080F" id="meta-theme-color">
   <meta name="description" content="Waggle is a self-hosted Docker Swarm control plane.">
   <title>{% block title %}{{ app_name }}{% endblock %}</title>
   <script src="{% static 'js/theme.js' %}"></script>
   <link rel="stylesheet" href="{% static 'css/auth.css' %}">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'><path d='M12 2.2 20.7 7.1 12 12 3.3 7.1 12 2.2Z' fill='%23b45309'/><path d='M3.3 8.3 12 13.2v8.6L3.3 16.9V8.3Z' fill='%23211c16'/><path d='M12 13.2l8.7-4.9v8.6L12 21.8v-8.6Z' fill='%236d645a'/></svg>">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'><path d='M12 2.4 20.4 7.2 12 12 3.6 7.2 12 2.4Z' fill='%23507DBC'/><path d='M3.6 8.4 12 13.2v8.4L3.6 16.8V8.4Z' fill='%2304080F'/><path d='M12 13.2l8.4-4.8v8.4L12 21.6v-8.4Z' fill='%23A1C6EA'/></svg>">
 </head>
 <body class="auth-shell">
+  <a class="auth-skip" href="#main-content">Skip to content</a>
   <div class="auth-layout">
-    <aside class="auth-brand" aria-label="About Waggle">
+    <aside class="auth-brand" aria-label="Control plane identity">
       <div class="auth-brand-top">
         <span class="auth-mark" aria-hidden="true">
-          <svg width="30" height="30" viewBox="0 0 24 24" fill="none">
-            <path d="M12 2.2 20.7 7.1 12 12 3.3 7.1 12 2.2Z" fill="#f0a04b"/>
-            <path d="M3.3 8.3 12 13.2v8.6L3.3 16.9V8.3Z" fill="#f6efe5" opacity=".82"/>
-            <path d="M12 13.2l8.7-4.9v8.6L12 21.8v-8.6Z" fill="#f6efe5" opacity=".5"/>
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+            <path d="M12 2.4 20.4 7.2 12 12 3.6 7.2 12 2.4Z" fill="#507DBC"/>
+            <path d="M3.6 8.4 12 13.2v8.4L3.6 16.8V8.4Z" fill="#DAE3E5"/>
+            <path d="M12 13.2l8.4-4.8v8.4L12 21.6v-8.4Z" fill="#A1C6EA"/>
           </svg>
         </span>
         <span class="auth-wordmark">Waggle</span>
@@ -26,28 +27,36 @@
       </div>
 
       <div class="auth-brand-copy">
-        <p class="auth-kicker">Swarm control plane</p>
-        <h1 class="auth-display">Everything your Swarm is doing, in one calm view.</h1>
+        <p class="auth-kicker">Docker Swarm control plane</p>
+        <h1 class="auth-display">Cluster state, deployments, and hosts.</h1>
         <p class="auth-brand-lede">
-          Deploy services, watch them converge, and keep the hosts behind them healthy.
-          Waggle stays out of the way until you need it.
+          Self-hosted orchestration over your own Docker socket and SSH keys.
         </p>
       </div>
 
-      <ol class="auth-points">
-        <li><span>01</span><div><strong>Deployments that explain themselves</strong>Live rollout logs, replica counts, and pull progress.</div></li>
-        <li><span>02</span><div><strong>Servers and services together</strong>One place for hosts, projects, environments, and routing.</div></li>
-        <li><span>03</span><div><strong>Private by default</strong>Self-hosted, session-authenticated, and backed by your own Docker.</div></li>
-      </ol>
+      <dl class="auth-specs">
+        <div>
+          <dt>Runtime</dt>
+          <dd>Docker Swarm API</dd>
+        </div>
+        <div>
+          <dt>Auth</dt>
+          <dd>Local session + CSRF</dd>
+        </div>
+        <div>
+          <dt>Telemetry</dt>
+          <dd>Logs, tasks, audit trail</dd>
+        </div>
+      </dl>
 
-      <p class="auth-brand-foot">Apache-2.0 · Built for small Swarms</p>
+      <p class="auth-brand-foot">Apache-2.0 · Single-manager control plane</p>
     </aside>
 
-    <main class="auth-panel" id="main-content">
+    <main class="auth-panel" id="main-content" tabindex="-1">
       <div class="auth-panel-top">
-        <button type="button" class="theme-toggle-btn auth-theme-toggle" aria-label="Switch to dark mode" title="Switch theme">
+        <button type="button" class="theme-toggle-btn auth-theme-toggle" aria-label="Switch to light mode" title="Switch to light mode">
           <span class="auth-theme-dot" aria-hidden="true"></span>
-          <span class="theme-toggle-text">Dark mode</span>
+          <span class="theme-toggle-text">Light mode</span>
         </button>
       </div>
 
@@ -56,9 +65,9 @@
       </div>
 
       <p class="auth-panel-foot">
-        <span>{{ app_name }}</span>
+        <span>Self-hosted</span>
         <span aria-hidden="true">·</span>
-        <span>Self-hosted control plane</span>
+        <span>v{{ app_version }}</span>
       </p>
     </main>
   </div>

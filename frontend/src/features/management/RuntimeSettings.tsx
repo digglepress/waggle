@@ -4,18 +4,21 @@ import { request, useResource } from '@/lib/api/client';
 import { useUnsavedChanges } from '@/lib/hooks';
 import type { Bootstrap } from '@/lib/api/contracts';
 import {
-  ErrorState, FormActions, LoadingState, PageHeader, WaggleAlert, WaggleButton, WaggleCard,
-  WaggleCheckbox, WaggleGroup, WaggleNativeSelect, WaggleStack, WaggleTextarea, WaggleText,
-  WaggleTextInput,
+  ErrorState, FormSection, LoadingState, PageHeader, StickyActionBar, WaggleAlert, WaggleButton,
+  WaggleCard, WaggleCheckbox, WaggleGroup, WaggleNativeSelect, WaggleStack, WaggleTextarea,
+  WaggleText, WaggleTextInput,
 } from '@/ui';
 
 const versioned = z.object({ name: z.string(), version: z.string() });
 const variablesSchema = versioned.extend({ variables: z.string(), names: z.string() });
 const mount = z.object({
   type: z.enum(['volume', 'bind', 'tmpfs']),
-  target: z.string(), read_only: z.boolean(),
-  name: z.string().optional(), driver: z.string().optional(),
-  source: z.string().optional(), size_mb: z.number().optional(),
+  target: z.string(),
+  read_only: z.boolean(),
+  name: z.string().optional(),
+  driver: z.string().optional(),
+  source: z.string().optional(),
+  size_mb: z.number().optional(),
 });
 const volumeSchema = versioned.extend({ mounts: z.array(mount), max_mounts: z.number() });
 const saved = z.object({ version: z.string(), message: z.string() });
@@ -25,7 +28,9 @@ function useSave(path: string, csrf: string, initial: string) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+
   async function save(body: object) {
+    if (busy) return;
     setBusy(true);
     setMessage('');
     setError('');
@@ -49,27 +54,53 @@ function VariablesForm({ data, path, csrf }: {
   const [dirty, setDirty] = useState(false);
   useUnsavedChanges(dirty);
   useEffect(() => { if (message) setDirty(false); }, [message]);
+
   return (
-    <WaggleCard withBorder>
-      <form onChange={() => setDirty(true)} onSubmit={(event) => {
-        event.preventDefault();
-        const parsed = z.object({ variables: z.string().max(250000), names: z.string().max(16384) })
-          .safeParse(Object.fromEntries(new FormData(event.currentTarget)));
-        if (parsed.success) void save(parsed.data);
-      }}>
-        <WaggleStack>
+    <FormSection
+      title="Environment and Swarm secrets"
+      description="Changes apply on the next deployment or restart."
+    >
+      <form
+        className="wg-form wg-form-wide"
+        onChange={() => setDirty(true)}
+        onSubmit={(event) => {
+          event.preventDefault();
+          const parsed = z.object({ variables: z.string().max(250000), names: z.string().max(16384) })
+            .safeParse(Object.fromEntries(new FormData(event.currentTarget)));
+          if (parsed.success) void save(parsed.data);
+        }}
+      >
+        <WaggleStack gap="md">
           {error && <WaggleAlert color="red">{error}</WaggleAlert>}
           {message && <WaggleAlert color="green">{message}</WaggleAlert>}
-          <WaggleTextarea name="variables" label="Environment variables" description="Enter one NAME=value per line."
-            defaultValue={data.variables} maxLength={250000} minRows={10} autosize spellCheck={false} autoComplete="off" />
-          <WaggleTextarea name="names" label="Swarm secret names" description="Enter one existing secret name per line."
-            defaultValue={data.names} maxLength={16384} minRows={3} />
-          <FormActions>
-            <WaggleButton type="submit" loading={busy}>Save variables</WaggleButton>
-          </FormActions>
+          <WaggleTextarea
+            name="variables"
+            label="Environment variables"
+            description="Enter one NAME=value per line. Existing values remain masked in logs and exports."
+            defaultValue={data.variables}
+            maxLength={250000}
+            minRows={10}
+            autosize
+            spellCheck={false}
+            autoComplete="off"
+            styles={{ input: { fontFamily: 'var(--wg-font-mono)', fontSize: '12px' } }}
+          />
+          <WaggleTextarea
+            name="names"
+            label="Swarm secret names"
+            description="Enter one existing Swarm secret name per line. Removed names detach the secret on the next rollout."
+            defaultValue={data.names}
+            maxLength={16384}
+            minRows={3}
+            spellCheck={false}
+            styles={{ input: { fontFamily: 'var(--wg-font-mono)', fontSize: '12px' } }}
+          />
+          <StickyActionBar dirty={dirty} hint="Unsaved variable changes">
+            <WaggleButton type="submit" loading={busy} disabled={busy}>Save variables</WaggleButton>
+          </StickyActionBar>
         </WaggleStack>
       </form>
-    </WaggleCard>
+    </FormSection>
   );
 }
 
@@ -78,76 +109,162 @@ function VolumesForm({ data, path, csrf }: {
 }) {
   const { save, busy, message, error } = useSave(path, csrf, data.version);
   const [rows, setRows] = useState(() => data.mounts.map((item, idx) => ({ ...item, key: idx })));
+  const [removedTargets, setRemovedTargets] = useState<string[]>([]);
   const [nextKey, setNextKey] = useState(data.mounts.length);
   const [dirty, setDirty] = useState(false);
   useUnsavedChanges(dirty);
-  useEffect(() => { if (message) setDirty(false); }, [message]);
+  useEffect(() => {
+    if (message) {
+      setDirty(false);
+      setRemovedTargets([]);
+    }
+  }, [message]);
+
   function update(key: number, changes: Partial<z.infer<typeof mount>>) {
-    setRows((current) => current.map((row) => row.key === key ? { ...row, ...changes } : row));
+    setDirty(true);
+    setRows((current) => current.map((row) => (row.key === key ? { ...row, ...changes } : row)));
   }
+
+  function removeRow(row: (typeof rows)[number]) {
+    setDirty(true);
+    if (row.target) {
+      setRemovedTargets((current) => [...current, row.target]);
+    }
+    setRows((current) => current.filter((item) => item.key !== row.key));
+  }
+
   return (
-    <WaggleCard withBorder>
-      <form onChange={() => setDirty(true)} onSubmit={(event) => {
-        event.preventDefault();
-        const parsed = z.array(mount).safeParse(rows);
-        if (parsed.success) void save({ mounts: parsed.data });
-      }}>
-        <WaggleStack>
+    <FormSection
+      title="Persistent storage and mounts"
+      description="Removing a mount detaches it from future containers while keeping the underlying volume or host files."
+    >
+      <form
+        className="wg-form wg-form-wide"
+        onChange={() => setDirty(true)}
+        onSubmit={(event) => {
+          event.preventDefault();
+          const parsed = z.array(mount).safeParse(rows);
+          if (parsed.success) void save({ mounts: parsed.data });
+        }}
+      >
+        <WaggleStack gap="md">
           {error && <WaggleAlert color="red">{error}</WaggleAlert>}
           {message && <WaggleAlert color="green">{message}</WaggleAlert>}
-          <WaggleText size="sm">Removing a mount keeps the underlying volume or host files.</WaggleText>
+          {removedTargets.length > 0 && (
+            <WaggleAlert color="yellow" title="Mounts staged for removal">
+              Detaching: {removedTargets.join(', ')}. Save volumes to apply; underlying data on disk is preserved.
+            </WaggleAlert>
+          )}
+
+          {rows.length === 0 && (
+            <WaggleText size="sm" c="dimmed">No mounts configured. Add a named volume, host bind mount, or tmpfs below.</WaggleText>
+          )}
+
           {rows.map((row) => (
-            <WaggleCard key={row.key} withBorder>
-              <WaggleStack>
-                <WaggleNativeSelect label="Mount type" value={row.type} data={[
-                  { value: 'volume', label: 'Named volume' }, { value: 'bind', label: 'Host bind mount' },
-                  { value: 'tmpfs', label: 'Temporary memory' },
-                ]} onChange={(event) => update(row.key, { type: mount.shape.type.parse(event.currentTarget.value) })} />
-                <WaggleTextInput label="Container path" value={row.target} required
-                  onChange={(event) => update(row.key, { target: event.currentTarget.value })} />
+            <WaggleCard key={row.key}>
+              <WaggleStack gap="sm">
+                <div className="wg-grid wg-grid-2">
+                  <WaggleNativeSelect
+                    label="Mount type"
+                    value={row.type}
+                    data={[
+                      { value: 'volume', label: 'Named volume' },
+                      { value: 'bind', label: 'Host bind mount' },
+                      { value: 'tmpfs', label: 'Temporary memory' },
+                    ]}
+                    onChange={(event) => update(row.key, { type: mount.shape.type.parse(event.currentTarget.value) })}
+                  />
+                  <WaggleTextInput
+                    label="Container path"
+                    value={row.target}
+                    required
+                    onChange={(event) => update(row.key, { target: event.currentTarget.value })}
+                  />
+                </div>
                 {row.type === 'volume' && (
-                  <>
-                    <WaggleTextInput label="Volume name" required value={row.name ?? ''}
-                      onChange={(event) => update(row.key, { name: event.currentTarget.value })} />
-                    <WaggleTextInput label="Volume driver" value={row.driver ?? ''}
-                      onChange={(event) => update(row.key, { driver: event.currentTarget.value })} />
-                  </>
+                  <div className="wg-grid wg-grid-2">
+                    <WaggleTextInput
+                      label="Volume name"
+                      required
+                      value={row.name ?? ''}
+                      onChange={(event) => update(row.key, { name: event.currentTarget.value })}
+                    />
+                    <WaggleTextInput
+                      label="Volume driver"
+                      value={row.driver ?? ''}
+                      onChange={(event) => update(row.key, { driver: event.currentTarget.value })}
+                    />
+                  </div>
                 )}
-                {row.type === 'bind' && <WaggleTextInput label="Host path" required value={row.source ?? ''}
-                  onChange={(event) => update(row.key, { source: event.currentTarget.value })} />}
-                {row.type === 'tmpfs' && <WaggleTextInput label="Size (MiB)" type="number" min={1} value={row.size_mb ?? ''}
-                  onChange={(event) => update(row.key, { size_mb: event.currentTarget.value ? Number(event.currentTarget.value) : undefined })} />}
-                <WaggleCheckbox label="Read-only" checked={row.read_only}
-                  onChange={(event) => update(row.key, { read_only: event.currentTarget.checked })} />
-                <WaggleButton variant="default" onClick={() => setRows((current) => current.filter((item) => item.key !== row.key))}>Remove mount</WaggleButton>
+                {row.type === 'bind' && (
+                  <WaggleTextInput
+                    label="Host path"
+                    required
+                    value={row.source ?? ''}
+                    onChange={(event) => update(row.key, { source: event.currentTarget.value })}
+                  />
+                )}
+                {row.type === 'tmpfs' && (
+                  <WaggleTextInput
+                    label="Size (MiB)"
+                    type="number"
+                    min={1}
+                    value={row.size_mb ?? ''}
+                    onChange={(event) => update(row.key, { size_mb: event.currentTarget.value ? Number(event.currentTarget.value) : undefined })}
+                  />
+                )}
+                <WaggleGroup justify="space-between" align="center">
+                  <WaggleCheckbox
+                    label="Read-only"
+                    checked={row.read_only}
+                    onChange={(event) => update(row.key, { read_only: event.currentTarget.checked })}
+                  />
+                  <WaggleButton variant="default" size="xs" onClick={() => removeRow(row)}>
+                    Remove mount
+                  </WaggleButton>
+                </WaggleGroup>
               </WaggleStack>
             </WaggleCard>
           ))}
-          <WaggleGroup>
-            <WaggleButton variant="default" disabled={rows.length >= data.max_mounts} onClick={() => {
-              setRows((current) => [...current, { key: nextKey, type: 'volume', target: '', read_only: false }]);
-              setNextKey((current) => current + 1);
-            }}>Add mount</WaggleButton>
-            <WaggleButton type="submit" loading={busy}>Save volumes</WaggleButton>
-          </WaggleGroup>
+
+          <StickyActionBar dirty={dirty} hint="Unsaved volume changes">
+            <WaggleButton
+              variant="default"
+              disabled={rows.length >= data.max_mounts}
+              onClick={() => {
+                setDirty(true);
+                setRows((current) => [...current, { key: nextKey, type: 'volume', target: '', read_only: false }]);
+                setNextKey((current) => current + 1);
+              }}
+            >
+              Add mount
+            </WaggleButton>
+            <WaggleButton type="submit" loading={busy} disabled={busy}>Save volumes</WaggleButton>
+          </StickyActionBar>
         </WaggleStack>
       </form>
-    </WaggleCard>
+    </FormSection>
   );
 }
 
+const runtimeSchema = z.union([variablesSchema, volumeSchema]);
+
 export function RuntimeSettings({ bootstrap }: { bootstrap: Bootstrap }) {
   const path = 'services/' + bootstrap.id + '/' + bootstrap.screen + '/';
-  const { data, error } = useResource(path, runtimeSchema);
+  const { data, error, reload } = useResource(path, runtimeSchema);
+
   return (
     <WaggleStack gap="lg">
-      <PageHeader title={bootstrap.screen === 'variables' ? 'Environment variables' : 'Volumes'} subtitle={data?.name}
-        actions={<WaggleButton component="a" href={'/apps/' + bootstrap.id + '/'} variant="default">Service overview</WaggleButton>} />
+      <PageHeader
+        eyebrow="Service / Runtime"
+        title={bootstrap.screen === 'variables' ? 'Environment variables' : 'Volumes'}
+        subtitle={data?.name}
+        actions={<WaggleButton component="a" href={'/apps/' + bootstrap.id + '/'} variant="default">Service overview</WaggleButton>}
+      />
       {error && data && <WaggleAlert color="red">{error.message}</WaggleAlert>}
       {!data && !error && <LoadingState label="Loading runtime settings" rows={2} />}
       {error && !data && (
-        <ErrorState title="Runtime settings could not load" description={error.message}
-          onRetry={() => window.location.reload()} />
+        <ErrorState title="Runtime settings could not load" description={error.message} onRetry={reload} />
       )}
       {data && ('mounts' in data
         ? <VolumesForm data={data} path={path} csrf={bootstrap.csrf} />
@@ -155,5 +272,3 @@ export function RuntimeSettings({ bootstrap }: { bootstrap: Bootstrap }) {
     </WaggleStack>
   );
 }
-
-const runtimeSchema = z.union([variablesSchema, volumeSchema]);

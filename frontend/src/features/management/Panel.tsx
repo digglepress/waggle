@@ -1,34 +1,60 @@
 import { useEffect, useState } from 'react';
+import { Check, Copy, SearchX } from 'lucide-react';
 import { z } from 'zod';
+
 import type { Bootstrap } from '@/lib/api/contracts';
 import { useUnsavedChanges } from '@/lib/hooks';
 import {
-  ConfirmDialog, EmptyState, ErrorState, FormActions, LoadingState, PageHeader, ResourceRow,
-  WaggleAlert, WaggleAnchor, WaggleButton, WaggleCard, WaggleCheckbox, WaggleGroup,
-  WaggleNativeSelect, WagglePasswordInput, WaggleStack, WaggleText, WaggleTextarea, WaggleTextInput,
+  ConfirmDialog, EmptyState, ErrorState, FormActions, FormSection, LoadingState, MissingState,
+  PageHeader, PaginationControls, ResourceRow, SearchField, Section, StickyActionBar,
+  UnavailableState, WaggleAlert, WaggleButton, WaggleCard, WaggleCheckbox, WaggleGroup,
+  WaggleNativeSelect, WagglePasswordInput, WaggleStack, WaggleText, WaggleTextarea,
+  WaggleTextInput,
 } from '@/ui';
 
 const inputValue = z.union([z.string(), z.array(z.string()), z.boolean()]);
 const choice = z.object({ value: z.string(), label: z.string() });
 const field = z.object({
-  name: z.string(), label: z.string(), kind: z.enum(['text', 'textarea', 'password', 'checkbox', 'number', 'select', 'multiple']),
-  value: inputValue, choices: z.array(choice), required: z.boolean(), disabled: z.boolean(),
-  help: z.string(), errors: z.array(z.string()),
+  name: z.string(),
+  label: z.string(),
+  kind: z.enum(['text', 'textarea', 'password', 'checkbox', 'number', 'select', 'multiple']),
+  value: inputValue,
+  choices: z.array(choice),
+  required: z.boolean(),
+  disabled: z.boolean(),
+  help: z.string(),
+  errors: z.array(z.string()),
 });
-const action = z.object({ label: z.string(), fields: z.record(z.string(), z.string()), endpoint: z.string().optional() });
+const action = z.object({
+  label: z.string(),
+  fields: z.record(z.string(), z.string()),
+  endpoint: z.string().optional(),
+});
 const panelSchema = z.object({
   title: z.string(),
   sections: z.array(z.object({
-    fields: z.array(field), errors: z.array(z.string()), submit: z.string(), fixed: z.record(z.string(), z.string()),
+    fields: z.array(field),
+    errors: z.array(z.string()),
+    submit: z.string(),
+    fixed: z.record(z.string(), z.string()),
   })),
   rows: z.array(z.object({
-    title: z.string(), detail: z.string().optional(), href: z.string().optional(), actions: z.array(action).optional(),
+    title: z.string(),
+    detail: z.string().optional(),
+    href: z.string().optional(),
+    actions: z.array(action).optional(),
   })),
   links: z.array(z.object({ label: z.string(), href: z.string() })),
-  note: z.string().optional(), secret: z.string().optional(),
-  action: action.nullish(), secondary_action: action.nullish(), delete_domain: z.boolean().optional(),
-  page: z.number().optional(), pages: z.number().optional(), git_accounts: z.array(z.number()).optional(),
-  mount_fields: z.array(field).optional(), mounts: z.array(z.array(field)).optional(),
+  note: z.string().optional(),
+  secret: z.string().optional(),
+  action: action.nullish(),
+  secondary_action: action.nullish(),
+  delete_domain: z.boolean().optional(),
+  page: z.number().optional(),
+  pages: z.number().optional(),
+  git_accounts: z.array(z.number()).optional(),
+  mount_fields: z.array(field).optional(),
+  mounts: z.array(z.array(field)).optional(),
 });
 type Panel = z.infer<typeof panelSchema>;
 type Field = z.infer<typeof field>;
@@ -38,10 +64,45 @@ const redirect = z.object({ url: z.string().startsWith('/').refine((value) => !v
 const picker = z.object({ items: z.array(z.unknown()), next: z.string() });
 const repository = z.object({ url: z.string(), name: z.string(), default_branch: z.string().optional() });
 
-function Control({ item, value, change }: { item: Field; value: z.infer<typeof inputValue>; change: (value: z.infer<typeof inputValue>) => void }) {
-  const props = { label: item.label, required: item.required, disabled: item.disabled,
-    description: item.help || undefined, error: item.errors[0] };
-  const text = { ...props, value: String(value), onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => change(event.currentTarget.value) };
+const MONO_FIELD_NAMES = new Set([
+  'variables', 'inline_env', 'secret_names', 'private_key', 'public_key', 'image',
+  'hostname', 'path_prefix', 'healthcheck', 'command', 'labels', 'domain',
+]);
+
+function panelEyebrow(base: string) {
+  if (base.includes('audit')) return 'Operate / Audit';
+  if (base.includes('team')) return 'Admin / Access';
+  if (base.includes('upgrade')) return 'Admin / System';
+  if (base.includes('keys')) return 'Operate / Credentials';
+  if (base.includes('notifications')) return 'Operate / Activity';
+  if (base.includes('domains')) return 'Service / Routing';
+  if (base.includes('webhooks')) return 'Database / Automation';
+  if (base.includes('delete')) return 'Service / Danger zone';
+  if (base.includes('/new/') || base.includes('/databases/')) return 'Environment / Create';
+  if (base.includes('/edit/')) return 'Service / Configuration';
+  return 'Control plane';
+}
+
+function Control({ item, value, change }: {
+  item: Field;
+  value: z.infer<typeof inputValue>;
+  change: (value: z.infer<typeof inputValue>) => void;
+}) {
+  const props = {
+    label: item.label,
+    required: item.required,
+    disabled: item.disabled,
+    description: item.help || undefined,
+    error: item.errors[0],
+  };
+  const isMono = MONO_FIELD_NAMES.has(item.name) || item.name.endsWith('_path');
+  const monoStyles = isMono ? { input: { fontFamily: 'var(--wg-font-mono)', fontSize: '12px' } } : undefined;
+  const text = {
+    ...props,
+    value: String(value),
+    onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => change(event.currentTarget.value),
+  };
+
   switch (item.kind) {
     case 'checkbox':
       return <WaggleCheckbox {...props} checked={value === true} onChange={(event) => change(event.currentTarget.checked)} />;
@@ -49,22 +110,32 @@ function Control({ item, value, change }: { item: Field; value: z.infer<typeof i
       return <WaggleNativeSelect {...text} data={item.choices} />;
     case 'multiple':
       return (
-        <WaggleStack gap={4}>
-          <WaggleText size="sm" fw={650}>{item.label}</WaggleText>
+        <WaggleStack gap={6}>
+          <WaggleText size="sm" fw={600}>{item.label}</WaggleText>
           {item.choices.map((option) => (
-            <WaggleCheckbox key={option.value} label={option.label} checked={Array.isArray(value) && value.includes(option.value)}
-              disabled={item.disabled} onChange={(event) => {
+            <WaggleCheckbox
+              key={option.value}
+              label={option.label}
+              checked={Array.isArray(value) && value.includes(option.value)}
+              disabled={item.disabled}
+              onChange={(event) => {
                 const current = Array.isArray(value) ? value : [];
-                change(event.currentTarget.checked ? [...current, option.value] : current.filter((part) => part !== option.value));
-              }} />
+                change(event.currentTarget.checked
+                  ? [...current, option.value]
+                  : current.filter((part) => part !== option.value));
+              }}
+            />
           ))}
-          {item.help && <WaggleText size="sm">{item.help}</WaggleText>}
-          {item.errors[0] && <WaggleText size="sm" c="red">{item.errors[0]}</WaggleText>}
+          {item.help && <WaggleText size="xs" c="dimmed">{item.help}</WaggleText>}
+          {item.errors[0] && <WaggleText size="xs" c="red">{item.errors[0]}</WaggleText>}
         </WaggleStack>
       );
-    case 'textarea': return <WaggleTextarea {...text} autosize minRows={3} autoComplete="off" />;
-    case 'password': return <WagglePasswordInput {...text} autoComplete="new-password" />;
-    default: return <WaggleTextInput {...text} type={item.kind} />;
+    case 'textarea':
+      return <WaggleTextarea {...text} autosize minRows={3} autoComplete="off" spellCheck={false} styles={monoStyles} />;
+    case 'password':
+      return <WagglePasswordInput {...text} autoComplete="new-password" />;
+    default:
+      return <WaggleTextInput {...text} type={item.kind} styles={monoStyles} />;
   }
 }
 
@@ -77,7 +148,9 @@ function RepoPicker({ account, currentRepo, update }: {
   const [branchCursor, setBranchCursor] = useState('');
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
+
   async function load(kind: 'repositories' | 'branches', cursor: string) {
+    if (busy) return;
     setProblem('');
     setBusy(true);
     try {
@@ -88,11 +161,11 @@ function RepoPicker({ account, currentRepo, update }: {
       const page = picker.parse(await response.json());
       if (kind === 'repositories') {
         const items = z.array(repository).parse(page.items);
-        setRepos((current) => cursor ? [...current, ...items] : items);
+        setRepos((current) => (cursor ? [...current, ...items] : items));
         setRepoCursor(page.next);
       } else {
         const items = z.array(z.string()).parse(page.items);
-        setBranches((current) => cursor ? [...current, ...items] : items);
+        setBranches((current) => (cursor ? [...current, ...items] : items));
         setBranchCursor(page.next);
       }
     } catch (error) {
@@ -101,110 +174,224 @@ function RepoPicker({ account, currentRepo, update }: {
       setBusy(false);
     }
   }
+
   return (
-    <WaggleStack>
-      {problem && <WaggleAlert color="red">{problem}</WaggleAlert>}
-      <WaggleGroup>
-        <WaggleButton variant="default" disabled={busy} onClick={() => void load('repositories', repoCursor)}>Find repositories</WaggleButton>
-        <WaggleButton variant="default" disabled={busy || !currentRepo} onClick={() => void load('branches', branchCursor)}>Find branches</WaggleButton>
-      </WaggleGroup>
-      {repos.length > 0 && (
-        <WaggleNativeSelect label="Choose repository" value={currentRepo} data={[
-          { value: '', label: 'Select repository' }, ...repos.map((repo) => ({ value: repo.url, label: repo.name })),
-        ]} onChange={(event) => {
-          const url = event.currentTarget.value;
-          update('repository', url);
-          update('git_branch', repos.find((item) => item.url === url)?.default_branch ?? '');
-          update('revision', '');
-          setBranchCursor('');
-          setBranches([]);
-        }} />
-      )}
-      {branches.length > 0 && (
-        <WaggleNativeSelect label="Choose branch" defaultValue="" data={['', ...branches]}
-          onChange={(event) => { update('git_branch', event.currentTarget.value); update('revision', ''); }} />
-      )}
-    </WaggleStack>
+    <WaggleCard>
+      <WaggleStack gap="sm">
+        <WaggleText size="xs" fw={650} c="dimmed">Repository browser</WaggleText>
+        {problem && <WaggleAlert color="red">{problem}</WaggleAlert>}
+        <WaggleGroup>
+          <WaggleButton variant="default" size="xs" disabled={busy} onClick={() => void load('repositories', repoCursor)}>
+            Find repositories
+          </WaggleButton>
+          <WaggleButton variant="default" size="xs" disabled={busy || !currentRepo} onClick={() => void load('branches', branchCursor)}>
+            Find branches
+          </WaggleButton>
+        </WaggleGroup>
+        {repos.length > 0 && (
+          <WaggleNativeSelect
+            label="Choose repository"
+            value={currentRepo}
+            data={[
+              { value: '', label: 'Select repository' },
+              ...repos.map((repo) => ({ value: repo.url, label: repo.name })),
+            ]}
+            onChange={(event) => {
+              const url = event.currentTarget.value;
+              update('repository', url);
+              update('git_branch', repos.find((item) => item.url === url)?.default_branch ?? '');
+              update('revision', '');
+              setBranchCursor('');
+              setBranches([]);
+            }}
+          />
+        )}
+        {branches.length > 0 && (
+          <WaggleNativeSelect
+            label="Choose branch"
+            defaultValue=""
+            data={['', ...branches]}
+            onChange={(event) => { update('git_branch', event.currentTarget.value); update('revision', ''); }}
+          />
+        )}
+      </WaggleStack>
+    </WaggleCard>
   );
 }
 
-function Section({ section, accounts, submit, busy, mountFields, initialMounts }: {
-  section: Panel['sections'][number]; accounts: number[]; submit: (values: Values) => void; busy: boolean;
-  mountFields?: Field[]; initialMounts?: Field[][];
+function PanelSection({ section, accounts, submit, busy, mountFields, initialMounts, destructive }: {
+  section: Panel['sections'][number];
+  accounts: number[];
+  submit: (values: Values) => void;
+  busy: boolean;
+  mountFields?: Field[];
+  initialMounts?: Field[][];
+  destructive?: boolean;
 }) {
   const [values, setValues] = useState<Record<string, z.infer<typeof inputValue>>>({});
   const [mounts, setMounts] = useState(() => (initialMounts ?? []).map((items, key) => ({ key, items })));
   const [nextMount, setNextMount] = useState(mounts.length);
   const [dirty, setDirty] = useState(false);
   useUnsavedChanges(dirty);
+
   const account = String(values.connection ?? section.fields.find((item) => item.name === 'connection')?.value ?? '');
   const repo = String(values.repository ?? section.fields.find((item) => item.name === 'repository')?.value ?? '');
+  const longForm = section.fields.length >= 6 || !!mountFields;
+
   function update(name: string, value: z.infer<typeof inputValue>) {
+    setDirty(true);
     setValues((current) => ({ ...current, [name]: value }));
   }
+
   return (
-    <WaggleCard withBorder>
-      <form onChange={() => setDirty(true)} onSubmit={(event) => {
-        event.preventDefault();
-        const data: Values = { ...section.fixed };        for (const item of section.fields) {
-          if (item.disabled) continue;
-          const value = values[item.name] ?? item.value;
-          if (value === false) continue;
-          data[item.name] = value === true ? 'on' : value;
-        }
-        if (mountFields) {
-          data['mounts-TOTAL_FORMS'] = String(mounts.length);
-          data['mounts-INITIAL_FORMS'] = '0';
-          mounts.forEach(({ items }, index) => items.forEach((item) => {
+    <FormSection title={section.submit}>
+      <form
+        className={longForm ? 'wg-form wg-form-wide' : 'wg-form'}
+        onChange={() => setDirty(true)}
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (busy) return;
+          const data: Values = { ...section.fixed };
+          for (const item of section.fields) {
+            if (item.disabled) continue;
             const value = values[item.name] ?? item.value;
-            if (!item.disabled && value !== false) {
-              data[item.name.replace(/^mounts-\d+-/, 'mounts-' + index + '-')] = value === true ? 'on' : value;
-            }
-          }));
-        }
-        setDirty(false);
-        submit(data);
-      }}>
-        <WaggleStack>
+            if (value === false) continue;
+            data[item.name] = value === true ? 'on' : value;
+          }
+          if (mountFields) {
+            data['mounts-TOTAL_FORMS'] = String(mounts.length);
+            data['mounts-INITIAL_FORMS'] = '0';
+            mounts.forEach(({ items }, index) => items.forEach((item) => {
+              const value = values[item.name] ?? item.value;
+              if (!item.disabled && value !== false) {
+                data[item.name.replace(/^mounts-\d+-/, 'mounts-' + index + '-')] = value === true ? 'on' : value;
+              }
+            }));
+          }
+          setDirty(false);
+          submit(data);
+        }}
+      >
+        <WaggleStack gap="md">
           {section.errors.map((message) => <WaggleAlert key={message} color="red">{message}</WaggleAlert>)}
           {section.fields.map((item) => (
-            <Control key={item.name} item={item} value={values[item.name] ?? item.value} change={(value) => update(item.name, value)} />
+            <Control
+              key={item.name}
+              item={item}
+              value={values[item.name] ?? item.value}
+              change={(value) => update(item.name, value)}
+            />
           ))}
           {accounts.includes(Number(account)) && (
             <RepoPicker key={account} account={account} currentRepo={repo} update={update} />
           )}
           {mountFields && (
-            <>
-              <WaggleText fw={650}>Persistent storage</WaggleText>
+            <WaggleStack gap="sm">
+              <WaggleGroup justify="space-between" align="center">
+                <WaggleText fw={650} size="sm">Persistent storage</WaggleText>
+                <WaggleButton
+                  variant="default"
+                  size="xs"
+                  disabled={mounts.length >= 16}
+                  onClick={() => {
+                    setDirty(true);
+                    setMounts((current) => [...current, {
+                      key: nextMount,
+                      items: mountFields
+                        .filter((item) => !item.name.endsWith('-DELETE'))
+                        .map((item) => ({ ...item, name: item.name.replace('__prefix__', String(nextMount)) })),
+                    }]);
+                    setNextMount((current) => current + 1);
+                  }}
+                >
+                  Add mount
+                </WaggleButton>
+              </WaggleGroup>
               {mounts.map(({ key, items }) => (
-                <WaggleCard key={key} withBorder>
-                  <WaggleStack>
+                <WaggleCard key={key}>
+                  <WaggleStack gap="sm">
                     {items.map((item) => (
-                      <Control key={item.name} item={item} value={values[item.name] ?? item.value}
-                        change={(value) => update(item.name, value)} />
+                      <Control
+                        key={item.name}
+                        item={item}
+                        value={values[item.name] ?? item.value}
+                        change={(value) => update(item.name, value)}
+                      />
                     ))}
-                    <WaggleButton variant="default" onClick={() => setMounts((current) => current.filter((part) => part.key !== key))}>
-                      Remove mount
-                    </WaggleButton>
+                    <div>
+                      <WaggleButton
+                        variant="default"
+                        size="xs"
+                        onClick={() => {
+                          setDirty(true);
+                          setMounts((current) => current.filter((part) => part.key !== key));
+                        }}
+                      >
+                        Remove mount
+                      </WaggleButton>
+                    </div>
                   </WaggleStack>
                 </WaggleCard>
               ))}
-              <FormActions>
-                <WaggleButton variant="default" disabled={mounts.length >= 16} onClick={() => {
-                  setMounts((current) => [...current, { key: nextMount, items: mountFields
-                    .filter((item) => !item.name.endsWith('-DELETE'))
-                    .map((item) => ({ ...item, name: item.name.replace('__prefix__', String(nextMount)) })) }]);
-                  setNextMount((current) => current + 1);
-                }}>Add mount</WaggleButton>
-              </FormActions>
-            </>
+            </WaggleStack>
           )}
-          <FormActions>
-            <WaggleButton type="submit" loading={busy}>{section.submit}</WaggleButton>
-          </FormActions>
+          {longForm && dirty ? (
+            <StickyActionBar dirty={dirty} hint="Unsaved form changes">
+              <WaggleButton type="submit" color={destructive ? 'red' : undefined} loading={busy} disabled={busy}>
+                {section.submit}
+              </WaggleButton>
+            </StickyActionBar>
+          ) : (
+            <FormActions>
+              <WaggleButton type="submit" color={destructive ? 'red' : undefined} loading={busy} disabled={busy}>
+                {section.submit}
+              </WaggleButton>
+            </FormActions>
+          )}
         </WaggleStack>
       </form>
-    </WaggleCard>
+    </FormSection>
+  );
+}
+
+function SecretBox({ value }: { value: string }) {
+  const [copied, setCopied] = useState(false);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      /* Clipboard unavailable. */
+    }
+  }
+
+  return (
+    <WaggleAlert color="yellow" title="One-time credential">
+      <WaggleStack gap="xs">
+        <WaggleText size="xs">Store this value now. Waggle will not display it again after you leave this page.</WaggleText>
+        <WaggleGroup align="end" wrap="wrap">
+          <div style={{ flex: '1 1 260px' }}>
+            <WaggleTextInput
+              label="Copy this credential now"
+              value={value}
+              readOnly
+              autoComplete="off"
+              styles={{ input: { fontFamily: 'var(--wg-font-mono)', fontSize: '12px' } }}
+            />
+          </div>
+          <WaggleButton
+            variant="default"
+            size="sm"
+            leftSection={copied ? <Check size={14} strokeWidth={1.75} /> : <Copy size={14} strokeWidth={1.75} />}
+            onClick={() => void copy()}
+          >
+            {copied ? 'Copied' : 'Copy'}
+          </WaggleButton>
+        </WaggleGroup>
+      </WaggleStack>
+    </WaggleAlert>
   );
 }
 
@@ -212,26 +399,39 @@ export function ManagementPanel({ bootstrap }: { bootstrap: Bootstrap }) {
   const base = bootstrap.panelPath ?? '';
   const [data, setData] = useState<Panel>();
   const [problem, setProblem] = useState('');
+  const [statusCode, setStatusCode] = useState<number>();
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<{ label: string; fields: Values; endpoint?: string }>();
+  const [filter, setFilter] = useState('');
+
   useEffect(() => {
     const controller = new AbortController();
-    fetch('/api/ui/v1/' + base + window.location.search, { signal: controller.signal }).then(async (response) => {
-      if (!response.ok) throw new Error('This management page is unavailable.');
-      setData(panelSchema.parse(await response.json()));
-    }).catch((caught: unknown) => {
-      if (!controller.signal.aborted) setProblem(caught instanceof Error ? caught.message : 'Could not load page.');
-    });
+    fetch('/api/ui/v1/' + base + window.location.search, { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) {
+          setStatusCode(response.status);
+          throw new Error('This management page is unavailable.');
+        }
+        setStatusCode(response.status);
+        setData(panelSchema.parse(await response.json()));
+      })
+      .catch((caught: unknown) => {
+        if (!controller.signal.aborted) {
+          setProblem(caught instanceof Error ? caught.message : 'Could not load page.');
+        }
+      });
     return () => controller.abort();
   }, [base]);
 
   async function save(fields: Values, endpoint?: string) {
+    if (busy) return;
     setBusy(true);
     setProblem('');
     try {
       const path = endpoint ? 'panels/' + endpoint : base + window.location.search;
       const response = await fetch('/api/ui/v1/' + path, {
-        method: 'POST', credentials: 'same-origin',
+        method: 'POST',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json', 'X-CSRFToken': bootstrap.csrf },
         body: JSON.stringify(fields),
       });
@@ -255,62 +455,188 @@ export function ManagementPanel({ bootstrap }: { bootstrap: Bootstrap }) {
     }
   }
 
-  function actionButton(item: z.infer<typeof action>) {
-    return <WaggleButton key={item.label} disabled={busy} variant="default" onClick={() => setPending(item)}>{item.label}</WaggleButton>;
+  function isDestructiveAction(label: string) {
+    return /delete|remove|revoke|disable/i.test(label);
   }
+
+  function actionButton(item: z.infer<typeof action>) {
+    const danger = isDestructiveAction(item.label);
+    return (
+      <WaggleButton
+        key={item.label}
+        disabled={busy}
+        variant="default"
+        size="xs"
+        color={danger ? 'red' : undefined}
+        onClick={() => setPending(item)}
+      >
+        {item.label}
+      </WaggleButton>
+    );
+  }
+
+  const isAudit = base.startsWith('panels/audit');
+  const isDelete = base.endsWith('/delete/');
+  const needle = filter.trim().toLowerCase();
+  const visibleRows = (data?.rows ?? []).filter((row) =>
+    !needle || row.title.toLowerCase().includes(needle) || (row.detail ?? '').toLowerCase().includes(needle));
+  const showFilter = (data?.rows.length ?? 0) > 6 || isAudit;
 
   return (
     <WaggleStack gap="lg">
-      <PageHeader title={data?.title ?? 'Management'} actions={data?.links.length ? (
-        <WaggleGroup>
-          {data.links.map((item) => (
-            <WaggleButton key={item.href} component="a" href={item.href} variant="default">{item.label}</WaggleButton>
-          ))}
-        </WaggleGroup>
-      ) : undefined} />
+      <PageHeader
+        eyebrow={panelEyebrow(base)}
+        title={data?.title ?? 'Management'}
+        actions={data?.links.length ? (
+          <WaggleGroup>
+            {data.links.slice(0, 3).map((item) => (
+              <WaggleButton key={item.href} component="a" href={item.href} variant="default">{item.label}</WaggleButton>
+            ))}
+          </WaggleGroup>
+        ) : undefined}
+      />
+
       {problem && !data && (
-        <ErrorState title="This management page could not load" description={problem}
-          onRetry={() => window.location.reload()} />
+        statusCode === 404
+          ? <MissingState />
+          : statusCode === 403
+            ? <UnavailableState />
+            : <ErrorState title="This management page could not load" description={problem} onRetry={() => window.location.reload()} />
       )}
       {problem && data && <WaggleAlert color="red">{problem}</WaggleAlert>}
       {!data && !problem && <LoadingState label="Loading management page" rows={3} />}
-      {data?.note && <WaggleText size="sm">{data.note}</WaggleText>}
-      {data?.secret && <WaggleTextInput label="Copy this credential now" value={data.secret} readOnly autoComplete="off" />}
+
+      {data?.note && (
+        <WaggleAlert color={isDelete ? 'red' : 'blue'}>
+          {data.note}
+        </WaggleAlert>
+      )}
+      {data?.secret && <SecretBox value={data.secret} />}
+
       {(data?.action || data?.secondary_action) && (
         <WaggleGroup>
           {data?.action && actionButton(data.action)}
           {data?.secondary_action && actionButton(data.secondary_action)}
         </WaggleGroup>
       )}
-      {data && data.rows.length === 0 && data.sections.length === 0
-        && !data.note && !data.secret && (
-          <EmptyState title="Nothing here yet"
-            description={data.links.length
-              ? 'Use the action above to create the first one.'
-              : 'There is nothing to show here yet.'} />
-        )}
+
+      {data && data.rows.length === 0 && data.sections.length === 0 && !data.note && !data.secret && (
+        <EmptyState
+          title="Nothing here yet"
+          description={data.links.length ? 'Use the action above to create the first entry.' : 'There is nothing to show here yet.'}
+        />
+      )}
+
       {data?.sections.map((section) => (
-        <Section key={section.submit} section={section} accounts={data.git_accounts ?? []} mountFields={data.mount_fields} initialMounts={data.mounts} submit={(fields) => void save(fields)} busy={busy} />
+        <PanelSection
+          key={section.submit}
+          section={section}
+          accounts={data.git_accounts ?? []}
+          mountFields={data.mount_fields}
+          initialMounts={data.mounts}
+          destructive={isDelete}
+          submit={(fields) => void save(fields)}
+          busy={busy}
+        />
       ))}
-      {data?.delete_domain && actionButton({ label: 'Delete domain', fields: { action: 'delete' } })}
-      {data?.rows.map((row, index) => (
-        <ResourceRow key={index} title={row.title} href={row.href} detail={row.detail}
-          trailing={row.actions && <WaggleGroup>{row.actions.map(actionButton)}</WaggleGroup>} />
-      ))}
-      {!!data?.pages && data.pages > 1 && <WaggleGroup>
-        {(data.page ?? 1) > 1 && <WaggleAnchor href={'?page=' + ((data.page ?? 1) - 1)}>Previous</WaggleAnchor>}
-        <WaggleText size="sm">Page {data.page} of {data.pages}</WaggleText>
-        {(data.page ?? 1) < data.pages && <WaggleAnchor href={'?page=' + ((data.page ?? 1) + 1)}>Next</WaggleAnchor>}
-      </WaggleGroup>}
+
+      {data?.delete_domain && (
+        <section className="wg-card wg-card--danger">
+          <h2 className="wg-card-title">Danger zone</h2>
+          <WaggleText size="sm" c="dimmed">Deleting this domain removes its edge proxy route on the next reconciliation.</WaggleText>
+          <div>{actionButton({ label: 'Delete domain', fields: { action: 'delete' } })}</div>
+        </section>
+      )}
+
+      {data && data.rows.length > 0 && (
+        <Section title={data.sections.length > 0 ? 'Entries' : undefined}>
+          {showFilter && (
+            <div className="wg-toolbar">
+              <SearchField value={filter} onChange={setFilter} label="Filter entries" placeholder="Filter by action, actor, or target…" />
+              <span className="wg-spacer" />
+              <span className="wg-count">{visibleRows.length} of {data.rows.length} shown</span>
+            </div>
+          )}
+
+          {visibleRows.length === 0 ? (
+            <EmptyState
+              icon={<SearchX size={20} strokeWidth={1.75} />}
+              title="No matching entries"
+              description={`Nothing matches “${filter}”.`}
+              actions={<WaggleButton variant="default" onClick={() => setFilter('')}>Clear filter</WaggleButton>}
+            />
+          ) : isAudit ? (
+            <div className="wg-table-wrap">
+              <table className="wg-table" data-sticky="true">
+                <thead>
+                  <tr>
+                    <th scope="col">Timestamp</th>
+                    <th scope="col">Action</th>
+                    <th scope="col">Actor</th>
+                    <th scope="col">Target</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleRows.map((row, index) => {
+                    const [timestamp = '', actor = 'System', ...rest] = (row.detail ?? '').split(' · ');
+                    const target = rest.join(' · ') || '—';
+                    return (
+                      <tr key={index}>
+                        <td><code className="wg-mono">{timestamp}</code></td>
+                        <td><code>{row.title}</code></td>
+                        <td>{actor}</td>
+                        <td>{target}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <div className="wg-rows-panel">
+              {visibleRows.map((row, index) => (
+                <ResourceRow
+                  key={index}
+                  title={row.title}
+                  href={row.href}
+                  detail={row.detail}
+                  trailing={row.actions && <WaggleGroup gap="xs">{row.actions.map(actionButton)}</WaggleGroup>}
+                />
+              ))}
+            </div>
+          )}
+        </Section>
+      )}
+
+      {!!data?.pages && data.pages > 1 && (
+        <PaginationControls
+          page={data.page ?? 1}
+          pages={data.pages}
+          buildHref={(nextPage) => '?page=' + nextPage}
+        />
+      )}
+
       {pending && (
-        <ConfirmDialog opened onClose={() => setPending(undefined)}
+        <ConfirmDialog
+          opened
+          onClose={() => setPending(undefined)}
           onConfirm={() => {
             void save(pending.fields, pending.endpoint);
             setPending(undefined);
           }}
-          title={'Confirm ' + pending.label.toLowerCase()}
-          description={<>This action runs <strong>{pending.label.toLowerCase()}</strong>. Review the resource and continue only if the change is intended.</>}
-          confirmLabel={pending.label} busy={busy} />
+          tone={isDestructiveAction(pending.label) ? 'danger' : 'brand'}
+          title={pending.label}
+          description={
+            <span>
+              Run <strong>{pending.label}</strong> on <strong>{data?.title ?? 'this resource'}</strong>?
+              {isDestructiveAction(pending.label)
+                ? ' Affected configuration or access will be removed immediately.'
+                : ' Confirm that this change is intended.'}
+            </span>
+          }
+          confirmLabel={pending.label}
+          busy={busy}
+        />
       )}
     </WaggleStack>
   );

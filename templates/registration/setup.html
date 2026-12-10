@@ -4,9 +4,9 @@
 
 {% block auth_content %}
 <p class="auth-step">First run · Administrator</p>
-<h1 class="auth-title">Claim this control plane</h1>
+<h1 class="auth-title">Create administrator</h1>
 <p class="auth-lede">
-  Create the first administrator account. This page disables itself automatically once an account exists.
+  Initialize the first operator account. Setup locks automatically once created.
 </p>
 
 {% if form.non_field_errors %}
@@ -30,7 +30,7 @@
            value="{{ form.username.value|default:'admin' }}" autocomplete="username"
            autocapitalize="none" spellcheck="false" required autofocus
            {% if form.username.errors %}aria-invalid="true" aria-describedby="setup-username-error"{% endif %}>
-    {% if form.username.errors %}<p class="auth-error" id="setup-username-error">{{ form.username.errors|join:" " }}</p>{% endif %}
+    {% if form.username.errors %}<p class="auth-error" id="setup-username-error" role="alert">{{ form.username.errors|join:" " }}</p>{% endif %}
   </div>
 
   <div class="auth-field">
@@ -38,7 +38,7 @@
     <input type="email" name="email" id="{{ form.email.id_for_label }}"
            value="{{ form.email.value|default:'' }}" autocomplete="email"
            {% if form.email.errors %}aria-invalid="true" aria-describedby="setup-email-error"{% endif %}>
-    {% if form.email.errors %}<p class="auth-error" id="setup-email-error">{{ form.email.errors|join:" " }}</p>{% endif %}
+    {% if form.email.errors %}<p class="auth-error" id="setup-email-error" role="alert">{{ form.email.errors|join:" " }}</p>{% endif %}
   </div>
 
   <div class="auth-field">
@@ -46,8 +46,8 @@
     <input type="password" name="password" id="{{ form.password.id_for_label }}"
            autocomplete="new-password" required
            {% if form.password.errors %}aria-invalid="true" aria-describedby="setup-password-error"{% endif %}>
-    <p class="auth-hint">Use at least 8 characters and avoid common or numeric-only passwords.</p>
-    {% if form.password.errors %}<p class="auth-error" id="setup-password-error">{{ form.password.errors|join:" " }}</p>{% endif %}
+    <p class="auth-hint">Minimum 8 characters. Avoid common or numeric-only passwords.</p>
+    {% if form.password.errors %}<p class="auth-error" id="setup-password-error" role="alert">{{ form.password.errors|join:" " }}</p>{% endif %}
   </div>
 
   <div class="auth-field">
@@ -55,13 +55,13 @@
     <input type="password" name="password_confirm" id="{{ form.password_confirm.id_for_label }}"
            autocomplete="new-password" required
            {% if form.password_confirm.errors %}aria-invalid="true" aria-describedby="setup-confirm-error"{% endif %}>
-    {% if form.password_confirm.errors %}<p class="auth-error" id="setup-confirm-error">{{ form.password_confirm.errors|join:" " }}</p>{% endif %}
+    {% if form.password_confirm.errors %}<p class="auth-error" id="setup-confirm-error" role="alert">{{ form.password_confirm.errors|join:" " }}</p>{% endif %}
   </div>
 
   <button class="auth-submit" type="submit">Create administrator</button>
 </form>
 
 <p class="auth-note">
-  After setup, sign in to add servers, create a project, and deploy your first service.
+  Next: sign in, register a server or inspect the local Swarm node, and deploy a service.
 </p>
 {% endblock %}

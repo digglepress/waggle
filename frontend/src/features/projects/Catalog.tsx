@@ -1,46 +1,28 @@
-import type { ReactNode } from 'react';
 import { Database, GitBranch, Package } from 'lucide-react';
 import { z } from 'zod';
 
 import { errorDescription, useResource } from '@/lib/api/client';
 import type { Bootstrap } from '@/lib/api/contracts';
 import {
-  EmptyState, ErrorState, LoadingState, PageHeader, Section, WaggleCard, WaggleText,
+  EmptyState, ErrorState, LoadingState, PageHeader, ResourceRow, Section, WaggleText,
 } from '@/ui';
 
 const catalogSchema = z.object({
-  name: z.string(), project: z.string(),
+  name: z.string(),
+  project: z.string(),
   engines: z.array(z.object({ key: z.string(), name: z.string(), description: z.string() })),
 });
-
-function ResourceCard({ title, description, href, icon }: {
-  title: string;
-  description: string;
-  href: string;
-  icon: ReactNode;
-}) {
-  return (
-    <WaggleCard>
-      <div className="wg-card-head">
-        <div>
-          <a className="wg-card-title" href={href}>{title}</a>
-          <p className="wg-card-hint">{description}</p>
-        </div>
-        <span className="wg-state-icon" aria-hidden="true">{icon}</span>
-      </div>
-    </WaggleCard>
-  );
-}
 
 export function Catalog({ bootstrap }: { bootstrap: Bootstrap }) {
   const base = '/apps/environments/' + bootstrap.id + '/new/';
   const { data, error, loading, reload } = useResource('environments/' + bootstrap.id + '/catalog/', catalogSchema);
+
   return (
     <>
       <PageHeader
         eyebrow={data ? data.project + ' / ' + data.name : 'Environment'}
         title="Add a resource"
-        description="Choose how this service gets its build, or create a managed database alongside it."
+        description="Choose a build source for an application service or provision a managed database."
       />
 
       {error && !data && <ErrorState title="Resource catalog unavailable" description={errorDescription(error)} onRetry={reload} />}
@@ -48,36 +30,39 @@ export function Catalog({ bootstrap }: { bootstrap: Bootstrap }) {
 
       {data && (
         <>
-          <Section title="Application sources" hint="Build and deploy a service from source control or a registry image.">
-            <div className="wg-grid wg-grid-2">
-              <ResourceCard
+          <Section title="Application sources" hint="Deploy a service from source control or a container registry.">
+            <div className="wg-rows-panel">
+              <ResourceRow
                 title="Git repository"
-                description="Build from a Dockerfile in your repository, with branches and build logs."
                 href={base + 'git/'}
-                icon={<GitBranch size={19} />}
+                detail="Build from a Dockerfile in a connected repository, with branches and build logs."
+                trailing={<GitBranch size={17} strokeWidth={1.75} aria-hidden="true" />}
               />
-              <ResourceCard
+              <ResourceRow
                 title="Docker image"
-                description="Run a published image from Docker Hub or a private registry connection."
                 href={base + 'registry/'}
-                icon={<Package size={19} />}
+                detail="Run a published image from Docker Hub or a configured private registry."
+                trailing={<Package size={17} strokeWidth={1.75} aria-hidden="true" />}
               />
             </div>
           </Section>
 
-          <Section title="Databases" hint="Create a managed database and connect it to this environment.">
+          <Section title="Databases" hint="Provision a private managed database inside this environment.">
             {data.engines.length === 0 ? (
-              <EmptyState icon={<Database size={21} />} title="No database templates"
-                description="This build of Waggle does not include managed database templates." />
+              <EmptyState
+                icon={<Database size={20} strokeWidth={1.75} />}
+                title="No database templates"
+                description="This build of Waggle does not include managed database templates."
+              />
             ) : (
-              <div className="wg-grid wg-grid-2">
+              <div className="wg-rows-panel">
                 {data.engines.map((engine) => (
-                  <ResourceCard
+                  <ResourceRow
                     key={engine.key}
                     title={engine.name}
-                    description={engine.description}
                     href={base + 'databases/' + engine.key + '/'}
-                    icon={<Database size={19} />}
+                    detail={engine.description}
+                    trailing={<Database size={17} strokeWidth={1.75} aria-hidden="true" />}
                   />
                 ))}
               </div>
@@ -85,7 +70,7 @@ export function Catalog({ bootstrap }: { bootstrap: Bootstrap }) {
           </Section>
 
           <WaggleText size="xs" c="dimmed">
-            SQLite runs inside your application. Mount a persistent volume for its database file.
+            SQLite runs inside your application container. Mount a persistent volume for its database file.
           </WaggleText>
         </>
       )}

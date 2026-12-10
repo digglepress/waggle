@@ -1,11 +1,12 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import {
-  AlertTriangle, ArrowRight, CheckCircle2, CircleSlash, Inbox, RefreshCw, Search, ShieldAlert,
+  AlertTriangle, ArrowRight, Check, CheckCircle2, CircleSlash, Copy, Download,
+  Inbox, RefreshCw, Search, ShieldAlert,
 } from 'lucide-react';
 
 import {
-  WaggleAlert, WaggleAnchor, WaggleButton, WaggleCard, WaggleGroup, WaggleModal, WaggleSkeleton,
-  WaggleStack, WaggleText, WaggleTextInput, WaggleTitle,
+  WaggleAlert, WaggleAnchor, WaggleButton, WaggleCard, WaggleGroup, WaggleModal,
+  WaggleSkeleton, WaggleStack, WaggleText, WaggleTextInput, WaggleTitle,
 } from './primitives';
 
 /* ------------------------------- Headers ------------------------------- */
@@ -64,6 +65,32 @@ export function Section({ title, hint, actions, children, label }: {
   );
 }
 
+/* ----------------------------- Status Band ----------------------------- */
+
+export type BandItem = {
+  label: string;
+  value: ReactNode;
+  hint?: string;
+  icon?: ReactNode;
+};
+
+export function StatusBand({ items, label = 'Operational summary' }: {
+  items: BandItem[];
+  label?: string;
+}) {
+  return (
+    <section className="wg-band" aria-label={label}>
+      {items.map((item) => (
+        <div className="wg-band-cell" key={item.label}>
+          <span className="wg-band-label">{item.icon}{item.label}</span>
+          <strong className="wg-band-value">{item.value}</strong>
+          {item.hint && <span className="wg-band-hint">{item.hint}</span>}
+        </div>
+      ))}
+    </section>
+  );
+}
+
 /* -------------------------------- Cards -------------------------------- */
 
 export function Metric({ label, value, hint, icon }: {
@@ -81,19 +108,44 @@ export function Metric({ label, value, hint, icon }: {
   );
 }
 
-export function ResourceRow({ title, href, detail, trailing, meta }: {
+export function PanelCard({ title, hint, actions, footer, children }: {
+  title?: string;
+  hint?: string;
+  actions?: ReactNode;
+  footer?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section className="wg-card">
+      {title && (
+        <div className="wg-card-head">
+          <div>
+            <h2 className="wg-card-title">{title}</h2>
+            {hint && <p className="wg-card-hint">{hint}</p>}
+          </div>
+          {actions && <div className="wg-page-actions">{actions}</div>}
+        </div>
+      )}
+      <div className="wg-card-body">{children}</div>
+      {footer && <div className="wg-card-foot">{footer}</div>}
+    </section>
+  );
+}
+
+export function ResourceRow({ title, href, detail, trailing, meta, monoTitle }: {
   title: string;
   href?: string;
   detail?: string;
   trailing?: ReactNode;
   meta?: ReactNode;
+  monoTitle?: boolean;
 }) {
   return (
     <div className="wg-resource-row">
       <div className="wg-list-main">
         {href
-          ? <a className="wg-list-title" href={href}>{title}</a>
-          : <span className="wg-list-title">{title}</span>}
+          ? <a className={monoTitle ? 'wg-list-title wg-mono' : 'wg-list-title'} href={href}>{title}</a>
+          : <span className={monoTitle ? 'wg-list-title wg-mono' : 'wg-list-title'}>{title}</span>}
         {detail && <p className="wg-list-detail">{detail}</p>}
         {meta && <div className="wg-page-meta">{meta}</div>}
       </div>
@@ -104,7 +156,7 @@ export function ResourceRow({ title, href, detail, trailing, meta }: {
 
 export function KeyValue({ children, columns = 2 }: { children: ReactNode; columns?: 1 | 2 }) {
   return (
-    <dl className="wg-facts" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
+    <dl className="wg-facts" data-columns={columns}>
       {children}
     </dl>
   );
@@ -124,9 +176,15 @@ export function ProgressMeter({ value, max, label }: { value: number; max: numbe
   const tone = percent === 100 ? 'success' : percent > 0 ? 'warning' : 'danger';
   return (
     <div>
-      <div className="wg-meter" data-tone={tone === 'success' ? undefined : tone}
-        role="progressbar" aria-valuemin={0} aria-valuemax={max} aria-valuenow={value}
-        aria-label={label ?? `${value} of ${max}`}>
+      <div
+        className="wg-meter"
+        data-tone={tone === 'success' ? undefined : tone}
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={max}
+        aria-valuenow={value}
+        aria-label={label ?? `${value} of ${max}`}
+      >
         <span style={{ width: `${percent}%` }} />
       </div>
     </div>
@@ -137,8 +195,8 @@ export function ProgressMeter({ value, max, label }: { value: number; max: numbe
 
 const success = new Set(['ready', 'running', 'healthy', 'completed', 'success', 'active', 'deployed', 'done']);
 const info = new Set(['starting', 'deploying', 'queued', 'scheduled', 'updating', 'new', 'created', 'queued for deploy']);
-const warning = new Set(['preparing', 'pending', 'converging', 'restarting', 'paused', 'waiting', 'warning']);
-const danger = new Set(['failed', 'error', 'dead', 'rejected', 'unhealthy', 'cancelled', 'unavailable']);
+const warning = new Set(['preparing', 'pending', 'converging', 'restarting', 'paused', 'waiting', 'warning', 'drain', 'draining']);
+const danger = new Set(['failed', 'error', 'dead', 'rejected', 'unhealthy', 'cancelled', 'unavailable', 'offline']);
 
 type Tone = 'neutral' | 'success' | 'info' | 'warning' | 'danger' | 'brand';
 
@@ -166,6 +224,77 @@ export function StatusBadge({ state, label, tone }: { state: string; label?: str
   );
 }
 
+/* ------------------------------ Console -------------------------------- */
+
+export function ConsoleView({
+  title, meta, content, emptyText = 'No output yet.', label, size = 'tall', wrap = true,
+  downloadHref, actions,
+}: {
+  title?: string;
+  meta?: string;
+  content: string;
+  emptyText?: string;
+  label: string;
+  size?: 'compact' | 'tall';
+  wrap?: boolean;
+  downloadHref?: string;
+  actions?: ReactNode;
+}) {
+  const [copied, setCopied] = useState(false);
+
+  async function copyText() {
+    if (!content) return;
+    try {
+      await navigator.clipboard.writeText(content);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      /* Clipboard API may be unavailable in restricted contexts. */
+    }
+  }
+
+  return (
+    <section className="wg-console-frame" aria-label={label}>
+      <div className="wg-console-bar">
+        <div className="wg-console-title-wrap">
+          {title && <span className="wg-console-title">{title}</span>}
+          {meta && <span className="wg-console-meta">{meta}</span>}
+        </div>
+        <div className="wg-console-actions">
+          {actions}
+          {downloadHref && (
+            <a className="wg-console-btn" href={downloadHref}>
+              <Download size={13} strokeWidth={1.75} aria-hidden="true" />
+              <span>Download</span>
+            </a>
+          )}
+          <button
+            type="button"
+            className="wg-console-btn"
+            onClick={() => void copyText()}
+            disabled={!content}
+            aria-label={copied ? 'Copied output' : `Copy ${label.toLowerCase()}`}
+          >
+            {copied
+              ? <Check size={13} strokeWidth={1.75} aria-hidden="true" />
+              : <Copy size={13} strokeWidth={1.75} aria-hidden="true" />}
+            <span>{copied ? 'Copied' : 'Copy'}</span>
+          </button>
+        </div>
+      </div>
+      <pre
+        className="wg-console"
+        data-size={size}
+        data-wrap={wrap ? 'true' : 'false'}
+        tabIndex={0}
+        aria-label={label}
+      >
+        {content || emptyText}
+      </pre>
+    </section>
+  );
+}
+
 /* ---------------------------- Empty/loading ---------------------------- */
 
 export function EmptyState({ icon, title, description, actions, tone }: {
@@ -177,7 +306,7 @@ export function EmptyState({ icon, title, description, actions, tone }: {
 }) {
   return (
     <section className="wg-state" data-tone={tone} aria-label={title}>
-      <span className="wg-state-icon" aria-hidden="true">{icon ?? <Inbox size={21} />}</span>
+      <span className="wg-state-icon" aria-hidden="true">{icon ?? <Inbox size={20} strokeWidth={1.75} />}</span>
       <h2 className="wg-state-title">{title}</h2>
       {description && <p className="wg-state-description">{description}</p>}
       {actions && <div className="wg-state-actions">{actions}</div>}
@@ -191,7 +320,7 @@ export function LoadingState({ label = 'Loading', rows = 3 }: { label?: string; 
       <WaggleStack gap="sm">
         <WaggleSkeleton height={44} radius="md" />
         {Array.from({ length: rows }, (_, index) => (
-          <WaggleSkeleton key={index} height={58} radius="md" />
+          <WaggleSkeleton key={index} height={54} radius="md" />
         ))}
       </WaggleStack>
     </div>
@@ -206,12 +335,12 @@ export function ErrorState({ title = 'This page could not load', description, on
 }) {
   return (
     <section className="wg-state" data-tone="danger" role="alert">
-      <span className="wg-state-icon" aria-hidden="true"><AlertTriangle size={21} /></span>
+      <span className="wg-state-icon" aria-hidden="true"><AlertTriangle size={20} strokeWidth={1.75} /></span>
       <h2 className="wg-state-title">{title}</h2>
       <p className="wg-state-description">{description ?? 'Waggle could not reach the control plane. Check your connection and try again.'}</p>
       {onRetry && (
         <div className="wg-state-actions">
-          <WaggleButton variant="default" onClick={onRetry} leftSection={<RefreshCw size={15} />}>{retryLabel}</WaggleButton>
+          <WaggleButton variant="default" onClick={onRetry} leftSection={<RefreshCw size={15} strokeWidth={1.75} />}>{retryLabel}</WaggleButton>
         </div>
       )}
     </section>
@@ -221,7 +350,7 @@ export function ErrorState({ title = 'This page could not load', description, on
 export function MissingState({ description = 'The resource may have been deleted, or you may not have access to it.' }: { description?: string }) {
   return (
     <EmptyState
-      icon={<CircleSlash size={21} />}
+      icon={<CircleSlash size={20} strokeWidth={1.75} />}
       title="Resource not found"
       description={description}
       actions={<WaggleButton component="a" href="/apps/">Back to projects</WaggleButton>}
@@ -232,7 +361,7 @@ export function MissingState({ description = 'The resource may have been deleted
 export function UnavailableState({ description = 'Your account does not have permission to view this resource.' }: { description?: string }) {
   return (
     <EmptyState
-      icon={<ShieldAlert size={21} />}
+      icon={<ShieldAlert size={20} strokeWidth={1.75} />}
       title="Access denied"
       description={description}
       actions={<WaggleButton component="a" href="/">Back to dashboard</WaggleButton>}
@@ -246,7 +375,7 @@ export function PartialNotice({ title = 'Some data could not be loaded', childre
   onRetry?: () => void;
 }) {
   return (
-    <WaggleAlert color="yellow" title={title} icon={<AlertTriangle size={17} />}>
+    <WaggleAlert color="yellow" title={title} icon={<AlertTriangle size={16} strokeWidth={1.75} />}>
       <WaggleGroup justify="space-between" align="center">
         <WaggleText size="sm">{children}</WaggleText>
         {onRetry && <WaggleButton size="xs" variant="default" onClick={onRetry}>Retry</WaggleButton>}
@@ -265,7 +394,7 @@ export function SearchField({ value, onChange, label = 'Search', placeholder }: 
 }) {
   return (
     <div className="wg-search" role="search">
-      <Search size={15} aria-hidden="true" />
+      <Search size={15} strokeWidth={1.75} aria-hidden="true" />
       <WaggleTextInput
         aria-label={label}
         placeholder={placeholder ?? label}
@@ -283,6 +412,22 @@ export function FormActions({ children, hint }: { children: ReactNode; hint?: st
     <div className="wg-form-actions">
       {children}
       {hint && <span className="wg-help">{hint}</span>}
+    </div>
+  );
+}
+
+export function StickyActionBar({ dirty, hint, children }: {
+  dirty: boolean;
+  hint?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="wg-sticky-bar" data-dirty={dirty ? 'true' : 'false'}>
+      <div className="wg-sticky-bar-status">
+        <span className="wg-sticky-dot" aria-hidden="true" />
+        <span>{dirty ? (hint ?? 'Unsaved changes') : 'All changes saved'}</span>
+      </div>
+      <div className="wg-sticky-bar-actions">{children}</div>
     </div>
   );
 }
@@ -309,7 +454,7 @@ export function FormSection({ title, description, children, actions }: {
   );
 }
 
-export function ConfirmDialog({ opened, onClose, onConfirm, title, description, confirmLabel, busy }: {
+export function ConfirmDialog({ opened, onClose, onConfirm, title, description, confirmLabel, busy, tone = 'danger' }: {
   opened: boolean;
   onClose: () => void;
   onConfirm: () => void;
@@ -317,15 +462,22 @@ export function ConfirmDialog({ opened, onClose, onConfirm, title, description, 
   description: ReactNode;
   confirmLabel: string;
   busy?: boolean;
+  tone?: 'danger' | 'brand';
 }) {
-  // Modal keeps focus inside the dialog and restores it to the trigger on close.
   return (
     <WaggleDialogShell opened={opened} onClose={onClose} title={title}>
       <WaggleStack gap="md">
         <div className="wg-confirm-copy">{description}</div>
         <WaggleGroup justify="flex-end" gap="sm">
           <WaggleButton variant="default" onClick={onClose} disabled={busy}>Cancel</WaggleButton>
-          <WaggleButton color="red" onClick={onConfirm} loading={busy} disabled={busy}>{confirmLabel}</WaggleButton>
+          <WaggleButton
+            color={tone === 'danger' ? 'red' : undefined}
+            onClick={onConfirm}
+            loading={busy}
+            disabled={busy}
+          >
+            {confirmLabel}
+          </WaggleButton>
         </WaggleGroup>
       </WaggleStack>
     </WaggleDialogShell>
@@ -364,6 +516,40 @@ export function ResourceTabs({ items, label = 'Resource sections' }: {
   );
 }
 
+/* ----------------------------- Pagination ------------------------------ */
+
+export function PaginationControls({ page, pages, onPage, buildHref }: {
+  page: number;
+  pages: number;
+  onPage?: (nextPage: number) => void;
+  buildHref?: (nextPage: number) => string;
+}) {
+  if (pages <= 1) return null;
+  const prev = Math.max(1, page - 1);
+  const next = Math.min(pages, page + 1);
+  return (
+    <nav className="wg-pagination" aria-label="Pagination">
+      {buildHref ? (
+        <>
+          {page > 1
+            ? <WaggleButton component="a" href={buildHref(prev)} variant="default" size="xs">Previous</WaggleButton>
+            : <WaggleButton variant="default" size="xs" disabled>Previous</WaggleButton>}
+          <span className="wg-count">Page {page} of {pages}</span>
+          {page < pages
+            ? <WaggleButton component="a" href={buildHref(next)} variant="default" size="xs">Next</WaggleButton>
+            : <WaggleButton variant="default" size="xs" disabled>Next</WaggleButton>}
+        </>
+      ) : (
+        <>
+          <WaggleButton variant="default" size="xs" disabled={page <= 1} onClick={() => onPage?.(prev)}>Previous</WaggleButton>
+          <span className="wg-count">Page {page} of {pages}</span>
+          <WaggleButton variant="default" size="xs" disabled={page >= pages} onClick={() => onPage?.(next)}>Next</WaggleButton>
+        </>
+      )}
+    </nav>
+  );
+}
+
 /* ----------------------------- Check list ------------------------------ */
 
 export function Checklist({ items }: { items: { label: string; done: boolean }[] }) {
@@ -372,7 +558,7 @@ export function Checklist({ items }: { items: { label: string; done: boolean }[]
       {items.map((item) => (
         <li className="wg-list-item" key={item.label}>
           <span style={{ color: item.done ? 'var(--wg-success)' : 'var(--wg-text-subtle)' }} aria-hidden="true">
-            {item.done ? <CheckCircle2 size={17} /> : <ArrowRight size={17} />}
+            {item.done ? <CheckCircle2 size={17} strokeWidth={1.75} /> : <ArrowRight size={17} strokeWidth={1.75} />}
           </span>
           <span className="wg-list-main"><span className="wg-list-title">{item.label}</span></span>
         </li>
@@ -382,7 +568,7 @@ export function Checklist({ items }: { items: { label: string; done: boolean }[]
 }
 
 export function InlineError({ children }: { children: ReactNode }) {
-  return <p className="wg-inline-error" role="alert"><AlertTriangle size={14} aria-hidden="true" />{children}</p>;
+  return <p className="wg-inline-error" role="alert"><AlertTriangle size={14} strokeWidth={1.75} aria-hidden="true" />{children}</p>;
 }
 
 export { WaggleAnchor, WaggleCard, WaggleStack, WaggleTitle };
