@@ -15,7 +15,7 @@
       button.setAttribute("title", theme === "dark" ? "Switch to light mode" : "Switch to dark mode");
       button.setAttribute("aria-label", theme === "dark" ? "Switch to light mode" : "Switch to dark mode");
     });
-    if (meta) meta.setAttribute("content", theme === "dark" ? "#0b0d11" : "#f5f6f8");
+    if (meta) meta.setAttribute("content", theme === "dark" ? "#12100d" : "#f7f4ef");
   }
 
   function apply(theme) {

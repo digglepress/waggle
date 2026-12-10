@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
 import type { Bootstrap } from '@/lib/api/contracts';
+import { useUnsavedChanges } from '@/lib/hooks';
 import {
-  PageHeader, WaggleAlert, WaggleAnchor, WaggleButton, WaggleCard, WaggleCheckbox, WaggleGroup,
-  WaggleNativeSelect, WagglePasswordInput, WaggleSkeleton, WaggleStack, WaggleText, WaggleTextarea, WaggleTextInput,
+  ConfirmDialog, EmptyState, ErrorState, FormActions, LoadingState, PageHeader, ResourceRow,
+  WaggleAlert, WaggleAnchor, WaggleButton, WaggleCard, WaggleCheckbox, WaggleGroup,
+  WaggleNativeSelect, WagglePasswordInput, WaggleStack, WaggleText, WaggleTextarea, WaggleTextInput,
 } from '@/ui';
 
 const inputValue = z.union([z.string(), z.array(z.string()), z.boolean()]);
@@ -133,6 +135,8 @@ function Section({ section, accounts, submit, busy, mountFields, initialMounts }
   const [values, setValues] = useState<Record<string, z.infer<typeof inputValue>>>({});
   const [mounts, setMounts] = useState(() => (initialMounts ?? []).map((items, key) => ({ key, items })));
   const [nextMount, setNextMount] = useState(mounts.length);
+  const [dirty, setDirty] = useState(false);
+  useUnsavedChanges(dirty);
   const account = String(values.connection ?? section.fields.find((item) => item.name === 'connection')?.value ?? '');
   const repo = String(values.repository ?? section.fields.find((item) => item.name === 'repository')?.value ?? '');
   function update(name: string, value: z.infer<typeof inputValue>) {
@@ -140,10 +144,9 @@ function Section({ section, accounts, submit, busy, mountFields, initialMounts }
   }
   return (
     <WaggleCard withBorder>
-      <form onSubmit={(event) => {
+      <form onChange={() => setDirty(true)} onSubmit={(event) => {
         event.preventDefault();
-        const data: Values = { ...section.fixed };
-        for (const item of section.fields) {
+        const data: Values = { ...section.fixed };        for (const item of section.fields) {
           if (item.disabled) continue;
           const value = values[item.name] ?? item.value;
           if (value === false) continue;
@@ -159,6 +162,7 @@ function Section({ section, accounts, submit, busy, mountFields, initialMounts }
             }
           }));
         }
+        setDirty(false);
         submit(data);
       }}>
         <WaggleStack>
@@ -185,15 +189,19 @@ function Section({ section, accounts, submit, busy, mountFields, initialMounts }
                   </WaggleStack>
                 </WaggleCard>
               ))}
-              <WaggleButton variant="default" disabled={mounts.length >= 16} onClick={() => {
-                setMounts((current) => [...current, { key: nextMount, items: mountFields
-                  .filter((item) => !item.name.endsWith('-DELETE'))
-                  .map((item) => ({ ...item, name: item.name.replace('__prefix__', String(nextMount)) })) }]);
-                setNextMount((current) => current + 1);
-              }}>Add mount</WaggleButton>
+              <FormActions>
+                <WaggleButton variant="default" disabled={mounts.length >= 16} onClick={() => {
+                  setMounts((current) => [...current, { key: nextMount, items: mountFields
+                    .filter((item) => !item.name.endsWith('-DELETE'))
+                    .map((item) => ({ ...item, name: item.name.replace('__prefix__', String(nextMount)) })) }]);
+                  setNextMount((current) => current + 1);
+                }}>Add mount</WaggleButton>
+              </FormActions>
             </>
           )}
-          <WaggleButton type="submit" loading={busy}>{section.submit}</WaggleButton>
+          <FormActions>
+            <WaggleButton type="submit" loading={busy}>{section.submit}</WaggleButton>
+          </FormActions>
         </WaggleStack>
       </form>
     </WaggleCard>
@@ -253,30 +261,41 @@ export function ManagementPanel({ bootstrap }: { bootstrap: Bootstrap }) {
 
   return (
     <WaggleStack gap="lg">
-      <PageHeader title={data?.title ?? 'Management'} />
-      {problem && <WaggleAlert color="red">{problem}</WaggleAlert>}
-      {!data && !problem && <WaggleSkeleton height={160} />}
+      <PageHeader title={data?.title ?? 'Management'} actions={data?.links.length ? (
+        <WaggleGroup>
+          {data.links.map((item) => (
+            <WaggleButton key={item.href} component="a" href={item.href} variant="default">{item.label}</WaggleButton>
+          ))}
+        </WaggleGroup>
+      ) : undefined} />
+      {problem && !data && (
+        <ErrorState title="This management page could not load" description={problem}
+          onRetry={() => window.location.reload()} />
+      )}
+      {problem && data && <WaggleAlert color="red">{problem}</WaggleAlert>}
+      {!data && !problem && <LoadingState label="Loading management page" rows={3} />}
       {data?.note && <WaggleText size="sm">{data.note}</WaggleText>}
       {data?.secret && <WaggleTextInput label="Copy this credential now" value={data.secret} readOnly autoComplete="off" />}
-      <WaggleGroup>
-        {data?.links.map((item) => <WaggleAnchor key={item.href} href={item.href}>{item.label}</WaggleAnchor>)}
-        {data?.action && actionButton(data.action)}
-        {data?.secondary_action && actionButton(data.secondary_action)}
-      </WaggleGroup>
+      {(data?.action || data?.secondary_action) && (
+        <WaggleGroup>
+          {data?.action && actionButton(data.action)}
+          {data?.secondary_action && actionButton(data.secondary_action)}
+        </WaggleGroup>
+      )}
+      {data && data.rows.length === 0 && data.sections.length === 0
+        && !data.note && !data.secret && (
+          <EmptyState title="Nothing here yet"
+            description={data.links.length
+              ? 'Use the action above to create the first one.'
+              : 'There is nothing to show here yet.'} />
+        )}
       {data?.sections.map((section) => (
         <Section key={section.submit} section={section} accounts={data.git_accounts ?? []} mountFields={data.mount_fields} initialMounts={data.mounts} submit={(fields) => void save(fields)} busy={busy} />
       ))}
       {data?.delete_domain && actionButton({ label: 'Delete domain', fields: { action: 'delete' } })}
       {data?.rows.map((row, index) => (
-        <WaggleCard key={index} withBorder>
-          <WaggleGroup justify="space-between">
-            <WaggleStack gap={3}>
-              {row.href ? <WaggleAnchor href={row.href}>{row.title}</WaggleAnchor> : <WaggleText fw={650}>{row.title}</WaggleText>}
-              {row.detail && <WaggleText size="sm">{row.detail}</WaggleText>}
-            </WaggleStack>
-            {row.actions && <WaggleGroup>{row.actions.map(actionButton)}</WaggleGroup>}
-          </WaggleGroup>
-        </WaggleCard>
+        <ResourceRow key={index} title={row.title} href={row.href} detail={row.detail}
+          trailing={row.actions && <WaggleGroup>{row.actions.map(actionButton)}</WaggleGroup>} />
       ))}
       {!!data?.pages && data.pages > 1 && <WaggleGroup>
         {(data.page ?? 1) > 1 && <WaggleAnchor href={'?page=' + ((data.page ?? 1) - 1)}>Previous</WaggleAnchor>}
@@ -284,16 +303,14 @@ export function ManagementPanel({ bootstrap }: { bootstrap: Bootstrap }) {
         {(data.page ?? 1) < data.pages && <WaggleAnchor href={'?page=' + ((data.page ?? 1) + 1)}>Next</WaggleAnchor>}
       </WaggleGroup>}
       {pending && (
-        <WaggleCard withBorder>
-          <WaggleGroup>
-            <WaggleText>Confirm {pending.label.toLowerCase()}?</WaggleText>
-            <WaggleButton variant="default" onClick={() => setPending(undefined)}>Cancel</WaggleButton>
-            <WaggleButton disabled={busy} onClick={() => {
-              void save(pending.fields, pending.endpoint);
-              setPending(undefined);
-            }}>Confirm</WaggleButton>
-          </WaggleGroup>
-        </WaggleCard>
+        <ConfirmDialog opened onClose={() => setPending(undefined)}
+          onConfirm={() => {
+            void save(pending.fields, pending.endpoint);
+            setPending(undefined);
+          }}
+          title={'Confirm ' + pending.label.toLowerCase()}
+          description={<>This action runs <strong>{pending.label.toLowerCase()}</strong>. Review the resource and continue only if the change is intended.</>}
+          confirmLabel={pending.label} busy={busy} />
       )}
     </WaggleStack>
   );

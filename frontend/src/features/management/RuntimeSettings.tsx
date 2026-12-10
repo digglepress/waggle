@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { z } from 'zod';
 import { request, useResource } from '@/lib/api/client';
+import { useUnsavedChanges } from '@/lib/hooks';
 import type { Bootstrap } from '@/lib/api/contracts';
 import {
-  PageHeader, WaggleAlert, WaggleButton, WaggleCard, WaggleCheckbox, WaggleGroup,
-  WaggleNativeSelect, WaggleStack, WaggleTextarea, WaggleText, WaggleTextInput,
+  ErrorState, FormActions, LoadingState, PageHeader, WaggleAlert, WaggleButton, WaggleCard,
+  WaggleCheckbox, WaggleGroup, WaggleNativeSelect, WaggleStack, WaggleTextarea, WaggleText,
+  WaggleTextInput,
 } from '@/ui';
 
 const versioned = z.object({ name: z.string(), version: z.string() });
@@ -44,9 +46,12 @@ function VariablesForm({ data, path, csrf }: {
   data: z.infer<typeof variablesSchema>; path: string; csrf: string;
 }) {
   const { save, busy, message, error } = useSave(path, csrf, data.version);
+  const [dirty, setDirty] = useState(false);
+  useUnsavedChanges(dirty);
+  useEffect(() => { if (message) setDirty(false); }, [message]);
   return (
     <WaggleCard withBorder>
-      <form onSubmit={(event) => {
+      <form onChange={() => setDirty(true)} onSubmit={(event) => {
         event.preventDefault();
         const parsed = z.object({ variables: z.string().max(250000), names: z.string().max(16384) })
           .safeParse(Object.fromEntries(new FormData(event.currentTarget)));
@@ -59,7 +64,9 @@ function VariablesForm({ data, path, csrf }: {
             defaultValue={data.variables} maxLength={250000} minRows={10} autosize spellCheck={false} autoComplete="off" />
           <WaggleTextarea name="names" label="Swarm secret names" description="Enter one existing secret name per line."
             defaultValue={data.names} maxLength={16384} minRows={3} />
-          <WaggleButton type="submit" loading={busy}>Save variables</WaggleButton>
+          <FormActions>
+            <WaggleButton type="submit" loading={busy}>Save variables</WaggleButton>
+          </FormActions>
         </WaggleStack>
       </form>
     </WaggleCard>
@@ -72,12 +79,15 @@ function VolumesForm({ data, path, csrf }: {
   const { save, busy, message, error } = useSave(path, csrf, data.version);
   const [rows, setRows] = useState(() => data.mounts.map((item, idx) => ({ ...item, key: idx })));
   const [nextKey, setNextKey] = useState(data.mounts.length);
+  const [dirty, setDirty] = useState(false);
+  useUnsavedChanges(dirty);
+  useEffect(() => { if (message) setDirty(false); }, [message]);
   function update(key: number, changes: Partial<z.infer<typeof mount>>) {
     setRows((current) => current.map((row) => row.key === key ? { ...row, ...changes } : row));
   }
   return (
     <WaggleCard withBorder>
-      <form onSubmit={(event) => {
+      <form onChange={() => setDirty(true)} onSubmit={(event) => {
         event.preventDefault();
         const parsed = z.array(mount).safeParse(rows);
         if (parsed.success) void save({ mounts: parsed.data });
@@ -133,7 +143,12 @@ export function RuntimeSettings({ bootstrap }: { bootstrap: Bootstrap }) {
     <WaggleStack gap="lg">
       <PageHeader title={bootstrap.screen === 'variables' ? 'Environment variables' : 'Volumes'} subtitle={data?.name}
         actions={<WaggleButton component="a" href={'/apps/' + bootstrap.id + '/'} variant="default">Service overview</WaggleButton>} />
-      {error && <WaggleAlert color="red">{error}</WaggleAlert>}
+      {error && data && <WaggleAlert color="red">{error.message}</WaggleAlert>}
+      {!data && !error && <LoadingState label="Loading runtime settings" rows={2} />}
+      {error && !data && (
+        <ErrorState title="Runtime settings could not load" description={error.message}
+          onRetry={() => window.location.reload()} />
+      )}
       {data && ('mounts' in data
         ? <VolumesForm data={data} path={path} csrf={bootstrap.csrf} />
         : <VariablesForm data={data} path={path} csrf={bootstrap.csrf} />)}

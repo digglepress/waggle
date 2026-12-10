@@ -1,5 +1,16 @@
 import { z } from 'zod';
 
+export const breadcrumbSchema = z.object({
+  label: z.string(),
+  href: z.string().nullable().default(null),
+});
+
+export const resourceTabSchema = z.object({
+  label: z.string(),
+  href: z.string(),
+  current: z.boolean().default(false),
+});
+
 export const bootstrapSchema = z.object({
   screen: z.enum(['dashboard', 'projects', 'project', 'environment', 'service', 'catalog', 'newProject', 'newEnvironment', 'deployment', 'cluster', 'servers',
     'terminal', 'files', 'backups', 'integrations', 'registries', 'newRegistry', 'editRegistry', 'onboarding', 'serverDetail', 'oauthSetup', 'history', 'logs', 'containers', 'health', 'variables', 'volumes', 'panel']),
@@ -13,11 +24,16 @@ export const bootstrapSchema = z.object({
   superuser: z.boolean(),
   version: z.string(),
   messages: z.array(z.object({ text: z.string(), level: z.string() })).default([]),
+  breadcrumbs: z.array(breadcrumbSchema).default([]),
+  tabs: z.array(resourceTabSchema).default([]),
+  route_tls: z.boolean().default(false),
   login: z.string(),
   logout: z.string(),
 });
 
 export type Bootstrap = z.infer<typeof bootstrapSchema>;
+export type Breadcrumb = z.infer<typeof breadcrumbSchema>;
+export type ResourceTabData = z.infer<typeof resourceTabSchema>;
 
 export const deploymentSchema = z.object({
   id: z.number(),

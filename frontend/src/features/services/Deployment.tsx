@@ -1,10 +1,14 @@
 import { useEffect, useState } from 'react';
+import { ArrowLeft, WifiOff } from 'lucide-react';
 import { z } from 'zod';
 
-import { useResource } from '@/lib/api/client';
+import { errorDescription, useResource } from '@/lib/api/client';
 import { deploymentSchema } from '@/lib/api/contracts';
 import type { Bootstrap } from '@/lib/api/contracts';
-import { PageHeader, WaggleAlert, WaggleBadge, WaggleButton, WaggleCard, WaggleScrollArea, WaggleStack, WaggleText } from '@/ui';
+import {
+  ErrorState, LoadingState, PageHeader, StatusBadge, WaggleAlert, WaggleButton, WaggleCard,
+  WaggleGroup, WaggleText,
+} from '@/ui';
 
 const schema = deploymentSchema.extend({
   service: z.string(),
@@ -18,13 +22,13 @@ export function Deployment({ bootstrap }: { bootstrap: Bootstrap }) {
   const resource = 'services/' + bootstrap.id + '/deployments/' + bootstrap.jobId + '/';
   const base = '/apps/' + bootstrap.id + '/';
   const stream = base + 'deployments/' + bootstrap.jobId + '/stream/';
-  const { data, error } = useResource(resource, schema);
+  const { data, error, loading, reload } = useResource(resource, schema);
   const [output, setOutput] = useState('');
   const [status, setStatus] = useState('');
   const [reconnecting, setReconnecting] = useState(false);
 
   useEffect(() => {
-    if (!data) return;
+    if (!data) return undefined;
     const events = new EventSource(stream);
     events.onopen = () => setReconnecting(false);
     events.onerror = () => setReconnecting(true);
@@ -42,22 +46,44 @@ export function Deployment({ bootstrap }: { bootstrap: Bootstrap }) {
   }, [data, stream]);
 
   return (
-    <WaggleStack gap="lg">
-      <PageHeader title={data ? data.service + ' · ' + data.operation_label + ' #' + data.id : 'Deployment'}
-        actions={<WaggleButton component="a" href={base} variant="default">Service overview</WaggleButton>} />
-      {(error || data?.error) && <WaggleAlert color="red">{error || data?.error}</WaggleAlert>}
+    <>
+      <PageHeader
+        eyebrow={data ? 'Deployment #' + data.id : 'Deployment'}
+        title={data ? data.service + ' · ' + data.operation_label : 'Deployment'}
+        description={data ? 'Live rollout output from the Swarm control plane.' : undefined}
+        actions={<WaggleButton component="a" href={base} variant="default" leftSection={<ArrowLeft size={15} />}>Back to service</WaggleButton>}
+        meta={data && (
+          <span className="wg-page-meta-item">
+            <StatusBadge state={data.state} label={status || data.state_label} />
+          </span>
+        )}
+      />
+
+      {error && !data && <ErrorState title="Deployment unavailable" description={errorDescription(error)} onRetry={reload} />}
+      {error && data && <WaggleAlert color="red" title="Live updates stopped">{errorDescription(error)}</WaggleAlert>}
+      {(data?.error || status === 'failed') && (
+        <WaggleAlert color="red" title="Deployment failed">
+          {data?.error || 'Swarm could not bring the service to its desired state. Review the log output below.'}
+        </WaggleAlert>
+      )}
+      {loading && <LoadingState label="Loading deployment" rows={2} />}
+
       {data && (
-        <WaggleCard withBorder>
-          <WaggleStack gap="sm">
-            <WaggleBadge>{status || data.state_label}</WaggleBadge>
-            {reconnecting && <WaggleText size="sm">Reconnecting to deployment logs…</WaggleText>}
-            <WaggleScrollArea.Autosize mah={560}>
-              <WaggleText component="pre" ff="monospace" size="sm"
-                aria-label="Deployment log">{output || 'Waiting for deployment log output.'}</WaggleText>
-            </WaggleScrollArea.Autosize>
-          </WaggleStack>
+        <WaggleCard>
+          <WaggleGroup justify="space-between" align="center" wrap="wrap">
+            <WaggleText size="sm" fw={650}>Rollout log</WaggleText>
+            <WaggleText size="xs" c="dimmed">Streaming while the deployment is active.</WaggleText>
+          </WaggleGroup>
+          {reconnecting && (
+            <WaggleAlert color="yellow" icon={<WifiOff size={16} />}>
+              Reconnecting to deployment logs. Output may pause briefly.
+            </WaggleAlert>
+          )}
+          <pre className="wg-console" data-size="tall" tabIndex={0} aria-label="Deployment log">
+            {output || 'Waiting for deployment log output…'}
+          </pre>
         </WaggleCard>
       )}
-    </WaggleStack>
+    </>
   );
 }

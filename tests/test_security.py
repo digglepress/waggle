@@ -36,7 +36,7 @@ class SecurityHeadersTests(TestCase):
     def test_branding_uses_the_project_name(self):
         body = self.client.get(reverse("login")).content.decode()
         self.assertIn("<title>Sign in · Waggle</title>", body)
-        self.assertIn('<span class="brand-name">Waggle</span>', body)
+        self.assertIn('<span class="auth-wordmark">Waggle</span>', body)
         self.assertNotIn("Taskk", body)
 
 

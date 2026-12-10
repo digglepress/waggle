@@ -4,8 +4,9 @@ import { z } from 'zod';
 import { request, useResource } from '@/lib/api/client';
 import type { Bootstrap } from '@/lib/api/contracts';
 import {
-  PageHeader, WaggleAlert, WaggleBadge, WaggleButton, WaggleCard, WaggleGroup,
-  WaggleModal, WaggleNativeSelect, WaggleStack, WaggleText, WaggleTextInput,
+  EmptyState, ErrorState, FormActions, LoadingState, PageHeader, ResourceRow, StatusBadge,
+  WaggleAlert, WaggleButton, WaggleCard, WaggleGroup, WaggleModal, WaggleNativeSelect, WaggleStack,
+  WaggleText, WaggleTextInput,
 } from '@/ui';
 
 const dataSchema = z.object({
@@ -48,8 +49,13 @@ export function Backups({ bootstrap }: { bootstrap: Bootstrap }) {
     <WaggleStack gap="lg">
       <PageHeader title="Database backups" subtitle={data?.name}
         actions={<WaggleButton component="a" href={'/apps/' + bootstrap.id + '/'} variant="default">Service overview</WaggleButton>} />
-      {(problem || error) && <WaggleAlert color="red">{problem || error}</WaggleAlert>}
+      {(problem || (error && data)) && <WaggleAlert color="red">{problem || error?.message}</WaggleAlert>}
       {status && <WaggleAlert color="green">{status}</WaggleAlert>}
+      {!data && !error && <LoadingState label="Loading backups" rows={3} />}
+      {error && !data && (
+        <ErrorState title="Backups could not load" description={error.message}
+          onRetry={() => setRevision((previous) => previous + 1)} />
+      )}
       {data && !data.supported && <WaggleAlert>This database engine has no logical backup adapter.</WaggleAlert>}
       {data?.supported && (
         <>
@@ -73,30 +79,29 @@ export function Backups({ bootstrap }: { bootstrap: Bootstrap }) {
           <PageHeader title="Recent operations" actions={
             <WaggleButton variant="default" onClick={() => setRevision((previous) => previous + 1)}>Refresh</WaggleButton>
           } />
-          {data.runs.length === 0 && <WaggleText size="sm">No backup or restore operations yet.</WaggleText>}
+          {data.runs.length === 0 && (
+            <EmptyState title="No backup operations yet"
+              description="Back up this database now or set a schedule to keep recent copies on the Waggle manager." />
+          )}
           {data.runs.map((run) => (
-            <WaggleCard key={run.id} withBorder>
-              <WaggleGroup justify="space-between">
-                <WaggleStack gap={4}>
-                  <WaggleText fw={650}>{run.target ? 'Restore into ' + run.target : 'Backup'} #{run.id}</WaggleText>
-                  <WaggleText size="sm">{new Date(run.created_at).toLocaleString()}{run.size > 0 && ' · ' + run.size.toLocaleString() + ' bytes'}</WaggleText>
-                  {run.error && <WaggleText size="sm">{run.error}</WaggleText>}
-                </WaggleStack>
-                <WaggleGroup>
-                  <WaggleBadge>{run.label}</WaggleBadge>
-                  {run.download && (
-                    <>
-                      <WaggleButton component="a" href={run.download} variant="default">Download</WaggleButton>
-                      <WaggleButton variant="default" disabled={busy} onClick={() => {
-                        setProblem('');
-                        setTarget('');
-                        setSource(run.id);
-                      }}>Restore</WaggleButton>
-                    </>
-                  )}
-                </WaggleGroup>
-              </WaggleGroup>
-            </WaggleCard>
+            <ResourceRow key={run.id}
+              title={(run.target ? 'Restore into ' + run.target : 'Backup') + ' #' + run.id}
+              detail={new Date(run.created_at).toLocaleString()
+                + (run.size > 0 ? ' · ' + run.size.toLocaleString() + ' bytes' : '')
+                + (run.error ? ' · ' + run.error : '')}
+              trailing={<WaggleGroup>
+                <StatusBadge state={run.state} label={run.label} />
+                {run.download && (
+                  <>
+                    <WaggleButton component="a" href={run.download} variant="default">Download</WaggleButton>
+                    <WaggleButton variant="default" disabled={busy} onClick={() => {
+                      setProblem('');
+                      setTarget('');
+                      setSource(run.id);
+                    }}>Restore</WaggleButton>
+                  </>
+                )}
+              </WaggleGroup>} />
           ))}
         </>
       )}
@@ -111,7 +116,9 @@ export function Backups({ bootstrap }: { bootstrap: Bootstrap }) {
             <WaggleText size="sm">The original database stays in place. Verify the restored data before changing your application’s connection settings.</WaggleText>
             <WaggleTextInput label="New database name" required maxLength={32} value={target}
               error={source !== undefined && problem} onChange={(event) => setTarget(event.currentTarget.value)} />
-            <WaggleButton type="submit" loading={busy}>Restore backup</WaggleButton>
+            <FormActions>
+              <WaggleButton type="submit" loading={busy}>Restore backup</WaggleButton>
+            </FormActions>
           </WaggleStack>
         </form>
       </WaggleModal>

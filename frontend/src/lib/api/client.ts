@@ -1,43 +1,97 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 
 const errorSchema = z.object({ error: z.string().optional(), detail: z.string().optional(),
   errors: z.record(z.string(), z.array(z.object({ message: z.string() }))).optional() });
 
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+function errorMessage(body: unknown, status: number) {
+  const problem = errorSchema.safeParse(body);
+  if (problem.success) {
+    const detail = problem.data.error ?? problem.data.detail
+      ?? Object.values(problem.data.errors ?? {}).flat()[0]?.message;
+    if (detail) return detail;
+  }
+  if (status === 401) return 'Your session has expired. Sign in again to continue.';
+  if (status === 403) return 'You do not have access to this resource.';
+  if (status === 404) return 'This resource could not be found.';
+  return 'Waggle could not complete the request (' + status + ').';
+}
+
 export async function request<T>(
   path: string, schema: z.ZodType<T>, signal?: AbortSignal, mutation?: { body: unknown; csrf: string },
 ): Promise<T> {
-  const response = await fetch('/api/ui/v1/' + path, {
-    signal,
-    credentials: 'same-origin',
-    method: mutation ? 'POST' : 'GET',
-    headers: mutation
-      ? { 'Content-Type': 'application/json', 'X-CSRFToken': mutation.csrf }
-      : undefined,
-    body: mutation ? JSON.stringify(mutation.body) : undefined,
-  });
-  const body: unknown = await response.json().catch(() => null);
-  if (!response.ok) {
-    const problem = errorSchema.safeParse(body);
-    throw new Error((problem.success && (problem.data.error ?? problem.data.detail ?? Object.values(problem.data.errors ?? {}).flat()[0]?.message))
-      || 'Waggle could not complete the request (' + response.status + ').');
+  let response: Response;
+  try {
+    response = await fetch('/api/ui/v1/' + path, {
+      signal,
+      credentials: 'same-origin',
+      method: mutation ? 'POST' : 'GET',
+      headers: mutation
+        ? { 'Content-Type': 'application/json', 'X-CSRFToken': mutation.csrf }
+        : undefined,
+      body: mutation ? JSON.stringify(mutation.body) : undefined,
+    });
+  } catch (caught) {
+    if (signal?.aborted) throw caught;
+    throw new ApiError('Waggle could not reach the control plane. Check your connection and try again.', 0);
   }
-  return schema.parse(body);
+  const body: unknown = await response.json().catch(() => null);
+  if (!response.ok) throw new ApiError(errorMessage(body, response.status), response.status);
+  const parsed = schema.safeParse(body);
+  if (!parsed.success) throw new ApiError('The control plane returned data Waggle could not read.', response.status);
+  return parsed.data;
 }
 
-export function useResource<T>(path: string, schema: z.ZodType<T>) {
-  const [result, setResult] = useState<{ data?: T; error?: string }>({});
+export type ResourceResult<T> = {
+  data?: T;
+  error?: ApiError;
+  loading: boolean;
+  refreshing: boolean;
+  reload: () => void;
+};
+
+export function useResource<T>(path: string, schema: z.ZodType<T>): ResourceResult<T> {
+  const [version, setVersion] = useState(0);
+  const [result, setResult] = useState<Omit<ResourceResult<T>, 'reload'>>({ loading: true, refreshing: false });
+  const lastPath = useRef<string | null>(null);
+
   useEffect(() => {
     const controller = new AbortController();
+    const changed = lastPath.current !== path;
+    lastPath.current = path;
+    setResult((previous) => changed || previous.data === undefined
+      ? { loading: true, refreshing: false }
+      : { ...previous, loading: false, refreshing: true, error: undefined });
     request(path, schema, controller.signal).then(
-      (data) => setResult({ data }),
+      (data) => setResult({ data, loading: false, refreshing: false }),
       (error: unknown) => {
-        if (!controller.signal.aborted) {
-          setResult({ error: error instanceof Error ? error.message : 'Unable to load this page.' });
-        }
+        if (controller.signal.aborted) return;
+        setResult((previous) => ({
+          data: previous.data,
+          error: error instanceof ApiError ? error : new ApiError('Unable to load this page.', 0),
+          loading: false,
+          refreshing: false,
+        }));
       },
     );
     return () => controller.abort();
-  }, [path, schema]);
-  return result;
+  }, [path, schema, version]);
+
+  const reload = useCallback(() => setVersion((value) => value + 1), []);
+  return { ...result, reload };
+}
+
+export function errorDescription(error: ApiError | undefined) {
+  if (!error) return undefined;
+  if (error.status === 401) return 'Your session expired. Sign in again to continue.';
+  if (error.status === 403) return 'Your account does not have permission to view this resource.';
+  if (error.status === 404) return 'The resource may have been deleted, or it may never have existed.';
+  return error.message;
 }

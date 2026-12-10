@@ -2,10 +2,11 @@ import { useState } from 'react';
 import { z } from 'zod';
 
 import { request, useResource } from '@/lib/api/client';
+import { useUnsavedChanges } from '@/lib/hooks';
 import type { Bootstrap } from '@/lib/api/contracts';
 import {
-  PageHeader, WaggleAlert, WaggleButton, WaggleCard, WaggleNativeSelect,
-  WaggleStack, WaggleTextarea, WaggleTextInput,
+  ErrorState, FormActions, LoadingState, PageHeader, WaggleAlert, WaggleButton, WaggleCard,
+  WaggleNativeSelect, WaggleStack, WaggleTextarea, WaggleTextInput,
 } from '@/ui';
 
 const options = z.object({
@@ -27,6 +28,8 @@ export function Onboarding({ bootstrap }: { bootstrap: Bootstrap }) {
   const { data, error } = useResource('servers/add/', options);
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  useUnsavedChanges(dirty);
   async function save(form: HTMLFormElement) {
     const parsed = input.safeParse(Object.fromEntries(new FormData(form)));
     if (!parsed.success) {
@@ -38,6 +41,7 @@ export function Onboarding({ bootstrap }: { bootstrap: Bootstrap }) {
     try {
       const reply = await request('servers/add/', z.object({ url: z.string().startsWith('/servers/') }),
         undefined, { body: parsed.data, csrf: bootstrap.csrf });
+      setDirty(false);
       window.location.assign(reply.url);
     } catch (caught) {
       setProblem(caught instanceof Error ? caught.message : 'Could not add the server.');
@@ -47,13 +51,18 @@ export function Onboarding({ bootstrap }: { bootstrap: Bootstrap }) {
   return (
     <WaggleStack gap="lg">
       <PageHeader title="Add server" subtitle="Join a host to the Waggle Swarm over SSH" />
-      {(error || problem) && <WaggleAlert color="red">{error || problem}</WaggleAlert>}
+      {((error && data) || problem) && <WaggleAlert color="red">{problem || error?.message}</WaggleAlert>}
+      {!data && !error && <LoadingState label="Loading server options" rows={2} />}
+      {error && !data && (
+        <ErrorState title="Server options could not load" description={error.message}
+          onRetry={() => window.location.reload()} />
+      )}
       {data?.keys.length === 0 && (
         <WaggleAlert title="SSH key required"><WaggleButton component="a" href="/keys/add/" variant="default">Add SSH key</WaggleButton></WaggleAlert>
       )}
       {!!data?.keys.length && (
         <WaggleCard withBorder maw={680}>
-          <form onSubmit={(event) => { event.preventDefault(); void save(event.currentTarget); }}>
+          <form onChange={() => setDirty(true)} onSubmit={(event) => { event.preventDefault(); void save(event.currentTarget); }}>
             <WaggleStack>
               <WaggleTextInput name="name" label="Server name" maxLength={64} required />
               <WaggleTextInput name="address" label="Hostname or IP address" required />
@@ -67,7 +76,9 @@ export function Onboarding({ bootstrap }: { bootstrap: Bootstrap }) {
                 data={data.roles.map(([value, label]) => ({ value, label }))} />
               <WaggleTextInput name="advertise_addr" label="Advertise address" />
               <WaggleTextarea name="labels" label="Node labels" description="Optional JSON object with string values." />
-              <WaggleButton type="submit" loading={busy}>Add server</WaggleButton>
+              <FormActions>
+                <WaggleButton type="submit" loading={busy}>Add server</WaggleButton>
+              </FormActions>
             </WaggleStack>
           </form>
         </WaggleCard>

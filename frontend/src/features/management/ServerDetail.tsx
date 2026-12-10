@@ -1,11 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 
 import { useResource } from '@/lib/api/client';
 import type { Bootstrap } from '@/lib/api/contracts';
 import {
-  PageHeader, WaggleAlert, WaggleBadge, WaggleButton, WaggleCard, WaggleGroup,
-  WaggleModal, WaggleScrollArea, WaggleStack, WaggleText, WaggleTextInput,
+  ConfirmDialog, ErrorState, Fact, KeyValue, LoadingState, PageHeader, ResourceRow, StatusBadge,
+  WaggleAlert, WaggleButton, WaggleCard, WaggleGroup, WaggleScrollArea, WaggleStack, WaggleText,
+  WaggleTextInput,
 } from '@/ui';
 
 const schema = z.object({
@@ -21,6 +22,7 @@ export function ServerDetail({ bootstrap }: { bootstrap: Bootstrap }) {
   const { data, error } = useResource('servers/' + bootstrap.id + '/?refresh=' + version, schema);
   const [output, setOutput] = useState('');
   const [remove, setRemove] = useState(false);
+  const removeForm = useRef<HTMLFormElement>(null);
   useEffect(() => {
     if (!data || version > 0 && !data.busy) return;
     setOutput('');
@@ -50,21 +52,38 @@ export function ServerDetail({ bootstrap }: { bootstrap: Bootstrap }) {
     <WaggleStack gap="lg">
       <PageHeader title={data?.name ?? 'Server'} subtitle={data?.address}
         actions={<WaggleButton component="a" href="/servers/" variant="default">Servers</WaggleButton>} />
-      {(error || data?.error) && <WaggleAlert color="red">{error || data?.error}</WaggleAlert>}
+      {(data?.error || (error && data)) && <WaggleAlert color="red">{data?.error || error?.message}</WaggleAlert>}
+      {!data && !error && <LoadingState label="Loading server" rows={2} />}
+      {error && !data && (
+        <ErrorState title="This server could not load" description={error.message}
+          onRetry={() => setVersion((previous) => previous + 1)} />
+      )}
       {data && (
         <>
           <WaggleCard withBorder>
             <WaggleStack>
-              <WaggleGroup>
-                <WaggleBadge>{data.status}</WaggleBadge>
-                <WaggleText size="sm">{data.role} · {data.availability}</WaggleText>
+              <WaggleGroup justify="space-between">
+                <WaggleGroup>
+                  <StatusBadge state={data.status} />
+                  <WaggleText size="sm">{data.role} · {data.availability}</WaggleText>
+                </WaggleGroup>
               </WaggleGroup>
+              <KeyValue columns={2}>
+                <Fact label="Hostname">{data.address}</Fact>
+                <Fact label="Swarm role">{data.role}</Fact>
+                <Fact label="Availability">{data.availability}</Fact>
+                <Fact label="Docker memory limit">
+                  {data.memory_limit ? `${data.memory_limit} MiB` : 'Not limited'}
+                </Fact>
+              </KeyValue>
               <WaggleGroup>
                 {action('refresh', 'Refresh from Swarm')}
                 {data.can_bootstrap && !data.busy && action('bootstrap', 'Run bootstrap')}
                 {data.status === 'ready' && data.availability === 'active' && action('drain', 'Drain')}
                 {data.availability === 'drain' && action('activate', 'Activate')}
-                {!data.is_local && !data.busy && <WaggleButton variant="default" onClick={() => setRemove(true)}>Remove server</WaggleButton>}
+                {!data.is_local && !data.busy && (
+                  <WaggleButton variant="default" onClick={() => setRemove(true)}>Remove server</WaggleButton>
+                )}
               </WaggleGroup>
               {bootstrap.superuser && data.has_node && (
                 <form method="post" action={base + 'memory/'}>
@@ -82,9 +101,8 @@ export function ServerDetail({ bootstrap }: { bootstrap: Bootstrap }) {
             <WaggleStack>
               <WaggleText fw={650}>Bootstrap progress</WaggleText>
               {data.steps.map((step) => (
-                <WaggleGroup key={step.name} justify="space-between">
-                  <WaggleText size="sm">{step.name}</WaggleText><WaggleBadge>{step.state}</WaggleBadge>
-                </WaggleGroup>
+                <ResourceRow key={step.name} title={step.name}
+                  trailing={<StatusBadge state={step.state} />} />
               ))}
               <WaggleScrollArea.Autosize mah={480}>
                 <WaggleText component="pre" ff="monospace" size="sm">{output || 'No bootstrap output yet.'}</WaggleText>
@@ -93,9 +111,15 @@ export function ServerDetail({ bootstrap }: { bootstrap: Bootstrap }) {
           </WaggleCard>
         </>
       )}
-      <WaggleModal opened={remove} onClose={() => setRemove(false)} title="Remove server from Swarm?">
-        {action('remove', 'Remove server', true)}
-      </WaggleModal>
+      <form ref={removeForm} method="post" action={base + 'action/'} hidden>
+        <input type="hidden" name="csrfmiddlewaretoken" value={bootstrap.csrf} />
+        <input type="hidden" name="action" value="remove" />
+      </form>
+      <ConfirmDialog opened={remove} onClose={() => setRemove(false)}
+        onConfirm={() => removeForm.current?.submit()}
+        title="Remove server from Swarm?"
+        description={<>Remove <strong>{data?.name ?? 'this server'}</strong> ({data?.address ?? 'unknown address'}) from the Swarm. Running workloads on its nodes will be rescheduled, and bootstrap history for this server will be discarded.</>}
+        confirmLabel="Remove server" />
     </WaggleStack>
   );
 }

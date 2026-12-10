@@ -1,5 +1,4 @@
-import { lazy, Suspense } from 'react';
-import { Boxes, Folder, House, Moon, Server, Sun } from 'lucide-react';
+import { lazy, Suspense, useEffect } from 'react';
 
 import { Catalog } from '@/features/projects/Catalog';
 import { NameForm } from '@/features/projects/NameForm';
@@ -9,12 +8,10 @@ import { Environment, Projects } from '@/features/projects/Projects';
 import { Deployment } from '@/features/services/Deployment';
 import { Service } from '@/features/services/Service';
 import type { Bootstrap } from '@/lib/api/contracts';
+import { documentTitle } from '@/lib/routes';
 import { useUiStore } from '@/stores/ui';
 import { WaggleTheme } from '@/theme/WaggleTheme';
-import {
-  WaggleAlert, WaggleActionIcon, WaggleAppShell, WaggleBox, WaggleBurger, WaggleButton,
-  WaggleSkeleton, WaggleContainer, WaggleGroup, WaggleNavLink, WaggleStack, WaggleText,
-} from '@/ui';
+import { AppFrame, LoadingState, WaggleBox } from '@/ui';
 
 const RuntimeSettings = lazy(() => import('@/features/management/RuntimeSettings').then((module) => ({ default: module.RuntimeSettings })));
 const HealthChecks = lazy(() => import('@/features/management/Inspection').then((module) => ({ default: module.HealthChecks })));
@@ -27,23 +24,7 @@ const OAuthSetup = lazy(() => import('@/features/management/Integrations').then(
 const Registries = lazy(() => import('@/features/management/Integrations').then((module) => ({ default: module.Registries })));
 const RegistryForm = lazy(() => import('@/features/management/Integrations').then((module) => ({ default: module.RegistryForm })));
 const Onboarding = lazy(() => import('@/features/management/Onboarding').then((module) => ({ default: module.Onboarding })));
-
 const ManagementPanel = lazy(() => import('@/features/management/Panel').then((module) => ({ default: module.ManagementPanel })));
-
-const platform = [
-  { href: '/', label: 'Dashboard', Icon: House },
-  { href: '/apps/', label: 'Projects', Icon: Folder },
-  { href: '/servers/', label: 'Servers', Icon: Server },
-  { href: '/cluster/', label: 'Cluster', Icon: Boxes },
-];
-const management = [
-  { href: '/apps/notifications/', label: 'Notifications' },
-  { href: '/apps/git-integrations/', label: 'Git integrations' },
-  { href: '/apps/connections/', label: 'Connections' },
-  { href: '/keys/', label: 'SSH keys' },
-  { href: '/audit/', label: 'Audit log' },
-  { href: '/upgrade/', label: 'Control plane' },
-];
 
 function Page({ bootstrap }: { bootstrap: Bootstrap }) {
   switch (bootstrap.screen) {
@@ -69,7 +50,7 @@ function Page({ bootstrap }: { bootstrap: Bootstrap }) {
     case 'serverDetail': return <ServerDetail bootstrap={bootstrap} />;
     case 'onboarding': return <Onboarding bootstrap={bootstrap} />;
     case 'panel': return <ManagementPanel bootstrap={bootstrap} />;
-    case 'dashboard': return <Dashboard />;
+    case 'dashboard': return <Dashboard bootstrap={bootstrap} />;
     case 'project':
     case 'projects': return <Projects bootstrap={bootstrap} />;
     case 'environment': return <Environment bootstrap={bootstrap} />;
@@ -83,56 +64,33 @@ export function App({ bootstrap }: { bootstrap: Bootstrap }) {
   const toggleScheme = useUiStore((state) => state.toggleScheme);
   const open = useUiStore((state) => state.navigationOpen);
   const toggleNavigation = useUiStore((state) => state.toggleNavigation);
+  const closeNavigation = useUiStore((state) => state.closeNavigation);
   const path = window.location.pathname;
+
+  useEffect(() => {
+    document.title = documentTitle(bootstrap.breadcrumbs);
+  }, [bootstrap.breadcrumbs]);
+
   return (
     <WaggleTheme scheme={scheme}>
-      <WaggleAppShell header={{ height: 58 }}
-        navbar={{ width: 228, breakpoint: 'sm', collapsed: { mobile: !open } }} padding="lg">
-        <WaggleAppShell.Header>
-          <WaggleGroup justify="space-between" px="md" h="100%">
-            <WaggleGroup>
-              <WaggleBurger opened={open} onClick={toggleNavigation} hiddenFrom="sm" size="sm"
-                aria-label="Toggle navigation" aria-expanded={open} aria-controls="waggle-navigation" />
-              <Boxes aria-hidden size={21} />
-              <WaggleText fw={750}>Waggle</WaggleText>
-              <WaggleText  size="xs" visibleFrom="sm">{bootstrap.version}</WaggleText>
-            </WaggleGroup>
-            <WaggleGroup gap="xs">
-              <WaggleActionIcon variant="default" onClick={toggleScheme}
-                aria-label={scheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}>
-                {scheme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
-              </WaggleActionIcon>
-              <WaggleText size="sm" visibleFrom="sm">{bootstrap.username}</WaggleText>
-              <form action={bootstrap.logout} method="post">
-                <input type="hidden" name="csrfmiddlewaretoken" value={bootstrap.csrf} />
-                <WaggleButton type="submit" variant="default">Sign out</WaggleButton>
-              </form>
-            </WaggleGroup>
-          </WaggleGroup>
-        </WaggleAppShell.Header>
-        <WaggleAppShell.Navbar id="waggle-navigation" component="nav" aria-label="Main navigation" p="sm">
-          <WaggleStack gap={4}>
-            {platform.map(({ href, label, Icon }) => (
-              <WaggleNavLink key={href} href={href} label={label}
-                active={href === '/' ? path === href : path.startsWith(href)} leftSection={<Icon size={17} />} />
-            ))}
-            {management.filter(({ href }) => bootstrap.staff || href === '/apps/notifications/').map(({ href, label }) => (
-              <WaggleNavLink key={href} href={href} label={label} />
-            ))}
-            {bootstrap.superuser && <WaggleNavLink href="/team/" label="Team" />}
-          </WaggleStack>
-        </WaggleAppShell.Navbar>
-        <WaggleAppShell.Main bg="var(--waggle-canvas)">
-          <WaggleContainer size="xl" px={0}>
-            <WaggleStack>
-              {bootstrap.messages.map(({ text, level }, index) => (
-                <WaggleAlert key={index} color={level === 'error' ? 'red' : level === 'success' ? 'green' : 'blue'}>{text}</WaggleAlert>
-              ))}
-              <WaggleBox><Suspense fallback={<WaggleSkeleton height={120} />}><Page bootstrap={bootstrap} /></Suspense></WaggleBox>
-            </WaggleStack>
-          </WaggleContainer>
-        </WaggleAppShell.Main>
-      </WaggleAppShell>
+      <AppFrame
+        bootstrap={bootstrap}
+        path={path}
+        scheme={scheme}
+        navigationOpen={open}
+        onToggleNavigation={toggleNavigation}
+        onCloseNavigation={closeNavigation}
+        onToggleScheme={toggleScheme}
+        breadcrumbs={bootstrap.breadcrumbs}
+        tabs={bootstrap.tabs}
+        messages={bootstrap.messages}
+      >
+        <WaggleBox>
+          <Suspense fallback={<LoadingState label="Loading page" />}>
+            <Page bootstrap={bootstrap} />
+          </Suspense>
+        </WaggleBox>
+      </AppFrame>
     </WaggleTheme>
   );
 }

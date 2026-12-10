@@ -1,11 +1,13 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { z } from 'zod';
 
 import { request, useResource } from '@/lib/api/client';
+import { useUnsavedChanges } from '@/lib/hooks';
 import type { Bootstrap } from '@/lib/api/contracts';
 import {
-  PageHeader, ResourceRow, WaggleAlert, WaggleBadge, WaggleButton, WaggleCard, WaggleGroup,
-  WaggleModal, WagglePasswordInput, WaggleStack, WaggleText, WaggleTextInput,
+  ConfirmDialog, EmptyState, ErrorState, FormActions, LoadingState, PageHeader, ResourceRow,
+  WaggleAlert, WaggleBadge, WaggleButton, WaggleCard, WaggleGroup, WagglePasswordInput,
+  WaggleStack, WaggleTextInput,
 } from '@/ui';
 
 const git = z.object({
@@ -25,56 +27,56 @@ const registryInput = registry.omit({ id: true }).extend({
 export function Integrations({ bootstrap }: { bootstrap: Bootstrap }) {
   const { data, error } = useResource('integrations/' + window.location.search, git);
   const [disconnect, setDisconnect] = useState<z.infer<typeof git>['accounts'][number]>();
+  const disconnectForm = useRef<HTMLFormElement>(null);
   const query = data?.environment ? '?environment=' + encodeURIComponent(data.environment) : '';
   return (
     <WaggleStack gap="lg">
       <PageHeader title="Git integrations" actions={data?.environment && (
         <WaggleButton component="a" href={'/apps/environments/' + data.environment + '/new/git/'} variant="default">Back to service setup</WaggleButton>
       )} />
-      {error && <WaggleAlert color="red">{error}</WaggleAlert>}
+      {(error && data) && <WaggleAlert color="red">{error.message}</WaggleAlert>}
+      {!data && !error && <LoadingState label="Loading Git integrations" rows={2} />}
+      {error && !data && (
+        <ErrorState title="Git integrations could not load" description={error.message}
+          onRetry={() => window.location.reload()} />
+      )}
       {data?.providers.map((provider) => (
-        <WaggleCard key={provider.id} withBorder>
-          <WaggleGroup justify="space-between">
-            <WaggleText fw={650}>{provider.name}</WaggleText>
-            <WaggleGroup>
-              {!provider.enabled && <WaggleBadge color="gray">OAuth setup required</WaggleBadge>}
-              {bootstrap.superuser && (
-                <WaggleButton component="a" href={'/apps/git-integrations/' + provider.id + '/setup/' + query} variant="default">
-                  OAuth client settings
-                </WaggleButton>
-              )}
-              {provider.enabled && (
-                <form method="post" action={'/apps/connections/git/' + provider.id + '/connect/'}>
-                  <input type="hidden" name="csrfmiddlewaretoken" value={bootstrap.csrf} />
-                  <input type="hidden" name="environment" value={data.environment} />
-                  <WaggleButton type="submit">Add {provider.name}</WaggleButton>
-                </form>
-              )}
-            </WaggleGroup>
-          </WaggleGroup>
-        </WaggleCard>
+        <ResourceRow key={provider.id} title={provider.name}
+          detail={provider.enabled ? 'Ready to connect' : 'OAuth client settings are required before connecting.'}
+          trailing={<WaggleGroup>
+            {!provider.enabled && <WaggleBadge color="gray">OAuth setup required</WaggleBadge>}
+            {bootstrap.superuser && (
+              <WaggleButton component="a" href={'/apps/git-integrations/' + provider.id + '/setup/' + query} variant="default">
+                OAuth client settings
+              </WaggleButton>
+            )}
+            {provider.enabled && (
+              <form method="post" action={'/apps/connections/git/' + provider.id + '/connect/'}>
+                <input type="hidden" name="csrfmiddlewaretoken" value={bootstrap.csrf} />
+                <input type="hidden" name="environment" value={data.environment} />
+                <WaggleButton type="submit">Add {provider.name}</WaggleButton>
+              </form>
+            )}
+          </WaggleGroup>} />
       ))}
       {data && <PageHeader title="Connected accounts" />}
-      {data?.accounts.length === 0 && <WaggleText size="sm">No connected Git accounts.</WaggleText>}
+      {data?.accounts.length === 0 && (
+        <EmptyState title="No connected Git accounts"
+          description="Connect a provider above to browse repositories and deploy from source." />
+      )}
       {data?.accounts.map((account) => (
-        <WaggleCard key={account.id} withBorder>
-          <WaggleGroup justify="space-between">
-            <WaggleText>{account.name}</WaggleText>
-            <WaggleButton variant="default" onClick={() => setDisconnect(account)}>Disconnect</WaggleButton>
-          </WaggleGroup>
-        </WaggleCard>
+        <ResourceRow key={account.id} title={account.name} detail={account.oauth_provider}
+          trailing={<WaggleButton variant="default" onClick={() => setDisconnect(account)}>Disconnect</WaggleButton>} />
       ))}
-      <WaggleModal opened={!!disconnect} onClose={() => setDisconnect(undefined)} title="Disconnect Git account?">
-        {disconnect && (
-          <form method="post" action={'/apps/connections/' + disconnect.id + '/git/disconnect/'}>
-            <WaggleStack>
-              <WaggleText>Services using {disconnect.name} will need to reconnect before deploying.</WaggleText>
-              <input type="hidden" name="csrfmiddlewaretoken" value={bootstrap.csrf} />
-              <WaggleButton type="submit" color="red">Disconnect account</WaggleButton>
-            </WaggleStack>
-          </form>
-        )}
-      </WaggleModal>
+      <form ref={disconnectForm} method="post" hidden
+        action={disconnect ? '/apps/connections/' + disconnect.id + '/git/disconnect/' : ''}>
+        <input type="hidden" name="csrfmiddlewaretoken" value={bootstrap.csrf} />
+      </form>
+      <ConfirmDialog opened={!!disconnect} onClose={() => setDisconnect(undefined)}
+        onConfirm={() => disconnectForm.current?.submit()}
+        title="Disconnect Git account?"
+        description={<>Disconnect <strong>{disconnect?.name ?? 'this account'}</strong>. Services that deploy with this account will need to reconnect before their next deployment.</>}
+        confirmLabel="Disconnect account" />
     </WaggleStack>
   );
 }
@@ -86,8 +88,16 @@ export function Registries() {
       <PageHeader title="Container registries" actions={
         <WaggleButton component="a" href="/apps/connections/new/registry/">Add registry</WaggleButton>
       } />
-      {error && <WaggleAlert color="red">{error}</WaggleAlert>}
-      {data?.length === 0 && <WaggleText size="sm">No registries configured.</WaggleText>}
+      {(error && data) && <WaggleAlert color="red">{error.message}</WaggleAlert>}
+      {!data && !error && <LoadingState label="Loading registries" rows={2} />}
+      {error && !data && (
+        <ErrorState title="Registries could not load" description={error.message}
+          onRetry={() => window.location.reload()} />
+      )}
+      {data?.length === 0 && (
+        <EmptyState title="No registries configured"
+          description="Add a container registry to pull private images and push builds." />
+      )}
       {data?.map((item) => (
         <ResourceRow key={item.id} href={'/apps/connections/' + item.id + '/edit/'} title={item.name} detail={item.host} />
       ))}
@@ -103,6 +113,9 @@ export function RegistryForm({ bootstrap }: { bootstrap: Bootstrap }) {
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  useUnsavedChanges(dirty);
+  const removeForm = useRef<HTMLFormElement>(null);
 
   async function save(form: HTMLFormElement) {
     const values = Object.fromEntries(new FormData(form));
@@ -123,6 +136,7 @@ export function RegistryForm({ bootstrap }: { bootstrap: Bootstrap }) {
         ? '/apps/environments/' + environment + '/new/' + (query.get('for') === 'build'
           ? 'git/?build_registry=' + item.id : 'registry/')
         : '/apps/connections/';
+      setDirty(false);
       window.location.assign(returnTo);
     } catch (caught) {
       setProblem(caught instanceof Error ? caught.message : 'Could not save registry.');
@@ -133,10 +147,15 @@ export function RegistryForm({ bootstrap }: { bootstrap: Bootstrap }) {
   return (
     <WaggleStack gap="lg">
       <PageHeader title={editing ? 'Edit registry' : 'Add registry'} />
-      {(problem || error) && <WaggleAlert color="red">{problem || error}</WaggleAlert>}
+      {(problem || error) && <WaggleAlert color="red">{problem || error?.message}</WaggleAlert>}
+      {editing && !initial && !error && <LoadingState label="Loading registry" rows={2} />}
+      {editing && !initial && error && (
+        <ErrorState title="Registry could not load" description={error.message}
+          onRetry={() => window.location.reload()} />
+      )}
       {(!editing || initial) && (
         <WaggleCard withBorder maw={680}>
-          <form onSubmit={(event) => { event.preventDefault(); void save(event.currentTarget); }}>
+          <form onChange={() => setDirty(true)} onSubmit={(event) => { event.preventDefault(); void save(event.currentTarget); }}>
             <WaggleStack>
               <WaggleTextInput name="name" label="Name" required defaultValue={initial?.name} />
               <WaggleTextInput name="host" label="Registry host" required defaultValue={initial?.host} disabled={editing} />
@@ -152,12 +171,15 @@ export function RegistryForm({ bootstrap }: { bootstrap: Bootstrap }) {
           </form>
         </WaggleCard>
       )}
-      <WaggleModal opened={confirmRemove} onClose={() => setConfirmRemove(false)} title="Remove registry?">
-        <form method="post" action={'/apps/connections/' + bootstrap.id + '/remove/'}>
-          <input type="hidden" name="csrfmiddlewaretoken" value={bootstrap.csrf} />
-          <WaggleButton type="submit" color="red">Remove registry</WaggleButton>
-        </form>
-      </WaggleModal>
+      <form ref={removeForm} method="post" hidden
+        action={'/apps/connections/' + bootstrap.id + '/remove/'}>
+        <input type="hidden" name="csrfmiddlewaretoken" value={bootstrap.csrf} />
+      </form>
+      <ConfirmDialog opened={confirmRemove} onClose={() => setConfirmRemove(false)}
+        onConfirm={() => removeForm.current?.submit()}
+        title="Remove registry?"
+        description={<>Remove <strong>{initial?.name ?? 'this registry'}</strong> and its stored credentials. Services that pull or push through it will need a replacement registry before their next deployment.</>}
+        confirmLabel="Remove registry" />
     </WaggleStack>
   );
 }
@@ -168,19 +190,29 @@ const oauthSetup = z.object({
 
 export function OAuthSetup({ bootstrap }: { bootstrap: Bootstrap }) {
   const { data, error } = useResource('integrations/' + bootstrap.provider + '/setup/' + window.location.search, oauthSetup);
+  const [dirty, setDirty] = useState(false);
+  useUnsavedChanges(dirty);
   return (
     <WaggleStack gap="lg">
       <PageHeader title={data ? data.name + ' OAuth settings' : 'OAuth settings'} />
-      {error && <WaggleAlert color="red">{error}</WaggleAlert>}
+      {(error && data) && <WaggleAlert color="red">{error.message}</WaggleAlert>}
+      {!data && !error && <LoadingState label="Loading OAuth settings" rows={2} />}
+      {error && !data && (
+        <ErrorState title="OAuth settings could not load" description={error.message}
+          onRetry={() => window.location.reload()} />
+      )}
       {data && (
         <WaggleCard withBorder maw={680}>
-          <form method="post" action={window.location.pathname + window.location.search}>
+          <form method="post" action={window.location.pathname + window.location.search}
+            onChange={() => setDirty(true)} onSubmit={() => setDirty(false)}>
             <WaggleStack>
               <input type="hidden" name="csrfmiddlewaretoken" value={bootstrap.csrf} />
               <WaggleTextInput label="Callback URL" value={data.redirect_uri} readOnly />
               <WaggleTextInput name="client_id" label="Client ID" defaultValue={data.client_id} required maxLength={255} />
               <WagglePasswordInput name="client_secret" label="Client secret" required maxLength={4096} autoComplete="new-password" />
-              <WaggleButton type="submit">Save and connect</WaggleButton>
+              <FormActions>
+                <WaggleButton type="submit">Save and connect</WaggleButton>
+              </FormActions>
             </WaggleStack>
           </form>
         </WaggleCard>

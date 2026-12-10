@@ -4,8 +4,9 @@ import { z } from 'zod';
 import { request, useResource } from '@/lib/api/client';
 import type { Bootstrap } from '@/lib/api/contracts';
 import {
-  PageHeader, WaggleAlert, WaggleButton, WaggleCard, WaggleGroup, WaggleNativeSelect,
-  WaggleScrollArea, WaggleSkeleton, WaggleStack, WaggleText, WaggleTextInput,
+  EmptyState, ErrorState, LoadingState, PageHeader, ResourceRow, WaggleAlert, WaggleButton,
+  WaggleCard, WaggleGroup, WaggleNativeSelect, WaggleScrollArea, WaggleStack, WaggleText,
+  WaggleTextInput,
 } from '@/ui';
 
 const access = z.object({
@@ -74,9 +75,23 @@ export function ContainerAccess({ bootstrap }: { bootstrap: Bootstrap }) {
     <WaggleStack gap="lg">
       <PageHeader title={files ? 'Container files' : 'Terminal'} subtitle={data?.name}
         actions={<WaggleButton component="a" href={'/apps/' + bootstrap.id + '/'} variant="default">Service overview</WaggleButton>} />
-      {(problem || error || data?.error) && <WaggleAlert color="red">{problem || error || data?.error}</WaggleAlert>}
-      {!data && !error && <WaggleSkeleton height={120} />}
-      {data?.replicas.length === 0 && <WaggleText>No running replicas are available.</WaggleText>}
+      {(problem || data?.error) && <WaggleAlert color="red">{problem || data?.error}</WaggleAlert>}
+      {error && (
+        <ErrorState
+          title="Container access could not load"
+          description={error.message}
+          onRetry={() => window.location.reload()}
+        />
+      )}
+      {!data && !error && <LoadingState label="Loading replicas" rows={2} />}
+      {data && data.replicas.length === 0 && (
+        <EmptyState
+          title="No running replicas"
+          description={files
+            ? 'Files can be browsed once this service has a running replica.'
+            : 'A terminal opens once this service has a running replica.'}
+        />
+      )}
       {!!data?.replicas.length && (
         <WaggleCard withBorder>
           <WaggleStack>
@@ -108,14 +123,13 @@ export function ContainerAccess({ bootstrap }: { bootstrap: Bootstrap }) {
             </form>
             {listingData?.truncated && <WaggleAlert color="yellow">This directory listing was truncated.</WaggleAlert>}
             {listingData?.entries.map((entry) => (
-              <WaggleGroup key={entry.path} justify="space-between">
-                <WaggleText size="sm">{entry.name}</WaggleText>
-                {['directory', 'file'].includes(entry.kind) && (
-                  <WaggleButton variant="default" disabled={busy} onClick={() => void submit(entry.path, entry.kind === 'file' ? 'preview' : 'list')}>
+              <ResourceRow key={entry.path} title={entry.name} detail={entry.kind}
+                trailing={['directory', 'file'].includes(entry.kind) ? (
+                  <WaggleButton variant="default" disabled={busy}
+                    onClick={() => void submit(entry.path, entry.kind === 'file' ? 'preview' : 'list')}>
                     {entry.kind === 'file' ? 'Preview' : 'Open'}
                   </WaggleButton>
-                )}
-              </WaggleGroup>
+                ) : undefined} />
             ))}
             {previewData && (
               <WaggleStack>

@@ -1,40 +1,36 @@
-{% extends "base.html" %}
-{% load static %}
+{% extends "registration/auth_base.html" %}
 
 {% block title %}Sign in · {{ app_name }}{% endblock %}
 
-{% block content %}
-<section class="auth pl-auth" aria-labelledby="auth-title">
-  <div class="auth-intro" data-enter>
-    <h1 id="auth-title" data-moment="liquid-type" data-moment-opts='{"strength":0.3}'>Docker Swarm control plane</h1>
-    <p>Deploy applications, manage servers, and check cluster health in {{ app_name }}.</p>
+{% block auth_content %}
+<p class="auth-kicker">Sign in</p>
+<h1 class="auth-title">Welcome back</h1>
+<p class="auth-lede">Sign in to deploy services, inspect rollouts, and manage the Swarm behind them.</p>
+
+{% if form.errors %}
+  <div class="auth-alert" id="signin-error" role="alert">That username and password did not match. Try again.</div>
+{% endif %}
+
+<form method="post" class="auth-form" novalidate>
+  {% csrf_token %}
+  <div class="auth-field">
+    <label for="{{ form.username.id_for_label }}">Username</label>
+    <input type="text" name="username" id="{{ form.username.id_for_label }}"
+           value="{{ form.username.value|default:'' }}" autocomplete="username"
+           autocapitalize="none" spellcheck="false" required autofocus
+           {% if form.errors %}aria-invalid="true" aria-describedby="signin-error"{% endif %}>
   </div>
-  <div class="auth-card pl-auth-card">
-    <h2>Sign in to {{ app_name }}</h2>
-
-    {% if form.errors %}
-      <c-alert tone="error" id="signin-error">That username and password did not match.</c-alert>
-    {% endif %}
-
-    <form method="post" class="stack">
-      {% csrf_token %}
-      <div class="field pl-form-field">
-        <label for="{{ form.username.id_for_label }}">Username</label>
-        <input class="input" type="text" name="username" id="{{ form.username.id_for_label }}"
-               autocomplete="username" required{% if form.errors %} aria-invalid="true" aria-describedby="signin-error"{% endif %}>
-      </div>
-      <div class="field pl-form-field">
-        <label for="{{ form.password.id_for_label }}">Password</label>
-        <input class="input" type="password" name="password" id="{{ form.password.id_for_label }}"
-               autocomplete="current-password" required{% if form.errors %} aria-invalid="true" aria-describedby="signin-error"{% endif %}>
-      </div>
-      <input type="hidden" name="next" value="{{ next }}">
-      <c-button type="submit" variant="primary" block>Sign in</c-button>
-    </form>
+  <div class="auth-field">
+    <label for="{{ form.password.id_for_label }}">Password</label>
+    <input type="password" name="password" id="{{ form.password.id_for_label }}"
+           autocomplete="current-password" required
+           {% if form.errors %}aria-invalid="true" aria-describedby="signin-error"{% endif %}>
   </div>
-</section>
-{% endblock %}
+  <input type="hidden" name="next" value="{{ next }}">
+  <button class="auth-submit" type="submit">Sign in</button>
+</form>
 
-{% block scripts %}
-<script type="module" src="{% static 'js/moments/moments.js' %}"></script>
+<p class="auth-note">
+  This control plane is self-hosted. Credentials stay on your server and are never sent to a third party.
+</p>
 {% endblock %}

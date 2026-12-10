@@ -21,7 +21,7 @@ test('Django session powers React navigation and CSRF-protected writes', async (
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Toggle navigation' }).click();
-  await page.getByRole('link', { name: 'Projects', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: 'Projects', exact: true }).click();
   await page.getByRole('link', { name: 'New project' }).click();
   await page.getByRole('textbox', { name: 'Name' }).fill('Browser smoke');
   await page.getByRole('button', { name: 'Create' }).click();

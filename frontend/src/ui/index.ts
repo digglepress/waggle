@@ -1,2 +1,4 @@
 export * from './primitives';
-export { PageHeader, ResourceRow } from './patterns';
+export * from './brand';
+export * from './layout';
+export * from './patterns';
