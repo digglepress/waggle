@@ -1,5 +1,5 @@
 Django>=5.2,<6.0
-djangorestframework>=3.17,<4
+djangorestframework>=3.18.3,<4
 django-cotton>=2.9,<3
 docker>=7.1,<8
 huey>=2.5,<4
