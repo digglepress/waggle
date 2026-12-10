@@ -41,6 +41,16 @@
       {% endif %}
     </c-card>
 
+    {% if database_host %}
+    <c-card title="Private connection">
+      <dl class="meta">
+        <div><dt>Hostname</dt><dd><code>{{ database_host }}</code></dd></div>
+        <div><dt>Port</dt><dd>{{ app.port }}</dd></div>
+      </dl>
+      <p class="muted">Applications on Waggle’s Swarm network can use this address after deployment.</p>
+      {% if user.is_staff %}<c-button href="{% url 'deployments:variables' app.pk %}">View environment variables</c-button>{% endif %}
+    </c-card>
+    {% else %}
     <c-card title="Domains & Routing">
       {% if user.is_staff %}
         <c-slot name="actions"><a class="link" href="{% url 'deployments:domains' app.pk %}">Manage domains</a></c-slot>
@@ -64,6 +74,7 @@
         {% endif %}
       {% endif %}
     </c-card>
+    {% endif %}
   </div>
 
   {% if user.is_staff %}

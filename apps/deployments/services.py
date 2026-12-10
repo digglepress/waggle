@@ -11,6 +11,7 @@ from apps.core.logs import deployment_log_path
 from apps.core.models import DeploymentPolicy
 from apps.core.orchestration import get_orchestrator
 from apps.deployments.build_logs import run_build
+from apps.deployments.database_templates import DATABASE_TEMPLATES
 from apps.deployments.docker_settings import relative_path
 from apps.deployments.domains import (
     DomainError,
@@ -26,7 +27,16 @@ from apps.deployments.models import SourceConnection
 from apps.deployments.registry_credentials import build_environment
 from apps.deployments.sources import image_host, registry_host, registry_namespace, repository_host
 from orchestrator.errors import OrchestratorError
-from orchestrator.spec import FileRef, Healthcheck, Mount, RegistryAuth, Resources, ServiceSpec
+from orchestrator.spec import (
+    FileRef,
+    Healthcheck,
+    Mount,
+    Placement,
+    RegistryAuth,
+    Resources,
+    ServiceSpec,
+    UpdateConfig,
+)
 
 DEPLOY_FIELDS = ("image", "repository", "revision", "git_branch", "port", "replicas",
                  "memory_mb", "cpu_millicores", "healthcheck", "environment", "secret_names",
@@ -140,8 +150,19 @@ def make_spec(deployment, image, registry_auth=None):
     app = deployment.application
     values = deployment.spec
     name = service_name(app)
+    database = DATABASE_TEMPLATES.get(app.database_engine)
+    arguments = values.get("container_command") or None
+    mounts = tuple(_service_mount(name, volume) for volume in values.get("volumes", []))
+    if database:
+        if not database_storage_valid(name, database.data_path, mounts):
+            raise DeploymentError("The database requires its original writable data volume.")
+        password = values["environment"].get(database.password_key)
+        if not password:
+            raise DeploymentError("Set the database authentication password before deploying.")
+        if database.arguments:
+            arguments = (*database.arguments, "--requirepass", password)
     labels = {"waggle.managed": "true", "waggle.app-id": str(app.pk)}
-    domains = requested_domains(values)
+    domains = [] if database else requested_domains(values)
     if domains:
         options = values.get("domain_options", {})
         routes = {}
@@ -180,9 +201,9 @@ def make_spec(deployment, image, registry_auth=None):
     cpu = values.get("cpu_millicores")
     health = values.get("healthcheck")
     return ServiceSpec(
-        name=name, image=image, replicas=values["replicas"], env=values["environment"],
+        name=name, image=image, replicas=1 if database else values["replicas"], env=values["environment"],
         command=values.get("container_entrypoint") or None,
-        args=values.get("container_command") or None,
+        args=arguments,
         working_dir=values.get("container_workdir") or None,
         user=values.get("container_user") or None,
         init=values.get("container_init", False),
@@ -195,9 +216,25 @@ def make_spec(deployment, image, registry_auth=None):
             timeout_s=values.get("health_timeout", 5), start_period_s=values.get("health_start_period", 10),
             retries=values.get("health_retries", 3),
         ) if health else None,
-        mounts=tuple(_service_mount(name, volume) for volume in values.get("volumes", [])),
+        mounts=mounts,
         registry_auth=registry_auth,
+        placement=Placement(constraints=(f"node.id == {app.database_node_id}",)) if database else Placement(),
+        update_config=UpdateConfig(order="stop-first") if database else UpdateConfig(),
+        stop_grace_period_s=60 if database else 10,
     )
+
+
+def database_storage_valid(name, target, mounts):
+    data_mounts = [item for item in mounts if item.target == target or item.target.startswith(target + "/")]
+    return data_mounts == [Mount(source=f"{name}-data", target=target, type="volume")]
+
+
+def database_mounts_valid(app, volumes):
+    database = DATABASE_TEMPLATES.get(app.database_engine)
+    if not database:
+        return True
+    name = service_name(app)
+    return database_storage_valid(name, database.data_path, [_service_mount(name, volume) for volume in volumes])
 
 
 def _service_mount(name, volume):

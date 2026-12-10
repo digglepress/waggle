@@ -55,7 +55,7 @@ from apps.deployments.queueing import (
     enqueue_deployment,
     queue_deployment,
 )
-from apps.deployments.services import owned_service, service_name
+from apps.deployments.services import database_mounts_valid, owned_service, service_name
 from apps.deployments.volume_forms import MountFormSet, mount_initial
 from orchestrator.errors import OrchestratorError
 
@@ -327,6 +327,9 @@ def volumes(request, pk):
         prefix="mounts", initial=mount_initial(app.volumes),
     )
     if request.method == "POST" and mounts.is_valid():
+        if not database_mounts_valid(app, mounts.mounts):
+            messages.error(request, "Keep the original writable data volume mounted at the database data path.")
+            return redirect("deployments:volumes", pk=pk)
         if Application.objects.filter(pk=pk, updated_at=app.updated_at).update(
             volumes=mounts.mounts, updated_at=timezone.now(),
         ):
@@ -351,6 +354,7 @@ def detail(request, pk):
             cluster_error = str(exc)
     return render(request, "deployments/detail.html", {
         "app": app, "jobs": app.deployments.defer("spec")[:5],
+        "database_host": service_name(app) if app.database_engine else "",
         "service": service, "cluster_error": cluster_error,
         "hostnames": sorted(service_hostnames(service.labels)) if service else [],
         "active_tls": (settings.CADDY_EDGE or service_tls_enabled(service.labels)) if service else False,
@@ -361,6 +365,8 @@ def detail(request, pk):
 @require_http_methods(["GET", "POST"])
 def domains(request, pk, domain_id=None):
     app = get_object_or_404(Application.objects.select_related("scope__project"), pk=pk)
+    if app.database_engine:
+        raise Http404
     if request.method == "POST":
         action = request.POST.get("action", "save")
         if action not in {"save", "delete"} or (action == "delete" and domain_id is None):

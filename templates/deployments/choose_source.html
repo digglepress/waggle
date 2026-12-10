@@ -36,5 +36,8 @@
       <c-button href="{% url 'deployments:new' scope.pk 'registry' %}" variant="primary" block><span>Use Docker image</span></c-button>
     </div>
   </div>
+  <c-card title="Database templates" subtitle="Configure a database with private networking, credentials, and persistent storage.">
+    <c-button href="{% url 'deployments:database_catalog' scope.pk %}">Browse databases</c-button>
+  </c-card>
 </div>
 {% endblock %}

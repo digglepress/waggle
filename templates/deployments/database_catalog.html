@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Database templates · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="waggle-page pl-page stack">
+  {% include "deployments/breadcrumb.html" with project=scope.project %}
+  <c-page-header title="Database templates" subtitle="Choose an engine to add to {{ scope.name }}." />
+  <div class="grid-2">
+    {% for key, engine in engines.items %}
+      <c-card title="{{ engine.name }}" subtitle="{{ engine.description }}">
+        <p><code>{{ engine.image }}</code></p>
+        <c-button href="{% url 'deployments:configure_database' scope.pk key %}" aria-label="Configure {{ engine.name }}">Configure</c-button>
+      </c-card>
+    {% endfor %}
+    <c-card title="SQLite" subtitle="SQLite runs inside your application. Mount a persistent volume at the directory containing its database file." />
+  </div>
+</div>
+{% endblock %}

@@ -209,7 +209,7 @@ class ApplicationForm(StyledForm, HealthcheckFields, forms.ModelForm):
         if kind == SourceConnection.Kind.GIT:
             choices = choices.filter(Q(oauth_provider="") | ~Q(credential="") | Q(pk=self.instance.connection_id))
         self.fields["connection"].queryset = choices
-        self.fields["connection"].required = True
+        self.fields["connection"].required = not self.instance.database_engine
         self.oauth_accounts = {}
         submodule_choices = Q(oauth_provider="") | ~Q(credential="")
         if self.instance.pk:
@@ -239,6 +239,9 @@ class ApplicationForm(StyledForm, HealthcheckFields, forms.ModelForm):
                 self.fields.pop(field)
         if self.instance.pk:
             self.fields["slug"].disabled = True
+            if self.instance.database_engine:
+                self.fields["replicas"].disabled = True
+                self.fields["port"].disabled = True
             self.initial["tags"] = ", ".join(self.instance.tags.values_list("name", flat=True))
 
     @property

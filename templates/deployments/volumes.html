@@ -6,6 +6,7 @@
 <div class="waggle-page pl-page">
   {% include "deployments/app_header.html" with active_tab="volumes" %}
   <c-card title="Volumes" subtitle="Manage the storage mounted by this service. Changes apply on the next deployment.">
+    {% if app.database_engine %}<p class="muted">The original data volume is required and stays on the selected storage node. You can add and manage other mounts here.</p>{% endif %}
     <p class="muted">Removing a mount leaves named volumes and host files intact.</p>
     <form method="post" class="stack">
       {% csrf_token %}

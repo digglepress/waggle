@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Backups · {{ app.slug }} · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="waggle-page pl-page">
+  {% include "deployments/app_header.html" with active_tab="database_backups" %}
+  <c-card title="Database backups">
+    {% if supported %}
+      <p class="muted">Backups are stored on the Waggle manager. Download a copy for off-host storage.</p>
+      <form method="post">
+        {% csrf_token %}
+        <c-button name="action" value="backup" type="submit" variant="primary">Back up now</c-button>
+      </form>
+    {% else %}
+      <p class="muted">This engine does not have a logical backup adapter. Use its native backup tools.</p>
+    {% endif %}
+  </c-card>
+  {% if supported %}
+    <c-card title="Schedule">
+      {% if schedule %}<p>Next run {{ schedule.next_run|date:"Y-m-d H:i T" }}</p>{% endif %}
+      <form method="post" class="stack">
+        {% csrf_token %}
+        {{ schedule_form.as_p }}
+        <c-form-actions><c-button name="action" value="schedule" type="submit" variant="primary">Save schedule</c-button></c-form-actions>
+      </form>
+    </c-card>
+    <c-card title="Recent operations">
+      {% for run in runs %}
+        <div class="stack">
+          <p><strong>{% if run.source_id %}Restore into {{ run.target }}{% else %}Backup{% endif %}</strong>
+            · {{ run.get_state_display }} · {{ run.created_at|date:"Y-m-d H:i T" }}
+            {% if run.size %} · {{ run.size|filesizeformat }}{% endif %}
+          </p>
+          {% if run.error %}<p class="muted">{{ run.error }}</p>{% endif %}
+          {% if run.state == "ready" and not run.source_id %}
+            <p><a href="{% url 'deployments:download_database_backup' app.pk run.pk %}">Download backup</a></p>
+            <details>
+              <summary>Restore to a new database</summary>
+              <form method="post" class="stack">
+                {% csrf_token %}
+                <input type="hidden" name="source" value="{{ run.pk }}">
+                <label for="restore-{{ run.pk }}">New database name</label>
+                <input id="restore-{{ run.pk }}" name="target" required maxlength="32" pattern="[a-z][a-z0-9_]*">
+                <p class="muted">Use a fresh name on this service. Your existing database stays in place. Verify the restore before switching your application. For MySQL or MariaDB, grant the application account access to the new database before switching.</p>
+                <c-form-actions><c-button name="action" value="restore" type="submit" variant="primary">Restore backup</c-button></c-form-actions>
+              </form>
+            </details>
+          {% endif %}
+        </div>
+      {% empty %}
+        <p class="muted">No backup or restore operations yet.</p>
+      {% endfor %}
+    </c-card>
+  {% endif %}
+</div>
+{% endblock %}

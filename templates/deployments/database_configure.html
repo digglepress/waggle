@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Configure {{ engine.name }} · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="waggle-page pl-page stack">
+  {% include "deployments/breadcrumb.html" with project=scope.project %}
+  <c-page-header title="Configure {{ engine.name }}" subtitle="Add a private database to {{ scope.name }}." />
+  <div class="coolify-grid-2">
+    <c-card title="Database settings">
+      {% if nodes %}
+        <form method="post" class="stack">
+          {% csrf_token %}
+          {{ form.non_field_errors }}
+          <div class="grid-2">
+            {% for field in form %}<c-field :field="field" />{% endfor %}
+          </div>
+          <c-form-actions>
+            <c-button type="submit" variant="primary">Create database</c-button>
+            <c-button href="{% url 'deployments:database_catalog' scope.pk %}">Back to templates</c-button>
+          </c-form-actions>
+        </form>
+      {% else %}
+        <p class="muted">A ready Swarm node that accepts tasks is required for database storage.</p>
+        <c-button href="{% url 'deployments:database_catalog' scope.pk %}">Back to templates</c-button>
+      {% endif %}
+    </c-card>
+    <c-card title="Template defaults">
+      <dl class="meta">
+        <div><dt>Image</dt><dd><code>{{ engine.image }}</code></dd></div>
+        <div><dt>Private port</dt><dd>{{ engine.port }}</dd></div>
+        <div><dt>Data directory</dt><dd><code>{{ engine.data_path }}</code></dd></div>
+      </dl>
+      <p class="muted">Waggle keeps the database on the selected node so it can reuse its data volume.</p>
+    </c-card>
+  </div>
+</div>
+{% endblock %}

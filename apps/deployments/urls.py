@@ -1,6 +1,6 @@
 from django.urls import path
 
-from apps.deployments import git_views, terminal_views, views
+from apps.deployments import database_views, git_views, terminal_views, views
 
 app_name = "deployments"
 
@@ -11,6 +11,8 @@ urlpatterns = [
     path("projects/<int:project_id>/environments/new/", views.new_environment, name="new_environment"),
     path("environments/<int:pk>/", views.environment, name="environment"),
     path("environments/<int:env_id>/new/", views.choose_source, name="choose_source"),
+    path("environments/<int:env_id>/new/databases/", database_views.catalog, name="database_catalog"),
+    path("environments/<int:env_id>/new/databases/<slug:engine_id>/", database_views.configure, name="configure_database"),
     path("environments/<int:env_id>/new/<str:kind>/", views.edit, name="new"),
     path("connections/", views.connections, name="connections"),
     path("git-integrations/", git_views.integrations, name="git_integrations"),
@@ -40,6 +42,10 @@ urlpatterns = [
     path("<int:pk>/logs/", views.logs, name="logs"),
     path("<int:pk>/logs/stream/", views.runtime_stream, name="runtime_stream"),
     path("<int:pk>/variables/", views.variables, name="variables"),
+    path("<int:pk>/webhooks/", database_views.webhooks, name="database_webhooks"),
+    path("<int:pk>/webhooks/deploy/", database_views.trigger_webhook, name="trigger_database_webhook"),
+    path("<int:pk>/backups/", database_views.backups, name="database_backups"),
+    path("<int:pk>/backups/<int:run_id>/download/", database_views.download_backup, name="download_database_backup"),
     path("<int:pk>/volumes/", views.volumes, name="volumes"),
     path("<int:pk>/deployments/<int:job_id>/", views.job, name="job"),
     path("<int:pk>/deployments/<int:job_id>/stream/", views.deployment_stream, name="deployment_stream"),

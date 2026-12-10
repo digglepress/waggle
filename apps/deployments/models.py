@@ -100,6 +100,9 @@ class Application(TimeStampedModel):
         validators=[RegexValidator(r"\A[a-z0-9]+(?:-[a-z0-9]+)*\Z")],
     )
     image = models.CharField(max_length=300, blank=True)
+    database_engine = models.CharField(max_length=24, blank=True, editable=False)
+    database_node_id = models.CharField(max_length=64, blank=True, editable=False)
+    database_webhook_digest = models.CharField(max_length=64, blank=True, editable=False)
     repository = models.URLField(max_length=300, blank=True)
     revision = models.CharField(max_length=40, blank=True)
     git_branch = models.CharField(max_length=255, blank=True)
@@ -194,3 +197,36 @@ ACTIVE_DEPLOYMENT_STATES = (
     Deployment.State.RUNNING,
     Deployment.State.CONVERGING,
 )
+
+
+class DatabaseBackupSchedule(models.Model):
+    application = models.OneToOneField(Application, on_delete=models.CASCADE, related_name="backup_schedule")
+    interval_hours = models.PositiveSmallIntegerField(default=24, choices=[(1, "Hourly"), (24, "Daily"), (168, "Weekly")])
+    next_run = models.DateTimeField()
+
+    def __str__(self):
+        return f"Database backup schedule for {self.application_id}"
+
+
+class DatabaseBackupRun(TimeStampedModel):
+    class State(models.TextChoices):
+        QUEUED = "queued", "Queued"
+        RUNNING = "running", "Running"
+        READY = "ready", "Completed"
+        FAILED = "failed", "Failed"
+
+    application = models.ForeignKey(Application, on_delete=models.PROTECT, related_name="backup_runs")
+    source = models.ForeignKey("self", null=True, blank=True, on_delete=models.PROTECT)
+    target = models.CharField(max_length=32, blank=True)
+    state = models.CharField(max_length=10, choices=State.choices, default=State.QUEUED)
+    size = models.PositiveBigIntegerField(default=0)
+    checksum = models.CharField(max_length=64, blank=True)
+    error = models.CharField(max_length=240, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["application"], condition=models.Q(state__in=["queued", "running"]),
+                name="one_active_database_backup_run",
+            ),
+        ]

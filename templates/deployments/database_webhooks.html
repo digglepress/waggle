@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Webhooks · {{ app.slug }} · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="waggle-page pl-page">
+  {% include "deployments/app_header.html" with active_tab="database_webhooks" %}
+  <c-card title="Deploy webhook" subtitle="Queue a deployment for this database from an automation tool.">
+    <p><label for="database-webhook-url">Webhook URL</label>
+      <input id="database-webhook-url" type="text" value="{{ webhook_url }}" readonly></p>
+    <p class="muted">Send a POST request with the webhook token in the Authorization header using the Bearer scheme.</p>
+    {% if token %}
+      <p><label for="database-webhook-token">New token</label>
+        <input id="database-webhook-token" type="text" value="{{ token }}" readonly autocomplete="off"></p>
+      <p class="muted">Copy the token now. Waggle only displays it when generated.</p>
+    {% endif %}
+    <form method="post" class="stack">
+      {% csrf_token %}
+      <c-form-actions>
+        <c-button type="submit" name="action" value="rotate" variant="primary">{% if app.database_webhook_digest %}Rotate token{% else %}Generate token{% endif %}</c-button>
+        {% if app.database_webhook_digest %}<c-button type="submit" name="action" value="revoke">Revoke token</c-button>{% endif %}
+      </c-form-actions>
+    </form>
+  </c-card>
+</div>
+{% endblock %}
