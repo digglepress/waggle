@@ -66,6 +66,10 @@ test('service creation, configuration, routing and administration use React pane
   await page.getByLabel('Service name').fill('react-created');
   await page.getByLabel('Source connection').selectOption({ label: 'Docker Hub (docker.io)' });
   await page.getByLabel('Image reference').fill('nginx:alpine');
+  await expect(page.getByRole('heading', { name: 'Health checks', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Volumes', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Environment variables', exact: true })).toBeVisible();
+  await page.getByLabel('Health check command').fill('true');
   await page.getByLabel('Environment variables').fill('APP_MODE=staging');
   await page.getByRole('button', { name: 'Add mount', exact: true }).click();
   await page.getByLabel('Volume name', { exact: true }).fill('data');
@@ -73,6 +77,20 @@ test('service creation, configuration, routing and administration use React pane
   await page.getByRole('button', { name: 'Save service' }).click();
   await expect(page.getByRole('heading', { name: 'Environment variables', exact: true })).toBeVisible();
   await expect(page.getByLabel('Environment variables')).toHaveValue('APP_MODE=staging');
+  await page.getByRole('link', { name: 'Health checks', exact: true }).click();
+  await expect(page.getByLabel('Health check command')).toHaveValue('true');
+  await page.getByRole('link', { name: 'Volumes', exact: true }).click();
+  await expect(page.getByLabel('Volume name')).toHaveValue('data');
+  await page.getByLabel('Mount type').selectOption('tmpfs');
+  await page.getByLabel('Size (MiB)').fill('64');
+  await page.getByRole('button', { name: 'Save volumes' }).click();
+  await page.reload();
+  await expect(page.getByLabel('Mount type')).toHaveValue('tmpfs');
+  await expect(page.getByLabel('Size (MiB)')).toHaveValue('64');
+  await page.getByRole('button', { name: 'Remove mount' }).click();
+  await page.getByRole('button', { name: 'Save volumes' }).click();
+  await page.reload();
+  await expect(page.getByText('No mounts configured.', { exact: false })).toBeVisible();
 
   await page.goto('/apps/1/edit/');
   await expect(page.getByLabel('Image reference')).toHaveValue('nginx:alpine');

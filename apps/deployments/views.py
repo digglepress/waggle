@@ -279,15 +279,21 @@ def edit(request, pk=None, env_id=None, kind=None):
         fields = form_schema(form, submit="Save service")
         extra = {"git_accounts": list(form.oauth_accounts)}
         if inline_env:
-            fields["fields"].extend(form_schema(inline_env)["fields"])
-            fields["fields"].extend(form_schema(secrets)["fields"])
+            environment_fields = form_schema(inline_env)["fields"] + form_schema(secrets)["fields"]
+            fields["fields"].extend(environment_fields)
+            fields["groups"] = [
+                {"title": "Health checks", "names": HEALTH_FIELDS},
+                {"title": "Environment variables", "names": [item["name"] for item in environment_fields]},
+            ]
             extra["mount_fields"] = form_schema(mounts.empty_form)["fields"]
             extra["mounts"] = [form_schema(item)["fields"] for item in mounts.forms]
             fields["errors"].extend(mounts.non_form_errors())
         return panel_response(
             f"Edit {app.slug}" if app else f"New service · {label}",
             sections=[fields], links=links, extra=extra,
-            invalid=form.is_bound and any(item.errors for item in (form, mounts, inline_env, secrets) if item is not None),
+            invalid=form.is_bound and bool(
+                fields["errors"] or any(item.errors for item in (form, mounts, inline_env, secrets) if item is not None)
+            ),
         )
     return render(request, "deployments/form.html", {
         "form": form, "app": app, "scope": scope, "kind": kind,

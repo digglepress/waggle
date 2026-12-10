@@ -34,6 +34,7 @@ const panelSchema = z.object({
   title: z.string(),
   sections: z.array(z.object({
     fields: z.array(field),
+    groups: z.array(z.object({ title: z.string(), names: z.array(z.string()) })).optional(),
     errors: z.array(z.string()),
     submit: z.string(),
     fixed: z.record(z.string(), z.string()),
@@ -237,14 +238,35 @@ function PanelSection({ section, accounts, submit, busy, mountFields, initialMou
   const account = String(values.connection ?? section.fields.find((item) => item.name === 'connection')?.value ?? '');
   const repo = String(values.repository ?? section.fields.find((item) => item.name === 'repository')?.value ?? '');
   const longForm = section.fields.length >= 6 || !!mountFields;
+  const groups = section.groups ?? [];
+  const groupedNames = new Set(groups.flatMap((group) => group.names));
 
   function update(name: string, value: z.infer<typeof inputValue>) {
     setDirty(true);
     setValues((current) => ({ ...current, [name]: value }));
   }
 
+  function renderField(item: Field) {
+    return (
+      <Control
+        key={item.name}
+        item={item}
+        value={values[item.name] ?? item.value}
+        change={(value) => update(item.name, value)}
+      />
+    );
+  }
+
+  function visibleMountFields(items: Field[]) {
+    const typeField = items.find((item) => item.name.endsWith('-type'));
+    const type = typeField && (values[typeField.name] ?? typeField.value);
+    const typeFields = type === 'bind' ? ['source'] : type === 'tmpfs' ? ['size_mb'] : ['name', 'driver'];
+    const visibleFields = ['type', 'target', 'read_only', ...typeFields];
+    return items.filter((item) => visibleFields.includes(item.name.split('-').at(-1) ?? ''));
+  }
+
   return (
-    <FormSection title={section.submit}>
+    <FormSection title={groups.length ? 'Service configuration' : section.submit}>
       <form
         className={longForm ? 'wg-form wg-form-wide' : 'wg-form'}
         onChange={() => setDirty(true)}
@@ -261,7 +283,7 @@ function PanelSection({ section, accounts, submit, busy, mountFields, initialMou
           if (mountFields) {
             data['mounts-TOTAL_FORMS'] = String(mounts.length);
             data['mounts-INITIAL_FORMS'] = '0';
-            mounts.forEach(({ items }, index) => items.forEach((item) => {
+            mounts.forEach(({ items }, index) => visibleMountFields(items).forEach((item) => {
               const value = values[item.name] ?? item.value;
               if (!item.disabled && value !== false) {
                 data[item.name.replace(/^mounts-\d+-/, 'mounts-' + index + '-')] = value === true ? 'on' : value;
@@ -274,66 +296,65 @@ function PanelSection({ section, accounts, submit, busy, mountFields, initialMou
       >
         <WaggleStack gap="md">
           {section.errors.map((message) => <WaggleAlert key={message} color="red">{message}</WaggleAlert>)}
-          {section.fields.map((item) => (
-            <Control
-              key={item.name}
-              item={item}
-              value={values[item.name] ?? item.value}
-              change={(value) => update(item.name, value)}
-            />
-          ))}
+          {section.fields.filter((item) => !groupedNames.has(item.name)).map(renderField)}
           {accounts.includes(Number(account)) && (
             <RepoPicker key={account} account={account} currentRepo={repo} update={update} />
           )}
+          {groups.map(({ title, names }) => (
+            <FormSection key={title} title={title}>
+              <WaggleStack gap="sm">
+                {section.fields.filter((item) => names.includes(item.name)).map(renderField)}
+              </WaggleStack>
+            </FormSection>
+          ))}
           {mountFields && (
-            <WaggleStack gap="sm">
-              <WaggleGroup justify="space-between" align="center">
-                <WaggleText fw={650} size="sm">Persistent storage</WaggleText>
-                <WaggleButton
-                  variant="default"
-                  size="xs"
-                  disabled={mounts.length >= 16}
-                  onClick={() => {
-                    setDirty(true);
-                    setMounts((current) => [...current, {
-                      key: nextMount,
-                      items: mountFields
-                        .filter((item) => !item.name.endsWith('-DELETE'))
-                        .map((item) => ({ ...item, name: item.name.replace('__prefix__', String(nextMount)) })),
-                    }]);
-                    setNextMount((current) => current + 1);
-                  }}
-                >
-                  Add mount
-                </WaggleButton>
-              </WaggleGroup>
-              {mounts.map(({ key, items }) => (
-                <WaggleCard key={key}>
-                  <WaggleStack gap="sm">
-                    {items.map((item) => (
-                      <Control
-                        key={item.name}
-                        item={item}
-                        value={values[item.name] ?? item.value}
-                        change={(value) => update(item.name, value)}
-                      />
-                    ))}
-                    <div>
-                      <WaggleButton
-                        variant="default"
-                        size="xs"
-                        onClick={() => {
-                          setDirty(true);
-                          setMounts((current) => current.filter((part) => part.key !== key));
-                        }}
-                      >
-                        Remove mount
-                      </WaggleButton>
-                    </div>
-                  </WaggleStack>
-                </WaggleCard>
-              ))}
-            </WaggleStack>
+            <FormSection title="Volumes" description="Mount a named volume, a host path, or temporary memory.">
+              <WaggleStack gap="sm">
+                <WaggleGroup justify="space-between" align="center">
+                  <WaggleButton
+                    variant="default"
+                    size="xs"
+                    disabled={mounts.length >= 16}
+                    onClick={() => {
+                      setDirty(true);
+                      setMounts((current) => [...current, {
+                        key: nextMount,
+                        items: mountFields
+                          .filter((item) => !item.name.endsWith('-DELETE'))
+                          .map((item) => ({ ...item, name: item.name.replace('__prefix__', String(nextMount)) })),
+                      }]);
+                      setNextMount((current) => current + 1);
+                    }}
+                  >
+                    Add mount
+                  </WaggleButton>
+                </WaggleGroup>
+                {mounts.map(({ key, items }, index) => (
+                  <WaggleCard key={key}>
+                    <WaggleStack gap="sm">
+                      {visibleMountFields(items).map((item) => {
+                        const errors = initialMounts?.[index]?.find((submitted) =>
+                          submitted.name.replace(/^mounts-\d+-/, '') === item.name.replace(/^mounts-\d+-/, '')
+                        )?.errors;
+                        return renderField({ ...item, errors: errors ?? item.errors });
+                      })}
+                      <div>
+                        <WaggleButton
+                          variant="default"
+                          size="xs"
+                          onClick={() => {
+                            setDirty(true);
+                            setMounts((current) => current.filter((part) => part.key !== key));
+                          }}
+                        >
+                          Remove mount
+                        </WaggleButton>
+                      </div>
+                    </WaggleStack>
+                  </WaggleCard>
+                ))}
+              </WaggleStack>
+            </FormSection>
           )}
           {longForm && dirty ? (
             <StickyActionBar dirty={dirty} hint="Unsaved form changes">
