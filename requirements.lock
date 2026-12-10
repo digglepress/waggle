@@ -8,6 +8,7 @@ charset-normalizer==3.5.2
 cryptography==50.0.2
 Django==5.2.19
 django-cotton==2.9.0
+djangorestframework==3.17.1
 docker==7.2.0
 gunicorn==23.0.0
 huey==3.5.4

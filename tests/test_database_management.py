@@ -54,6 +54,7 @@ class DatabaseBackupTests(TestCase):
             execute(restore)
             self.assertEqual([call.args[1] for call in client.call_args_list], ["createdb", "pg_restore"])
             self.assertIn("recovered", client.call_args.args[2])
+            self.assertIn("--username", client.call_args.args[2])
             client.reset_mock()
             restore.target = "live"
             with self.assertRaisesMessage(BackupError, "fresh database"):

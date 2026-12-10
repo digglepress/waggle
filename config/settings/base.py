@@ -72,6 +72,7 @@ ALLOWED_HOSTS = env_list("WAGGLE_ALLOWED_HOSTS", ("*",) if DEBUG else ())
 CSRF_TRUSTED_ORIGINS = env_list("WAGGLE_CSRF_TRUSTED_ORIGINS")
 
 APP_VERSION = VERSION
+REACT_DASHBOARD = env_bool("WAGGLE_REACT_DASHBOARD", False)
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -81,6 +82,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "django_cotton",
+    "rest_framework",
     "apps.core",
     "apps.servers",
     "apps.deployments",
@@ -97,6 +99,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "apps.core.react_dashboard.ReactDashboardMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"

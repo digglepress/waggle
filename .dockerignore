@@ -19,3 +19,7 @@ tests
 deploy/backups
 *.md
 requirements-dev.txt
+frontend/node_modules/
+static/waggle-ui/
+frontend/test-results/
+frontend/playwright-report/

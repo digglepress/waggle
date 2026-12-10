@@ -14,6 +14,13 @@ RUN git init \
         -ldflags="-s -w -X github.com/docker/buildx/version.Version=v0.39.1 -X github.com/docker/buildx/version.Package=github.com/docker/buildx -X github.com/docker/buildx/version.Revision=334b63fe2bb0f0e89a8fd067704a0d113f57ec25" \
         -o /out/docker-buildx ./cmd/buildx
 
+FROM --platform=$BUILDPLATFORM node:24-bookworm-slim AS frontend
+WORKDIR /app/frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY frontend/ ./
+RUN npm run build
+
 FROM python:3.13-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7 AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -53,6 +60,7 @@ RUN python -m pip install --no-cache-dir -r requirements.lock \
     && python -m pip uninstall -y pip
 
 COPY . .
+COPY --from=frontend /app/static/waggle-ui ./static/waggle-ui
 RUN chmod +x deploy/entrypoint.sh
 
 ARG WAGGLE_VERSION=dev

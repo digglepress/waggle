@@ -47,6 +47,11 @@ def files(request, pk):
 def access_page(request, pk, *, template):
     require_operator(request)
     app = get_object_or_404(Application.objects.select_related("scope__project"), pk=pk)
+    rows, error = replica_rows(app)
+    return render(request, template, {"app": app, "rows": rows, "error": error, "command_limit": COMMAND_LIMIT})
+
+
+def replica_rows(app):
     rows, error = [], ""
     try:
         orchestrator = get_orchestrator()
@@ -56,10 +61,7 @@ def access_page(request, pk, *, template):
             rows = [(item, names.get(item.node_id, item.node_id)) for item in tasks]
     except OrchestratorError:
         error = "Could not read running replicas from Swarm."
-    return render(request, template, {
-        "app": app, "rows": rows, "error": error,
-        "command_limit": COMMAND_LIMIT,
-    })
+    return rows, error
 
 
 @never_cache
@@ -68,8 +70,10 @@ def access_page(request, pk, *, template):
 def execute(request, pk):
     require_operator(request)
     app = get_object_or_404(Application, pk=pk)
-    command = request.POST.get("command", "")
-    task_id = request.POST.get("task", "")
+    return execute_command(request, app, request.POST.get("task", ""), request.POST.get("command", ""))
+
+
+def execute_command(request, app, task_id, command):
     if not task_id or len(task_id) > 64 or not command.strip() or "\0" in command or len(command) > COMMAND_LIMIT:
         return JsonResponse({"error": "Select a replica and enter a command of up to 4096 characters."}, status=400)
     try:
@@ -100,12 +104,14 @@ def execute(request, pk):
 def browse_files(request, pk):
     require_operator(request)
     app = get_object_or_404(Application, pk=pk)
-    task_id = request.POST.get("task", "")
-    action = request.POST.get("action")
+    return browse_container(request, app, request.POST.get("task", ""), request.POST.get("action"), request.POST.get("path", "/"))
+
+
+def browse_container(request, app, task_id, action, raw_path):
     if not 1 <= len(task_id) <= 64:
         return JsonResponse({"error": "Select a running replica."}, status=400)
     try:
-        path = browse_path(request.POST.get("path", "/"))
+        path = browse_path(raw_path)
         command = file_command(action, path)
     except BrowserError as exc:
         return JsonResponse({"error": str(exc)}, status=400)

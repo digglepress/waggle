@@ -6,7 +6,8 @@ import json
 
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
-from django.views.decorators.http import require_http_methods
+from rest_framework.decorators import api_view, authentication_classes, renderer_classes
+from rest_framework.renderers import JSONRenderer
 
 from apps.core import audit
 from apps.core.api_auth import require_token
@@ -17,6 +18,8 @@ from apps.deployments.queueing import (
     DeploymentQueueError,
     queue_deployment,
 )
+
+JSON_RENDERERS = [JSONRenderer]
 
 
 def _deployment(job) -> dict:
@@ -106,7 +109,7 @@ def _enqueue(request, app, operation, *, target=None):
             "deployment_id": job.pk,
             "rollback_target": target.pk if target else None,
             "via": "api",
-            "token": request.api_token.name,
+            **({"token": request.api_token.name} if hasattr(request, "api_token") else {}),
         },
     )
     return JsonResponse({"deployment": _deployment(job)}, status=202)
@@ -156,37 +159,49 @@ def _me(request):
     })
 
 
-@require_http_methods(["GET"])
+@api_view(["GET"])
+@authentication_classes([])
+@renderer_classes(JSON_RENDERERS)
 @require_token("read")
 def services(request):
     return _services(request)
 
 
-@require_http_methods(["GET"])
+@api_view(["GET"])
+@authentication_classes([])
+@renderer_classes(JSON_RENDERERS)
 @require_token("read")
 def service_detail(request, pk):
     return _service_detail(request, pk)
 
 
-@require_http_methods(["POST"])
+@api_view(["POST"])
+@authentication_classes([])
+@renderer_classes(JSON_RENDERERS)
 @require_token("deploy")
 def deploy(request, pk):
     return _deploy(request, pk)
 
 
-@require_http_methods(["POST"])
+@api_view(["POST"])
+@authentication_classes([])
+@renderer_classes(JSON_RENDERERS)
 @require_token("deploy")
 def rollback(request, pk):
     return _rollback(request, pk)
 
 
-@require_http_methods(["GET"])
+@api_view(["GET"])
+@authentication_classes([])
+@renderer_classes(JSON_RENDERERS)
 @require_token("read")
 def deployment_detail(request, pk):
     return _deployment_detail(request, pk)
 
 
-@require_http_methods(["GET"])
+@api_view(["GET"])
+@authentication_classes([])
+@renderer_classes(JSON_RENDERERS)
 @require_token("read")
 def me(request):
     return _me(request)

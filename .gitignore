@@ -19,3 +19,7 @@ deploy/backups/
 Thumbs.db
 .idea/
 .vscode/
+frontend/node_modules/
+static/waggle-ui/
+frontend/test-results/
+frontend/playwright-report/

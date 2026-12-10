@@ -15,6 +15,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 from django.views.generic import TemplateView
 
+from apps.core.management_panels import panel_response
 from apps.deployments.models import Application, Deployment
 from apps.servers.models import Server
 
@@ -120,6 +121,12 @@ def audit_log(request):
     page = Paginator(
         AuditEvent.objects.select_related("actor").defer("detail"), 100,
     ).get_page(request.GET.get("page"))
+    if getattr(request, "management_panel", False):
+        return panel_response("Audit log", rows=[
+            {"title": item.action, "detail": f"{item.created_at.isoformat()} · "
+             f"{item.actor or 'System'} · {item.target_label}"}
+            for item in page
+        ], extra={"page": page.number, "pages": page.paginator.num_pages})
     response = render(request, "core/audit.html", {"page": page})
     response["Cache-Control"] = "no-store"
     return response

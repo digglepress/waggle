@@ -7,6 +7,7 @@ from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods, require_POST
 
+from apps.core.management_panels import form_schema, panel_response
 from apps.deployments.forms import StyledForm
 
 from . import audit
@@ -37,6 +38,17 @@ def team(request):
         audit.record(request, "team.create", target=member,
                      detail={"is_staff": member.is_staff, "is_active": member.is_active})
         form = TeamMemberForm()
+    if getattr(request, "management_panel", False):
+        return panel_response("Team", sections=[form_schema(form, submit="Create team member")], rows=[
+            {"title": member.username, "detail": "Owner" if member.is_superuser else
+             ("Operator" if member.is_staff else "Viewer"), "actions": [] if member.is_superuser else [
+                 {"label": label, "fields": {"action": action}, "endpoint": f"team/{member.pk}/"}
+                 for label, action in (
+                     ("Make viewer", "viewer") if member.is_staff else ("Make operator", "operator"),
+                     ("Disable", "disable") if member.is_active else ("Enable", "enable"),
+                 )
+             ]} for member in User.objects.order_by("username")
+        ], extra={"secret": password}, invalid=form.is_bound and bool(form.errors))
     response = render(request, "core/team.html", {
         "form": form, "members": User.objects.order_by("username"), "password": password,
     })

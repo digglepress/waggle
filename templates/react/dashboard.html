@@ -1,0 +1,15 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Waggle</title>
+  {% for style in styles %}<link rel="stylesheet" href="{% static style %}">{% endfor %}
+  <script type="module" src="{% static entry %}"></script>
+</head>
+<body>
+  {{ bootstrap|json_script:"waggle-bootstrap" }}
+  <div id="waggle-root"></div>
+  <noscript>Enable JavaScript to use the Waggle dashboard.</noscript>
+</body>
+</html>

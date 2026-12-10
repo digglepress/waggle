@@ -17,6 +17,7 @@ from django.views.generic import CreateView, DetailView, ListView
 from apps.core import audit, upgrades
 from apps.core.locks import LockBusy, operation_lock
 from apps.core.logs import read_new_lines
+from apps.core.management_panels import form_schema, panel_response
 from apps.core.orchestration import cluster_status
 from orchestrator.errors import OrchestratorError
 
@@ -63,17 +64,22 @@ class ServerCreateView(StaffOnlyMixin, CreateView):
         return context
 
     def form_valid(self, form):
-        self.object = form.save()
-        self.object.status = Server.Status.PROVISIONING
-        self.object.save(update_fields=["status", "updated_at"])
-        audit.record(self.request, "server.create", target=self.object,
-                     detail={"role": self.object.role, "address": self.object.address})
-        bootstrap_server(self.object.pk)
+        self.object = onboard_server(self.request, form)
         messages.info(
             self.request,
             f"Bootstrapping {self.object.name}. Watch the log on this page.",
         )
         return redirect(self.object.get_absolute_url())
+
+
+def onboard_server(request, form):
+    server = form.save()
+    server.status = Server.Status.PROVISIONING
+    server.save(update_fields=["status", "updated_at"])
+    audit.record(request, "server.create", target=server,
+                 detail={"role": server.role, "address": server.address})
+    bootstrap_server(server.pk)
+    return server
 
 
 class ServerDetailView(StaffOnlyMixin, DetailView):
@@ -250,11 +256,26 @@ class SSHKeyListView(StaffOnlyMixin, ListView):
     template_name = "servers/keys.html"
     context_object_name = "keys"
 
+    def render_to_response(self, context, **response_kwargs):
+        if getattr(self.request, "management_panel", False):
+            return panel_response("SSH keys", rows=[
+                {"title": key.name, "detail": key.public_key} for key in context["keys"]
+            ], links=[{"label": "Add SSH key", "href": reverse("servers:key_add")}])
+        return super().render_to_response(context, **response_kwargs)
+
+
 
 class SSHKeyCreateView(StaffOnlyMixin, CreateView):
     model = SSHKey
     form_class = SSHKeyForm
     template_name = "servers/key_form.html"
+
+    def render_to_response(self, context, **response_kwargs):
+        if getattr(self.request, "management_panel", False):
+            form = context["form"]
+            return panel_response("Add SSH key", sections=[form_schema(form, submit="Save SSH key")],
+                                  invalid=form.is_bound and bool(form.errors))
+        return super().render_to_response(context, **response_kwargs)
 
     def get_success_url(self):
         return reverse("servers:keys")

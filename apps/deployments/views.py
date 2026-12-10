@@ -18,6 +18,7 @@ from django.views.decorators.http import require_GET, require_http_methods, requ
 
 from apps.core import audit
 from apps.core.logs import deployment_log_path
+from apps.core.management_panels import form_schema, panel_response
 from apps.core.orchestration import get_orchestrator
 from apps.deployments import git_oauth
 from apps.deployments.database_templates import DATABASE_TEMPLATES
@@ -237,20 +238,24 @@ def edit(request, pk=None, env_id=None, kind=None):
         request.POST if request.method == "POST" else None, instance=app, scope=scope, kind=kind,
         initial=initial,
     )
-    mounts = variables = secrets = None
+    mounts = variables = secrets = inline_env = None
     if not app:
         mounts = MountFormSet(request.POST if "mounts-TOTAL_FORMS" in request.POST else None, prefix="mounts")
         variables = VariablesFormSet(
             request.POST if "variables-TOTAL_FORMS" in request.POST else None, prefix="variables",
         )
         secrets = SwarmSecretsForm(request.POST if "secrets-names" in request.POST else None, prefix="secrets")
+        if getattr(request, "management_panel", False):
+            inline_env = TextVariablesForm(request.POST if "variables" in request.POST else None)
     if request.method == "POST" and all(
-        item.is_valid() for item in (form, mounts, variables, secrets) if item is not None and item.is_bound
+        item.is_valid() for item in (form, mounts, variables, secrets, inline_env) if item is not None and item.is_bound
     ):
         if mounts is not None and mounts.is_bound:
             form.instance.volumes = mounts.mounts
         if variables is not None and variables.is_bound:
             form.instance.environment = variables.variables
+        if inline_env is not None and inline_env.is_bound:
+            form.instance.environment = inline_env.cleaned_data["variables"]
         if secrets is not None and secrets.is_bound:
             form.instance.secret_names = secrets.cleaned_data["names"]
         try:
@@ -266,6 +271,24 @@ def edit(request, pk=None, env_id=None, kind=None):
                 detail={"kind": kind, "replicas": item.replicas, "port": item.port},
             )
             return redirect("deployments:detail" if app else "deployments:variables", pk=item.pk)
+    if getattr(request, "management_panel", False):
+        links = [
+            {"label": "Git integrations", "href": reverse("deployments:git_integrations", query={"environment": scope.pk})},
+            {"label": "Container registries", "href": reverse("deployments:connections")},
+        ]
+        fields = form_schema(form, submit="Save service")
+        extra = {"git_accounts": list(form.oauth_accounts)}
+        if inline_env:
+            fields["fields"].extend(form_schema(inline_env)["fields"])
+            fields["fields"].extend(form_schema(secrets)["fields"])
+            extra["mount_fields"] = form_schema(mounts.empty_form)["fields"]
+            extra["mounts"] = [form_schema(item)["fields"] for item in mounts.forms]
+            fields["errors"].extend(mounts.non_form_errors())
+        return panel_response(
+            f"Edit {app.slug}" if app else f"New service · {label}",
+            sections=[fields], links=links, extra=extra,
+            invalid=form.is_bound and any(item.errors for item in (form, mounts, inline_env, secrets) if item is not None),
+        )
     return render(request, "deployments/form.html", {
         "form": form, "app": app, "scope": scope, "kind": kind,
         "heading": f"Edit {app.slug}" if app else f"New service · {label}",
@@ -429,6 +452,20 @@ def _domain_page(request, app, form, domain_id):
     configured = list(app.domains.all())
     pending_job = app.deployments.filter(state__in=ACTIVE_DEPLOYMENT_STATES).order_by("-pk").first()
     latest_job = pending_job or app.deployments.order_by("-pk").first()
+    if getattr(request, "management_panel", False):
+        return panel_response(
+            f"{app.slug} · Domains",
+            sections=[form_schema(form, submit="Save domain")],
+            rows=[
+                {"title": domain.hostname, "detail": domain.path_prefix or "/", "href": reverse(
+                    "deployments:edit_domain", args=[app.pk, domain.pk],
+                )} for domain in configured
+            ],
+            links=[{"label": "Add domain", "href": reverse("deployments:domains", args=[app.pk])}],
+            extra={"note": "Live routes: " + (", ".join(active) if active else "None reported"),
+                   "delete_domain": domain_id is not None},
+            invalid=form.is_bound and bool(form.errors),
+        )
     return render(request, "deployments/domains.html", {
         "app": app, "form": form, "active": active,
         "domains": configured, "editing_domain_id": domain_id, "pending_job": pending_job, "latest_job": latest_job,
@@ -473,7 +510,7 @@ def delete_service(request, pk):
         if previous != confirmation or request.POST.get("name") != app.slug:
             messages.error(request, "Review the current volume list and enter the exact service name.")
         else:
-            remove_volumes = request.POST.get("remove_volumes") == "1"
+            remove_volumes = request.POST.get("remove_volumes") in {"1", "on"}
             try:
                 with transaction.atomic():
                     job = Deployment.objects.create(
@@ -493,6 +530,19 @@ def delete_service(request, pk):
                 else:
                     messages.success(request, "Service deletion queued. Refresh to check progress.")
                     return redirect("deployments:environment", pk=app.scope_id)
+    if getattr(request, "management_panel", False):
+        from django import forms
+
+        form = forms.Form()
+        form.fields["name"] = forms.CharField(label=f"Type {app.slug} to confirm")
+        if volumes:
+            form.fields["remove_volumes"] = forms.BooleanField(label="Also delete the named volumes", required=False)
+        return panel_response(
+            f"Delete {app.slug}", sections=[form_schema(form, submit="Delete service", fixed={
+                "confirmation": signing.dumps(confirmation, salt="service-deletion"),
+            })], rows=[{"title": volume} for volume in volumes],
+            extra={"note": "This removes the service and its deployment history. Selected volume data is permanently deleted."},
+        )
     return render(request, "deployments/delete_service.html", {
         "app": app, "volumes": volumes, "confirmation": signing.dumps(confirmation, salt="service-deletion"),
     })
@@ -562,6 +612,14 @@ def notifications(request):
         state__in=[Deployment.State.SUBMITTED, Deployment.State.FAILED],
     ).select_related("application").defer("spec").order_by("-updated_at")
     page = Paginator(events, 25).get_page(request.GET.get("page"))
+    if getattr(request, "management_panel", False):
+        return panel_response("Notifications", rows=[
+            {"title": f"{item.application.slug} · {item.status_label}",
+             "detail": item.updated_at.isoformat(),
+             "href": reverse("deployments:job", args=[item.application_id, item.pk])}
+            for item in page
+        ], extra={"action": {"label": "Mark all as read", "fields": {}}, "page": page.number,
+                  "pages": page.paginator.num_pages})
     return render(request, "deployments/notifications.html", {"page": page, "seen": seen})
 
 

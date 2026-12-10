@@ -25,6 +25,9 @@ urlpatterns = [
     path("", include("apps.core.urls")),
     path("", include("apps.servers.urls")),
     path("apps/", include("apps.deployments.urls")),
+    path("api/ui/v1/", include("apps.deployments.ui_api")),
+    path("api/ui/v1/", include("apps.deployments.management_api")),
+    path("api/ui/v1/", include("apps.deployments.panel_api")),
     path("api/v1/", include("apps.deployments.api_urls")),
 ]
 

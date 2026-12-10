@@ -15,6 +15,7 @@ from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
 from apps.core import audit
+from apps.core.management_panels import form_schema, panel_response
 from apps.core.orchestration import get_orchestrator
 from apps.deployments.database_backups import SUPPORTED, TARGET, archive_path, enqueue
 from apps.deployments.database_templates import DATABASE_TEMPLATES
@@ -106,6 +107,10 @@ def configure(request, env_id, engine_id):
                 audit.record(request, "database.create", target=app, detail={"engine": engine_id})
                 messages.success(request, "Database configured. Deploy it to start the service.")
                 return redirect("deployments:detail", pk=app.pk)
+    if getattr(request, "management_panel", False):
+        return panel_response(f"Configure {engine.name}", sections=[form_schema(form, submit="Create database")],
+                              extra={"note": engine.description},
+                              invalid=form.is_bound and bool(form.errors))
     return render(request, "deployments/database_configure.html", {
         "scope": scope, "engine": engine, "form": form, "nodes": nodes,
     })
@@ -216,6 +221,18 @@ def webhooks(request, pk):
         audit.record(request, f"database.webhook.{action}", target=app)
         if not token:
             return redirect("deployments:database_webhooks", pk=pk)
+    if getattr(request, "management_panel", False):
+        return panel_response("Database webhooks", rows=[{
+            "title": "Deploy webhook", "detail": request.build_absolute_uri(
+                reverse("deployments:trigger_database_webhook", args=[pk]),
+            ),
+        }], extra={
+            "secret": token,
+            "action": {"label": "Rotate token" if app.database_webhook_digest else "Generate token",
+                       "fields": {"action": "rotate"}},
+            "secondary_action": {"label": "Revoke token", "fields": {"action": "revoke"}}
+            if app.database_webhook_digest else None,
+        })
     return render(request, "deployments/database_webhooks.html", {
         "app": app, "token": token,
         "webhook_url": request.build_absolute_uri(reverse("deployments:trigger_database_webhook", args=[pk])),

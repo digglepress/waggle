@@ -276,3 +276,25 @@ The installer allows inbound TCP 80 and 443 in supported host firewalls and chec
   ```bash
   docker compose --env-file /opt/waggle/deploy/.env -f /opt/waggle/deploy/docker-compose.yml exec -T web python manage.py sync_cluster
   ```
+
+### React dashboard preview
+
+Run `npm ci` and `npm run build` in `frontend/`, then start Django with
+`WAGGLE_REACT_DASHBOARD=1`. Django serves the Vite bundle through staticfiles.
+The same setting works in the control-plane environment when the image contains
+the bundle. The preview is disabled by default. React covers database backups, runtime
+variables and volumes, Git and registry integrations, server onboarding,
+terminal and file access, deployment history, health checks, logs, service
+creation and configuration, domain routing, and administrative screens.
+Django keeps the OAuth browser handoff, authentication pages, streams,
+and downloads.
+
+Feature code imports branded components from `@/ui`, keeps Zod contracts near
+the relevant feature or shared API client, and uses Zustand for shared UI
+preferences. Browser API requests use the Django session and masked CSRF token.
+Automation continues to use bearer tokens on `/api/v1/`.
+
+Use `npm run lint`, `npm test`, and `npm run build` for frontend checks.
+Run `npx playwright install chromium` and `npm run test:e2e` with the Django
+virtual environment active for the browser smoke test. It uses a temporary
+database and the fake orchestrator.

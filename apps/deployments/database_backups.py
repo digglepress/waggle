@@ -70,7 +70,7 @@ def execute(run):
     if not all((database, password, username)):
         raise BackupError("The deployed database has incomplete credentials.")
     auth = {"PGPASSWORD" if postgres else "MYSQL_PWD": password}
-    args = ["--host", service.name, "--user", username, "--port", str(engine.port)]
+    args = ["--host", service.name, "--username" if postgres else "--user", username, "--port", str(engine.port)]
     sql = "mariadb" if app.database_engine == "mariadb" else "mysql"
     path = archive_path(run)
 

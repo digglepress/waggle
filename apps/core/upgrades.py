@@ -16,6 +16,7 @@ from django.shortcuts import redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
+from apps.core.management_panels import form_schema, panel_response
 from apps.deployments.domains import DomainError, normalize_hostname
 
 from . import audit
@@ -174,6 +175,16 @@ def upgrade(request):
         if action not in {"settings", "deployment_policy"}:
             return redirect("core:upgrade")
 
+    if getattr(request, "management_panel", False):
+        return panel_response("Control plane", sections=[
+            form_schema(settings_form, submit="Save control-plane settings", fixed={"action": "settings"}),
+            form_schema(policy_form, submit="Save deployment policy", fixed={"action": "deployment_policy"}),
+        ], rows=[{"title": "Upgrade status", "detail": f"{phase} {target or ''}".strip()}],
+            links=[{"label": "Release notes", "href": f"{RELEASES}/tag/{available}" if available else RELEASES}],
+            extra={"note": f"Installed version {BUILD_TAG}" if installed else "Development build",
+                   "action": {"label": f"Upgrade to {available}", "fields": {"version": available}}
+                   if can_upgrade else None},
+            invalid=bool(request.method == "POST"))
     return render(request, "core/upgrade.html", {
         "build_tag": BUILD_TAG if installed else "",
         "available": available,
