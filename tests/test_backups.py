@@ -3,11 +3,27 @@ import tempfile
 from contextlib import closing
 from pathlib import Path
 
+from django.core.exceptions import ImproperlyConfigured
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import SimpleTestCase
 
 from apps.core.backups import BackupError, copy_database
+from config.settings.database import postgres_settings
+
+
+class PostgresSettingsTests(SimpleTestCase):
+    def test_url_decodes_credentials_and_defaults_to_tls(self):
+        config = postgres_settings("postgresql://waggle:p%40ss%27word@db.example.org:5433/waggle")
+        self.assertEqual(config["PASSWORD"], "p@ss'word")
+        self.assertEqual(config["NAME"], "waggle")
+        self.assertEqual(config["PORT"], "5433")
+        self.assertEqual(config["OPTIONS"]["sslmode"], "require")
+
+    def test_invalid_url_error_omits_credentials(self):
+        with self.assertRaises(ImproperlyConfigured) as raised:
+            postgres_settings("postgresql://waggle:sample-secret@db.example.org/waggle?sslmode")
+        self.assertNotIn("sample-secret", str(raised.exception))
 
 
 class BackupTests(SimpleTestCase):

@@ -1,5 +1,5 @@
 [Unit]
-Description=Waggle SQLite backup
+Description=Waggle database backup
 Documentation=file:///opt/waggle/README.md
 After=docker.service
 Requires=docker.service

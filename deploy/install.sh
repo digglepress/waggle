@@ -17,6 +17,7 @@
 #   WAGGLE_REPO=digglepress/waggle   GitHub repository for release downloads
 #   WAGGLE_INSTALL_DIR=/opt/waggle   installation directory for piped installs
 #   WAGGLE_WEB_SETUP=1               allow claiming the first admin via /setup/
+#   WAGGLE_DATABASE_URL=             optional PostgreSQL URL for fresh installs
 #   WAGGLE_SWARM_ADVERTISE_ADDR=     address other nodes should use
 #   WAGGLE_SWARM_FIREWALL_CIDRS=     space-separated IPv4 CIDRs for Swarm peers
 #   WAGGLE_DOCKER_POOL_BASE=         optional Docker default-address-pool CIDR
@@ -689,6 +690,24 @@ select_dashboard_address() {
 
 SETUP_TOKEN=""
 
+select_database() {
+    DATABASE_URL=""
+    [ ! -f "${ENV_FILE}" ] || return 0
+    DATABASE_URL="${WAGGLE_DATABASE_URL:-}"
+    if [ -z "${DATABASE_URL}" ] && [ "${ASSUME_YES}" -eq 0 ] && ( : </dev/tty ) 2>/dev/null; then
+        read -r -s -p "External PostgreSQL URL (press Enter for SQLite): " DATABASE_URL </dev/tty || DATABASE_URL=""
+        printf '\n' >/dev/tty
+    fi
+    [ -n "${DATABASE_URL}" ] || return 0
+    case "${DATABASE_URL}" in
+        postgres://?*|postgresql://?*) ;;
+        *) die "Use a PostgreSQL URL or leave it blank for SQLite." ;;
+    esac
+    if [[ "${DATABASE_URL}" == *[[:space:]]* || "${DATABASE_URL}" == *"'"* ]]; then
+        die "Percent-encode spaces and single quotes in the database URL."
+    fi
+}
+
 write_env() {
     step_start "Configuring environment (${ENV_FILE})"
     local allowed
@@ -715,7 +734,7 @@ write_env() {
         return
     fi
 
-    local secret secure_cookies csrf_origins=""
+    local secret secure_cookies csrf_origins="" database_assignment=""
     secret="$(generate_secret)"
     secure_cookies="${WAGGLE_SECURE_COOKIES:-0}"
     if [ -n "${DOMAIN}" ]; then
@@ -725,6 +744,9 @@ write_env() {
 
     if [ "${WEB_SETUP}" -eq 1 ]; then
         SETUP_TOKEN="$(openssl rand -hex 24 2>/dev/null || generate_secret)"
+    fi
+    if [ -n "${DATABASE_URL}" ]; then
+        printf -v database_assignment "WAGGLE_DATABASE_URL='%s'" "${DATABASE_URL}"
     fi
 
     (umask 077; cat >"${ENV_FILE}") <<EOF
@@ -740,6 +762,7 @@ WAGGLE_HTTP_PORT=${HTTP_BIND}
 ${WAGGLE_SWARM_FIREWALL_CIDRS:+WAGGLE_SWARM_FIREWALL_CIDRS="${WAGGLE_SWARM_FIREWALL_CIDRS}"}
 WAGGLE_PROXY_NETWORK=${PROXY_NETWORK}
 ${IMAGE:+WAGGLE_IMAGE=${IMAGE}}
+${database_assignment}
 # Set to 1 once TLS is in front. Cookies are marked Secure while this is 1.
 WAGGLE_SECURE_COOKIES=${secure_cookies}
 WAGGLE_CADDY_EDGE=1
@@ -888,6 +911,7 @@ printf '  %sLog: %s%s\n\n' "${C_DIM}" "${LOG_FILE}" "${C_RESET}"
 
 preflight_checks
 select_dashboard_address
+select_database
 install_docker
 configure_docker_daemon
 if [ -z "${WAGGLE_SWARM_FIREWALL_CIDRS:-}" ] && [ -f "${ENV_FILE}" ]; then

@@ -8,7 +8,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth import login as auth_login
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.http import Http404, HttpResponseForbidden
 from django.shortcuts import redirect, render
 from django.utils.crypto import constant_time_compare
@@ -69,6 +69,10 @@ def initial_setup(request):
     if request.method == "POST" and form.is_valid():
         try:
             with transaction.atomic():
+                if connection.vendor == "postgresql":
+                    # Serialize first-admin creation even when usernames differ.
+                    with connection.cursor() as cursor:
+                        cursor.execute("LOCK TABLE auth_user IN SHARE ROW EXCLUSIVE MODE")
                 if User.objects.exists():
                     return redirect("login")
                 user = User.objects.create_superuser(

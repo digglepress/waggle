@@ -27,7 +27,7 @@ ARG DOCKER_VERSION=29.10.1
 
 RUN apt-get update \
     && apt-get upgrade -y \
-    && apt-get install -y --no-install-recommends ca-certificates curl git tini \
+    && apt-get install -y --no-install-recommends ca-certificates curl git postgresql-client tini \
     && dpkg --compare-versions "$(dpkg-query -W -f='${Version}' libc6)" ge 2.41-12+deb13u6 \
     && rm -rf /var/lib/apt/lists/*
 

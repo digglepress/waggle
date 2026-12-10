@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 
 from apps.core.version import VERSION
+from config.settings.database import postgres_settings
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 
@@ -120,7 +121,7 @@ WSGI_APPLICATION = "config.wsgi.application"
 ASGI_APPLICATION = "config.asgi.application"
 
 # --------------------------------------------------------------------------- #
-# Database: SQLite in WAL mode. No Postgres, no Redis.
+# Database: local SQLite in WAL mode unless PostgreSQL is configured.
 # --------------------------------------------------------------------------- #
 
 DATABASES = {
@@ -139,6 +140,8 @@ DATABASES = {
         },
     }
 }
+if database_url := env("WAGGLE_DATABASE_URL"):
+    DATABASES["default"] = postgres_settings(database_url)
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 

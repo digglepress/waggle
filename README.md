@@ -44,6 +44,8 @@ curl -fsSL https://github.com/digglepress/waggle/releases/latest/download/instal
 
 The installer verifies the release assets, prepares Docker Swarm, and starts Waggle and Caddy. It prompts for the dashboard hostname and offers the detected server public IPv4 address as the default. If a public address cannot be detected, it offers the manager address. On an existing install it offers the saved dashboard hostname. Use `--yes` to accept the default without a prompt.
 
+On a fresh install, leave the database prompt blank to use the local SQLite database. To use an external PostgreSQL database, enter a URL such as `postgresql://waggle:password@db.example.org:5432/waggle?sslmode=require`. Use a dedicated database and an account that can run Django migrations. Percent-encode reserved characters in the credentials. With `--yes`, pass `WAGGLE_DATABASE_URL` in the installer's environment to select PostgreSQL. Existing installs keep their configured database. Switching databases requires a separate data migration. The background job queue stays in the local data volume.
+
 For a public certificate, point a DNS name at the manager and allow inbound TCP ports 80 and 443. Caddy may serve IP addresses with a locally issued certificate, which requires clients to trust Caddy's local CA.
 
 Open the HTTPS dashboard address printed by the installer. Waggle redirects to **Initial setup** until the first administrator is created. Enter the setup token printed by the installer and choose the username and password in the browser. `WAGGLE_WEB_SETUP=1` enables this flow.
@@ -136,11 +138,13 @@ docker exec waggle-lab-manager cat /var/lib/waggle-lab/admin-password
 `deploy/.env` contains `WAGGLE_SECRET_KEY` (and `WAGGLE_SECRET_KEYS`), which encrypts stored SSH private keys, Git credentials, and service environment variables. Back it up outside the server.
 
 ### 2. Enable Automated Database Backups
-Run an on-demand SQLite snapshot:
+Run an on-demand database backup:
 
 ```bash
 sudo bash /opt/waggle/deploy/backup.sh
 ```
+
+SQLite backups are snapshots. PostgreSQL backups are custom-format archives for `pg_restore`. The bundled `pg_dump` must be at least as new as your PostgreSQL server for manual backups and the automatic pre-upgrade backup to succeed.
 
 Or enable the systemd timer (adjust paths in [waggle-backup.service](deploy/waggle-backup.service) if your install directory differs from `/opt/waggle`):
 
@@ -197,7 +201,7 @@ sudo bash /opt/waggle/deploy/upgrade.sh --version v0.2.0
 sudo bash /opt/waggle/deploy/upgrade.sh --image ghcr.io/digglepress/waggle@sha256:REPLACE_WITH_DIGEST
 ```
 
-`upgrade.sh` pulls the new images with retries, backs up the SQLite database and `.env`, merges defaults, and recreates `web` and `worker`. If startup or readiness fails, it rolls back to the previous image and environment. The database backup is retained for recovery. For the results of a browser-triggered upgrade, run `sudo journalctl -u waggle-upgrade.service -n 80` on the manager.
+`upgrade.sh` pulls the new images with retries, backs up the configured database and `.env`, merges defaults, and recreates `web` and `worker`. If startup or readiness fails, it rolls back to the previous image and environment. The database backup is retained for recovery. For the results of a browser-triggered upgrade, run `sudo journalctl -u waggle-upgrade.service -n 80` on the manager.
 
 ---
 

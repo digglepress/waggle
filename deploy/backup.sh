@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Take a consistent, compressed (optionally encrypted) backup of Waggle's
-# SQLite database and copy it out of the control-plane volume.
+# database and copy it out of the control-plane volume.
 #
 #   sudo ./deploy/backup.sh
 #
@@ -22,13 +22,18 @@ ENV_FILE="${WAGGLE_ENV_FILE:-${DEPLOY_DIR}/.env}"
 DEST_DIR="${WAGGLE_BACKUP_DIR:-/var/backups/waggle}"
 KEEP_DAYS="${WAGGLE_BACKUP_KEEP_DAYS:-14}"
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
-NAME="waggle-${STAMP}.sqlite3"
 
 [ -f "${ENV_FILE}" ] || die "cannot find ${ENV_FILE}."
 if [ "$(id -u)" -eq 0 ]; then SUDO=""; elif command -v sudo >/dev/null 2>&1; then SUDO="sudo"; else die "run as root or install sudo."; fi
 
 compose() { ${SUDO} docker compose --env-file "${ENV_FILE}" -f "${DEPLOY_DIR}/docker-compose.yml" "$@"; }
 
+backup_vendor="$(compose exec -T web python manage.py shell -c 'from django.db import connection; print(connection.vendor)' | tail -n 1)"
+case "${backup_vendor}" in
+    sqlite) NAME="waggle-${STAMP}.sqlite3" ;;
+    postgresql) NAME="waggle-${STAMP}.pgdump" ;;
+    *) die "Could not identify the database backend for backup." ;;
+esac
 ${SUDO} mkdir -p "${DEST_DIR}"
 chmod 700 "${DEST_DIR}" 2>/dev/null || true
 
@@ -55,7 +60,7 @@ chmod 600 "${FINAL}"
 ( cd "${DEST_DIR}" && sha256sum "$(basename "${FINAL}")" >"$(basename "${FINAL}").sha256" )
 
 log "Pruning backups older than ${KEEP_DAYS} days"
-find "${DEST_DIR}" -maxdepth 1 -type f \( -name 'waggle-*.sqlite3*' -o -name 'waggle-*.sha256' \) \
+find "${DEST_DIR}" -maxdepth 1 -type f \( -name 'waggle-*.sqlite3*' -o -name 'waggle-*.pgdump*' -o -name 'waggle-*.sha256' \) \
     -mtime "+${KEEP_DAYS}" -delete
 
 log "Backup written to ${FINAL}"

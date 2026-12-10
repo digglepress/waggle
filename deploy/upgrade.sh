@@ -198,9 +198,15 @@ STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 ${SUDO} cp -p "${ENV_FILE}" "${ENV_FILE}.bak-${STAMP}"
 ${SUDO} chmod 600 "${ENV_FILE}.bak-${STAMP}"
 BACKUP_DIR=/var/lib/waggle/backups
+backup_vendor="$(compose exec -T web python manage.py shell -c 'from django.db import connection; print(connection.vendor)' | tail -n 1)"
+case "${backup_vendor}" in
+    sqlite) backup_suffix=sqlite3 ;;
+    postgresql) backup_suffix=pgdump ;;
+    *) die "Could not identify the database backend for backup." ;;
+esac
 compose exec -T web mkdir -p -m 700 "${BACKUP_DIR}" ||
     die "could not create the backup directory in the Waggle data volume."
-compose exec -T web python manage.py backup_data "${BACKUP_DIR}/pre-upgrade-${STAMP}.sqlite3" ||
+compose exec -T web python manage.py backup_data "${BACKUP_DIR}/pre-upgrade-${STAMP}.${backup_suffix}" ||
     die "the pre-upgrade backup failed; nothing was changed."
 
 log "Upgrading ${OLD_IMAGE} -> ${IMAGE}"

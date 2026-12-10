@@ -3,5 +3,6 @@ django-cotton>=2.9,<3
 docker>=7.1,<8
 huey>=2.5,<4
 paramiko>=3.5,<6
+psycopg[binary]>=3.3,<4
 whitenoise>=6.7,<7
 gunicorn>=23,<24; sys_platform != "win32"
