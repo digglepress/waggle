@@ -164,6 +164,7 @@ class Deployment(TimeStampedModel):
     class Operation(models.TextChoices):
         DEPLOY = "deploy", "Deploy"
         ROLLBACK = "rollback", "Rollback"
+        DELETE = "delete", "Delete"
         STOP = "stop", "Stop"
         RESTART = "restart", "Restart"
         NO_CACHE = "no_cache", "Redeploy without cache"

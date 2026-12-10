@@ -7,6 +7,7 @@ from apps.core import notify
 from apps.core.logs import deployment_log_path
 from apps.deployments.build_logs import deployment_line
 from apps.deployments.models import Deployment
+from apps.deployments.service_deletion import delete_service
 from apps.deployments.services import DeploymentError, change_service_state, deploy, rollback
 from config.huey import huey
 from orchestrator.errors import OrchestratorError
@@ -49,6 +50,9 @@ def _run(pk):
 
     try:
         deployment_line(path, f"Starting {job.get_operation_display().lower()} for {job.application.slug}.")
+        if job.operation == Deployment.Operation.DELETE:
+            delete_service(job, log=write_line)
+            return
         if job.operation in {Deployment.Operation.STOP, Deployment.Operation.RESTART}:
             change_service_state(job.application, job.operation, on_converge=mark_converging,
                                  on_progress=log_progress)

@@ -90,6 +90,11 @@
         {% endfor %}
       </div>
     </c-card>
+    {% if not app.database_engine %}
+      <c-card title="Delete service">
+        <c-button href="{% url 'deployments:delete_service' app.pk %}" variant="danger">Delete service</c-button>
+      </c-card>
+    {% endif %}
   {% endif %}
 </div>
 {% endblock %}

@@ -5,6 +5,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.core import signing
 from django.db import connection
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
@@ -19,7 +20,7 @@ from apps.deployments.models import (
     SourceConnection,
     Tag,
 )
-from apps.deployments.services import make_spec, snapshot
+from apps.deployments.services import make_spec, service_name, snapshot
 from apps.deployments.tasks import _run
 from orchestrator.fake import FakeOrchestrator
 
@@ -55,6 +56,69 @@ class ServiceOperationsTests(TestCase):
                 service = fake.get_service(service_id)
                 self.assertEqual(service.replicas_running, running)
                 self.assertEqual(service.image, spec.image)
+
+    def test_delete_requires_confirmation_and_removes_only_associated_named_volumes(self):
+        FakeOrchestrator.reset()
+        fake = FakeOrchestrator()
+        fake.set_swarm()
+        self.app.volumes = [
+            {"name": "data", "target": "/data"},
+            {"schema": 1, "type": "bind", "source": "/host/data", "target": "/host"},
+        ]
+        self.app.save(update_fields=["volumes"])
+        name = service_name(self.app)
+        service_id = fake.create_service(make_spec(
+            Deployment(application=self.app, spec=snapshot(self.app)), self.app.image,
+        ))
+        fake.create_volume(f"{name}-data")
+        fake.create_volume(f"{name}-unrelated")
+        url = reverse("deployments:delete_service", args=[self.app.pk])
+        self.assertContains(self.client.get(url), f"{name}-data")
+        self.client.post(url, {"name": self.app.slug, "remove_volumes": "1"})
+        self.assertFalse(self.app.deployments.exists())
+
+        confirmation = signing.dumps(
+            {"app": self.app.pk, "slug": self.app.slug, "volumes": [f"{name}-data"]},
+            salt="service-deletion",
+        )
+        with patch("apps.deployments.queueing.deploy_application"), patch(
+            "apps.deployments.service_deletion.get_orchestrator", return_value=fake,
+        ):
+            response = self.client.post(url, {
+                "name": self.app.slug, "confirmation": confirmation, "remove_volumes": "1",
+            })
+            self.assertRedirects(response, reverse("deployments:environment", args=[self.app.scope_id]))
+            _run(self.app.deployments.get().pk)
+        self.assertFalse(Application.objects.filter(pk=self.app.pk).exists())
+        self.assertIsNone(fake.get_service(service_id))
+        self.assertNotIn(f"{name}-data", fake.volumes)
+        self.assertIn(f"{name}-unrelated", fake.volumes)
+
+    def test_deletion_keeps_service_when_volume_cleanup_cannot_reach_a_node(self):
+        FakeOrchestrator.reset()
+        fake = FakeOrchestrator()
+        fake.set_swarm()
+        fake.add_node("unreachable-worker", state="down")
+        self.app.volumes = [{"name": "data", "target": "/data"}]
+        self.app.save(update_fields=["volumes"])
+        spec = make_spec(Deployment(application=self.app, spec=snapshot(self.app)), self.app.image)
+        service_id = fake.create_service(spec)
+        job = Deployment.objects.create(
+            application=self.app, operation=Deployment.Operation.DELETE,
+            spec={"delete_volumes": [f"{spec.name}-data"]},
+        )
+        with patch("apps.deployments.service_deletion.get_orchestrator", return_value=fake):
+            _run(job.pk)
+        job.refresh_from_db()
+        self.assertEqual(job.state, Deployment.State.FAILED)
+        self.assertIn("unreachable-worker", job.error)
+        self.assertIsNotNone(fake.get_service(service_id))
+
+    def test_database_cannot_be_deleted_through_service_deletion(self):
+        self.app.database_engine = "postgres"
+        self.app.save(update_fields=["database_engine"])
+        url = reverse("deployments:delete_service", args=[self.app.pk])
+        self.assertEqual(self.client.post(url, {"name": self.app.slug}).status_code, 404)
 
     def test_variables_and_deployment_history_are_encrypted_at_rest(self):
         self.app.environment = {"MARKER": "plaintext-marker"}

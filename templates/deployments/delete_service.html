@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Delete {{ app.slug }} · {{ app_name }}{% endblock %}
+{% block content %}
+<div class="waggle-page pl-page">
+  {% include "deployments/breadcrumb.html" with project=app.scope.project scope=app.scope %}
+  <c-page-header title="Delete {{ app.slug }}" />
+  <c-card title="Confirm deletion">
+    <p>This removes the service from Swarm, stops its containers, and removes its settings and deployment history from Waggle.</p>
+    <form method="post" class="stack">
+      {% csrf_token %}
+      <input type="hidden" name="confirmation" value="{{ confirmation }}">
+      {% if volumes %}
+        <label><input type="checkbox" name="remove_volumes" value="1"> Also delete the service’s named volumes</label>
+        <ul>
+          {% for volume in volumes %}<li><code>{{ volume }}</code></li>{% endfor %}
+        </ul>
+        <p class="muted">Deleting named volumes permanently removes their data from the current Swarm nodes. Host bind-mount files are kept.</p>
+      {% endif %}
+      <label for="confirm-service">Type <strong>{{ app.slug }}</strong> to confirm</label>
+      <input id="confirm-service" type="text" name="name" required autocomplete="off">
+      <c-form-actions>
+        <c-button href="{% url 'deployments:detail' app.pk %}">Cancel</c-button>
+        <c-button type="submit" variant="danger">Delete service</c-button>
+      </c-form-actions>
+    </form>
+  </c-card>
+</div>
+{% endblock %}

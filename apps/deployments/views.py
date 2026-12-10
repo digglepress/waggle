@@ -3,6 +3,7 @@ import json
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, user_passes_test
+from django.core import signing
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
 from django.db.models.deletion import ProtectedError
@@ -56,7 +57,13 @@ from apps.deployments.queueing import (
     enqueue_deployment,
     queue_deployment,
 )
-from apps.deployments.services import database_mounts_valid, owned_service, service_name
+from apps.deployments.service_deletion import deletion_volumes
+from apps.deployments.services import (
+    DeploymentError,
+    database_mounts_valid,
+    owned_service,
+    service_name,
+)
 from apps.deployments.volume_forms import MountFormSet, mount_initial
 from orchestrator.errors import OrchestratorError
 
@@ -446,6 +453,49 @@ def history(request, pk):
 @require_POST
 def launch(request, pk):
     return _queue(request, pk, Deployment.Operation.DEPLOY)
+
+
+@staff_required
+@require_http_methods(["GET", "POST"])
+def delete_service(request, pk):
+    app = get_object_or_404(Application.objects.select_related("scope__project"), pk=pk, database_engine="")
+    try:
+        volumes = deletion_volumes(app)
+    except DeploymentError as exc:
+        messages.error(request, str(exc))
+        return redirect("deployments:detail", pk=pk)
+    confirmation = {"app": pk, "slug": app.slug, "volumes": volumes}
+    if request.method == "POST":
+        try:
+            previous = signing.loads(request.POST.get("confirmation", ""), salt="service-deletion")
+        except signing.BadSignature:
+            previous = None
+        if previous != confirmation or request.POST.get("name") != app.slug:
+            messages.error(request, "Review the current volume list and enter the exact service name.")
+        else:
+            remove_volumes = request.POST.get("remove_volumes") == "1"
+            try:
+                with transaction.atomic():
+                    job = Deployment.objects.create(
+                        application=app, operation=Deployment.Operation.DELETE,
+                        spec={"delete_volumes": volumes if remove_volumes else None},
+                    )
+            except IntegrityError:
+                messages.error(request, "This service already has an operation in progress.")
+            else:
+                audit.record(request, "service.delete", target=app, detail={
+                    "deployment_id": job.pk, "volumes": volumes if remove_volumes else [],
+                })
+                try:
+                    enqueue_deployment(job)
+                except DeploymentQueueError:
+                    messages.error(request, "Could not queue service deletion.")
+                else:
+                    messages.success(request, "Service deletion queued. Refresh to check progress.")
+                    return redirect("deployments:environment", pk=app.scope_id)
+    return render(request, "deployments/delete_service.html", {
+        "app": app, "volumes": volumes, "confirmation": signing.dumps(confirmation, salt="service-deletion"),
+    })
 
 
 @staff_required
