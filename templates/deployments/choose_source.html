@@ -36,8 +36,26 @@
       <c-button href="{% url 'deployments:new' scope.pk 'registry' %}" variant="primary" block><span>Use Docker image</span></c-button>
     </div>
   </div>
-  <c-card title="Database templates" subtitle="Configure a database with private networking, credentials, and persistent storage.">
-    <c-button href="{% url 'deployments:database_catalog' scope.pk %}">Browse databases</c-button>
+  <c-card title="Databases" class="database-picker">
+    <ul class="database-picker-list">
+      {% for key, engine in engines.items %}
+        <li>
+          <span class="database-picker-icon">{% include "deployments/database_icon.html" %}</span>
+          <div class="database-picker-text">
+            <strong>{{ engine.name }}</strong>
+            <span class="muted">{{ engine.description }}</span>
+          </div>
+          <c-button href="{% url 'deployments:configure_database' scope.pk key %}" size="sm" aria-label="Configure {{ engine.name }}">Configure</c-button>
+        </li>
+      {% endfor %}
+      <li>
+        <span class="database-picker-icon">{% include "deployments/database_icon.html" with key="sqlite" %}</span>
+        <div class="database-picker-text">
+          <strong>SQLite</strong>
+          <span class="muted">Runs inside your application. Mount a persistent volume where it stores the database file.</span>
+        </div>
+      </li>
+    </ul>
   </c-card>
 </div>
 {% endblock %}

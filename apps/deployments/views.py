@@ -19,6 +19,7 @@ from apps.core import audit
 from apps.core.logs import deployment_log_path
 from apps.core.orchestration import get_orchestrator
 from apps.deployments import git_oauth
+from apps.deployments.database_templates import DATABASE_TEMPLATES
 from apps.deployments.domains import (
     DomainForm,
     domain_options,
@@ -129,7 +130,7 @@ def environment(request, pk):
 @staff_required
 def choose_source(request, env_id):
     scope = get_object_or_404(Environment.objects.select_related("project"), pk=env_id)
-    return render(request, "deployments/choose_source.html", {"scope": scope})
+    return render(request, "deployments/choose_source.html", {"scope": scope, "engines": DATABASE_TEMPLATES})
 
 
 @staff_required

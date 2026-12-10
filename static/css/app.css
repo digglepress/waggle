@@ -2046,3 +2046,40 @@ textarea.mono { font-family: var(--mono); font-size: 12.5px; }
   }
 }
 
+
+.database-picker {
+  margin-top: 1.25rem;
+}
+
+.database-picker-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.database-picker-list li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .875rem;
+  padding: .75rem 0;
+}
+
+.database-picker-list li + li {
+  border-top: 1px solid var(--border);
+}
+
+.database-picker-icon {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 1px solid var(--border);
+  border-radius: .625rem;
+  color: var(--accent);
+}
+
+.database-picker-text {
+  display: grid;
+  gap: .2rem;
+}

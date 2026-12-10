@@ -17,13 +17,17 @@ class DatabaseTemplateTests(TestCase):
         project = Project.objects.create(name="Example", slug="example")
         scope = Environment.objects.create(project=project, name="Staging", slug="staging")
         node = NodeInfo("node-id", "worker", "worker", "active", "ready", "10.0.0.2")
-        page = self.client.get(reverse("deployments:database_catalog", args=[scope.pk]))
+        resource_url = reverse("deployments:choose_source", args=[scope.pk])
+        self.assertRedirects(self.client.get(reverse("deployments:database_catalog", args=[scope.pk])), resource_url)
+        page = self.client.get(resource_url)
         self.assertContains(page, "SQLite")
         with patch("apps.deployments.database_views.get_orchestrator") as orchestrator:
             orchestrator.return_value.list_nodes.return_value = [node]
             for key, engine in DATABASE_TEMPLATES.items():
                 with self.subTest(engine=key):
                     url = reverse("deployments:configure_database", args=[scope.pk, key])
+                    self.assertContains(page, engine.name)
+                    self.assertContains(page, f'href="{url}"')
                     self.assertContains(self.client.get(url), engine.image)
                     reply = self.client.post(url, {
                         "slug": key, "node": node.id, "username": "waggle", "database": "waggle",

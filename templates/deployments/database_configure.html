@@ -15,12 +15,12 @@
           </div>
           <c-form-actions>
             <c-button type="submit" variant="primary">Create database</c-button>
-            <c-button href="{% url 'deployments:database_catalog' scope.pk %}">Back to templates</c-button>
+            <c-button href="{% url 'deployments:choose_source' scope.pk %}">Back to Add a Resource</c-button>
           </c-form-actions>
         </form>
       {% else %}
         <p class="muted">A ready Swarm node that accepts tasks is required for database storage.</p>
-        <c-button href="{% url 'deployments:database_catalog' scope.pk %}">Back to templates</c-button>
+        <c-button href="{% url 'deployments:choose_source' scope.pk %}">Back to Add a Resource</c-button>
       {% endif %}
     </c-card>
     <c-card title="Template defaults">

@@ -59,8 +59,7 @@ class DatabaseForm(StyledForm, forms.Form):
 @staff_required
 @require_GET
 def catalog(request, env_id):
-    scope = get_object_or_404(Environment.objects.select_related("project"), pk=env_id)
-    return render(request, "deployments/database_catalog.html", {"scope": scope, "engines": DATABASE_TEMPLATES})
+    return redirect("deployments:choose_source", env_id=env_id)
 
 
 @staff_required
