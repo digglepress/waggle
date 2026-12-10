@@ -47,22 +47,27 @@ function useSave(path: string, csrf: string, initial: string) {
   return { save, busy, message, error };
 }
 
+function countNonEmptyLines(value: string) {
+  return value.split('\n').filter((line) => line.trim() && !line.trim().startsWith('#')).length;
+}
+
 function VariablesForm({ data, path, csrf }: {
   data: z.infer<typeof variablesSchema>; path: string; csrf: string;
 }) {
   const { save, busy, message, error } = useSave(path, csrf, data.version);
   const [dirty, setDirty] = useState(false);
+  const [varsText, setVarsText] = useState(data.variables);
+  const [secretsText, setSecretsText] = useState(data.names);
   useUnsavedChanges(dirty);
   useEffect(() => { if (message) setDirty(false); }, [message]);
 
   return (
     <FormSection
       title="Environment and Swarm secrets"
-      description="Changes apply on the next deployment or restart."
+      description={`${countNonEmptyLines(varsText)} variables · ${countNonEmptyLines(secretsText)} Swarm secrets · applied on next rollout`}
     >
       <form
         className="wg-form wg-form-wide"
-        onChange={() => setDirty(true)}
         onSubmit={(event) => {
           event.preventDefault();
           const parsed = z.object({ variables: z.string().max(250000), names: z.string().max(16384) })
@@ -77,7 +82,8 @@ function VariablesForm({ data, path, csrf }: {
             name="variables"
             label="Environment variables"
             description="Enter one NAME=value per line. Existing values remain masked in logs and exports."
-            defaultValue={data.variables}
+            value={varsText}
+            onChange={(event) => { setVarsText(event.currentTarget.value); setDirty(true); }}
             maxLength={250000}
             minRows={10}
             autosize
@@ -89,7 +95,8 @@ function VariablesForm({ data, path, csrf }: {
             name="names"
             label="Swarm secret names"
             description="Enter one existing Swarm secret name per line. Removed names detach the secret on the next rollout."
-            defaultValue={data.names}
+            value={secretsText}
+            onChange={(event) => { setSecretsText(event.currentTarget.value); setDirty(true); }}
             maxLength={16384}
             minRows={3}
             spellCheck={false}
@@ -160,72 +167,80 @@ function VolumesForm({ data, path, csrf }: {
             <WaggleText size="sm" c="dimmed">No mounts configured. Add a named volume, host bind mount, or tmpfs below.</WaggleText>
           )}
 
-          {rows.map((row) => (
-            <WaggleCard key={row.key}>
-              <WaggleStack gap="sm">
-                <div className="wg-grid wg-grid-2">
-                  <WaggleNativeSelect
-                    label="Mount type"
-                    value={row.type}
-                    data={[
-                      { value: 'volume', label: 'Named volume' },
-                      { value: 'bind', label: 'Host bind mount' },
-                      { value: 'tmpfs', label: 'Temporary memory' },
-                    ]}
-                    onChange={(event) => update(row.key, { type: mount.shape.type.parse(event.currentTarget.value) })}
-                  />
-                  <WaggleTextInput
-                    label="Container path"
-                    value={row.target}
-                    required
-                    onChange={(event) => update(row.key, { target: event.currentTarget.value })}
-                  />
-                </div>
-                {row.type === 'volume' && (
+          {rows.map((row) => {
+            const origin = row.type === 'volume' ? (row.name || 'unnamed') : row.type === 'bind' ? (row.source || 'host path') : `${row.size_mb ?? 'auto'} MiB tmpfs`;
+            return (
+              <WaggleCard key={row.key}>
+                <WaggleStack gap="sm">
+                  <WaggleGroup justify="space-between" align="center" wrap="wrap">
+                    <span className="wg-slug-preview">
+                      <span className="wg-badge">{row.type.toUpperCase()}</span>
+                      <code>{origin} → {row.target || '/path'}</code>
+                      <span className="wg-badge">{row.read_only ? 'RO' : 'RW'}</span>
+                    </span>
+                    <WaggleButton variant="default" size="xs" onClick={() => removeRow(row)}>
+                      Remove mount
+                    </WaggleButton>
+                  </WaggleGroup>
                   <div className="wg-grid wg-grid-2">
-                    <WaggleTextInput
-                      label="Volume name"
-                      required
-                      value={row.name ?? ''}
-                      onChange={(event) => update(row.key, { name: event.currentTarget.value })}
+                    <WaggleNativeSelect
+                      label="Mount type"
+                      value={row.type}
+                      data={[
+                        { value: 'volume', label: 'Named volume' },
+                        { value: 'bind', label: 'Host bind mount' },
+                        { value: 'tmpfs', label: 'Temporary memory' },
+                      ]}
+                      onChange={(event) => update(row.key, { type: mount.shape.type.parse(event.currentTarget.value) })}
                     />
                     <WaggleTextInput
-                      label="Volume driver"
-                      value={row.driver ?? ''}
-                      onChange={(event) => update(row.key, { driver: event.currentTarget.value })}
+                      label="Container path"
+                      value={row.target}
+                      required
+                      onChange={(event) => update(row.key, { target: event.currentTarget.value })}
                     />
                   </div>
-                )}
-                {row.type === 'bind' && (
-                  <WaggleTextInput
-                    label="Host path"
-                    required
-                    value={row.source ?? ''}
-                    onChange={(event) => update(row.key, { source: event.currentTarget.value })}
-                  />
-                )}
-                {row.type === 'tmpfs' && (
-                  <WaggleTextInput
-                    label="Size (MiB)"
-                    type="number"
-                    min={1}
-                    value={row.size_mb ?? ''}
-                    onChange={(event) => update(row.key, { size_mb: event.currentTarget.value ? Number(event.currentTarget.value) : undefined })}
-                  />
-                )}
-                <WaggleGroup justify="space-between" align="center">
+                  {row.type === 'volume' && (
+                    <div className="wg-grid wg-grid-2">
+                      <WaggleTextInput
+                        label="Volume name"
+                        required
+                        value={row.name ?? ''}
+                        onChange={(event) => update(row.key, { name: event.currentTarget.value })}
+                      />
+                      <WaggleTextInput
+                        label="Volume driver"
+                        value={row.driver ?? ''}
+                        onChange={(event) => update(row.key, { driver: event.currentTarget.value })}
+                      />
+                    </div>
+                  )}
+                  {row.type === 'bind' && (
+                    <WaggleTextInput
+                      label="Host path"
+                      required
+                      value={row.source ?? ''}
+                      onChange={(event) => update(row.key, { source: event.currentTarget.value })}
+                    />
+                  )}
+                  {row.type === 'tmpfs' && (
+                    <WaggleTextInput
+                      label="Size (MiB)"
+                      type="number"
+                      min={1}
+                      value={row.size_mb ?? ''}
+                      onChange={(event) => update(row.key, { size_mb: event.currentTarget.value ? Number(event.currentTarget.value) : undefined })}
+                    />
+                  )}
                   <WaggleCheckbox
                     label="Read-only"
                     checked={row.read_only}
                     onChange={(event) => update(row.key, { read_only: event.currentTarget.checked })}
                   />
-                  <WaggleButton variant="default" size="xs" onClick={() => removeRow(row)}>
-                    Remove mount
-                  </WaggleButton>
-                </WaggleGroup>
-              </WaggleStack>
-            </WaggleCard>
-          ))}
+                </WaggleStack>
+              </WaggleCard>
+            );
+          })}
 
           <StickyActionBar dirty={dirty} hint="Unsaved volume changes">
             <WaggleButton

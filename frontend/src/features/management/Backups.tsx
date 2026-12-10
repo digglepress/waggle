@@ -5,9 +5,9 @@ import { z } from 'zod';
 import { request, useResource } from '@/lib/api/client';
 import type { Bootstrap } from '@/lib/api/contracts';
 import {
-  EmptyState, ErrorState, FormActions, LoadingState, PageHeader, ResourceRow, Section,
-  StatusBadge, WaggleAlert, WaggleButton, WaggleCard, WaggleGroup, WaggleModal,
-  WaggleNativeSelect, WaggleStack, WaggleText, WaggleTextInput,
+  EmptyState, ErrorState, FormActions, LoadingState, PageHeader, Section, StatusBadge,
+  WaggleAlert, WaggleButton, WaggleCard, WaggleGroup, WaggleModal, WaggleNativeSelect,
+  WaggleStack, WaggleText, WaggleTextInput,
 } from '@/ui';
 
 const dataSchema = z.object({
@@ -69,7 +69,14 @@ export function Backups({ bootstrap }: { bootstrap: Bootstrap }) {
         <>
           <WaggleCard>
             <WaggleStack gap="sm">
-              <WaggleText size="sm" c="dimmed">Backups are written to the Waggle manager volume.</WaggleText>
+              <WaggleGroup justify="space-between" align="center" wrap="wrap">
+                <WaggleText size="sm" c="dimmed">Backups are stored on the Waggle manager volume.</WaggleText>
+                {data.next_run && (
+                  <span className="wg-badge wg-mono">
+                    Next run: {new Date(data.next_run).toLocaleString()}
+                  </span>
+                )}
+              </WaggleGroup>
               <WaggleGroup align="end" wrap="wrap">
                 <WaggleNativeSelect
                   label="Backup schedule"
@@ -93,16 +100,11 @@ export function Backups({ bootstrap }: { bootstrap: Bootstrap }) {
                   Back up now
                 </WaggleButton>
               </WaggleGroup>
-              {data.next_run && (
-                <WaggleText size="xs" c="dimmed" ff="monospace">
-                  Next scheduled run: {new Date(data.next_run).toLocaleString()}
-                </WaggleText>
-              )}
             </WaggleStack>
           </WaggleCard>
 
           <Section
-            title="Recent operations"
+            title="Backup ledger"
             actions={
               <WaggleButton
                 variant="default"
@@ -120,38 +122,52 @@ export function Backups({ bootstrap }: { bootstrap: Bootstrap }) {
                 description="Back up this database now or set a schedule to keep copies on the Waggle manager."
               />
             ) : (
-              <div className="wg-rows-panel">
-                {data.runs.map((run) => (
-                  <ResourceRow
-                    key={run.id}
-                    title={(run.target ? 'Restore into ' + run.target : 'Backup') + ' #' + run.id}
-                    detail={new Date(run.created_at).toLocaleString()
-                      + (run.size > 0 ? ' · ' + run.size.toLocaleString() + ' bytes' : '')
-                      + (run.error ? ' · ' + run.error : '')}
-                    trailing={
-                      <WaggleGroup gap="xs">
-                        <StatusBadge state={run.state} label={run.label} />
-                        {run.download && (
-                          <>
-                            <WaggleButton component="a" href={run.download} variant="default" size="xs">Download</WaggleButton>
-                            <WaggleButton
-                              variant="default"
-                              size="xs"
-                              disabled={busy}
-                              onClick={() => {
-                                setProblem('');
-                                setTarget('');
-                                setSource(run.id);
-                              }}
-                            >
-                              Restore
-                            </WaggleButton>
-                          </>
-                        )}
-                      </WaggleGroup>
-                    }
-                  />
-                ))}
+              <div className="wg-table-wrap">
+                <table className="wg-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Operation</th>
+                      <th scope="col">Created</th>
+                      <th scope="col" className="wg-numeric">Size</th>
+                      <th scope="col">State</th>
+                      <th scope="col" className="wg-numeric"><span className="wg-visually-hidden">Actions</span></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.runs.map((run) => (
+                      <tr key={run.id}>
+                        <td>
+                          <span className="wg-list-title">
+                            {(run.target ? 'Restore into ' + run.target : 'Backup') + ' #' + run.id}
+                          </span>
+                          {run.error && <p className="wg-list-detail">{run.error}</p>}
+                        </td>
+                        <td className="wg-mono">{new Date(run.created_at).toLocaleString()}</td>
+                        <td className="wg-numeric wg-mono">{run.size > 0 ? `${run.size.toLocaleString()} B` : '—'}</td>
+                        <td><StatusBadge state={run.state} label={run.label} /></td>
+                        <td className="wg-numeric">
+                          {run.download && (
+                            <WaggleGroup gap="xs" justify="flex-end">
+                              <WaggleButton component="a" href={run.download} variant="default" size="xs">Download</WaggleButton>
+                              <WaggleButton
+                                variant="default"
+                                size="xs"
+                                disabled={busy}
+                                onClick={() => {
+                                  setProblem('');
+                                  setTarget('');
+                                  setSource(run.id);
+                                }}
+                              >
+                                Restore
+                              </WaggleButton>
+                            </WaggleGroup>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             )}
           </Section>

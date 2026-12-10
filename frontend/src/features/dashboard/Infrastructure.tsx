@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Activity, Boxes, RefreshCw, SearchX, Server as ServerIcon } from 'lucide-react';
 import { z } from 'zod';
 
@@ -5,8 +6,8 @@ import { errorDescription, useResource } from '@/lib/api/client';
 import type { Bootstrap } from '@/lib/api/contracts';
 import { useUrlFilter } from '@/lib/hooks';
 import {
-  EmptyState, ErrorState, LoadingState, PageHeader, PartialNotice, ProgressMeter,
-  SearchField, Section, StatusBadge, StatusBand, WaggleAlert, WaggleButton, WaggleText,
+  EmptyState, ErrorState, FilterChips, LoadingState, PageHeader, PartialNotice, ProgressMeter,
+  ReplicaGauge, SearchField, Section, StatusBadge, StatusBand, WaggleAlert, WaggleButton,
 } from '@/ui';
 
 const cluster = z.object({
@@ -32,7 +33,12 @@ export function Cluster() {
         title="Cluster"
         description="Live Docker Swarm membership and service convergence."
         actions={
-          <WaggleButton variant="default" onClick={reload} disabled={loading || refreshing} leftSection={<RefreshCw size={15} strokeWidth={1.75} />}>
+          <WaggleButton
+            variant="default"
+            onClick={reload}
+            disabled={loading || refreshing}
+            leftSection={<RefreshCw size={15} strokeWidth={1.75} />}
+          >
             Refresh
           </WaggleButton>
         }
@@ -66,6 +72,7 @@ export function Cluster() {
                 value: data.ready ? 'Ready' : 'Unavailable',
                 hint: 'Control plane socket',
                 icon: <Activity size={13} strokeWidth={1.75} />,
+                tone: data.ready ? 'success' : 'danger',
               },
               {
                 label: 'Nodes ready',
@@ -96,27 +103,19 @@ export function Cluster() {
                 description="Add a server and join it to the Swarm to schedule workloads."
               />
             ) : (
-              <div className="wg-table-wrap">
-                <table className="wg-table">
-                  <thead>
-                    <tr>
-                      <th scope="col">Hostname</th>
-                      <th scope="col">Role</th>
-                      <th scope="col">State</th>
-                      <th scope="col">Availability</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.nodes.map((node) => (
-                      <tr key={node.id}>
-                        <td><span className="wg-list-title wg-mono">{node.hostname}</span></td>
-                        <td>{node.role}</td>
-                        <td><StatusBadge state={node.state} /></td>
-                        <td><StatusBadge state={node.availability} /></td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div className="wg-node-grid">
+                {data.nodes.map((node) => (
+                  <article className="wg-node-tile" key={node.id}>
+                    <div className="wg-node-head">
+                      <span className="wg-list-title wg-mono">{node.hostname}</span>
+                      <StatusBadge state={node.state} />
+                    </div>
+                    <div className="wg-node-meta">
+                      <span>{node.role.toUpperCase()}</span>
+                      <StatusBadge state={node.availability} />
+                    </div>
+                  </article>
+                ))}
               </div>
             )}
           </Section>
@@ -135,6 +134,7 @@ export function Cluster() {
                     <tr>
                       <th scope="col">Service</th>
                       <th scope="col">Replicas</th>
+                      <th scope="col">Convergence</th>
                       <th scope="col">State</th>
                     </tr>
                   </thead>
@@ -144,8 +144,8 @@ export function Cluster() {
                       return (
                         <tr key={service.name}>
                           <td><code>{service.name}</code></td>
-                          <td style={{ minWidth: 180 }}>
-                            <WaggleText size="xs" c="dimmed" mb={5} ff="monospace">{service.running} / {service.desired} running</WaggleText>
+                          <td><ReplicaGauge running={service.running} desired={service.desired} /></td>
+                          <td style={{ minWidth: 160 }}>
                             <ProgressMeter value={service.running} max={service.desired} label={service.name + ' replicas'} />
                           </td>
                           <td>
@@ -168,11 +168,23 @@ export function Cluster() {
   );
 }
 
+type ServerFilter = 'all' | 'ready' | 'attention';
+
 export function Servers({ bootstrap }: { bootstrap: Bootstrap }) {
   const { data, error, loading, refreshing, reload } = useResource('servers/', servers);
   const [query, setQuery] = useUrlFilter('q');
+  const [statusFilter, setStatusFilter] = useState<ServerFilter>('all');
   const needle = query.trim().toLowerCase();
-  const visible = (data ?? []).filter((server) => !needle || server.name.toLowerCase().includes(needle));
+
+  const readyCount = (data ?? []).filter((s) => s.status === 'ready').length;
+  const attentionCount = (data ?? []).filter((s) => s.status !== 'ready').length;
+
+  const visible = (data ?? []).filter((server) => {
+    if (needle && !server.name.toLowerCase().includes(needle)) return false;
+    if (statusFilter === 'ready' && server.status !== 'ready') return false;
+    if (statusFilter === 'attention' && server.status === 'ready') return false;
+    return true;
+  });
 
   return (
     <>
@@ -183,9 +195,7 @@ export function Servers({ bootstrap }: { bootstrap: Bootstrap }) {
         actions={bootstrap.staff && <WaggleButton component="a" href="/servers/add/">Add server</WaggleButton>}
         meta={data && (
           <>
-            <span className="wg-page-meta-item wg-mono">
-              {data.filter((server) => server.status === 'ready').length}/{data.length} ready
-            </span>
+            <span className="wg-page-meta-item wg-mono">{readyCount}/{data.length} ready</span>
             {refreshing && <span className="wg-page-meta-item">Refreshing…</span>}
           </>
         )}
@@ -199,6 +209,16 @@ export function Servers({ bootstrap }: { bootstrap: Bootstrap }) {
         <>
           <div className="wg-toolbar">
             <SearchField value={query} onChange={setQuery} label="Search servers" placeholder="Filter servers…" />
+            <FilterChips
+              label="Server status filter"
+              value={statusFilter}
+              onChange={setStatusFilter}
+              options={[
+                { value: 'all', label: 'All', count: data.length },
+                { value: 'ready', label: 'Ready', count: readyCount },
+                { value: 'attention', label: 'Attention', count: attentionCount },
+              ]}
+            />
             <span className="wg-spacer" />
             <span className="wg-count">{visible.length} of {data.length} shown</span>
           </div>
@@ -214,8 +234,12 @@ export function Servers({ bootstrap }: { bootstrap: Bootstrap }) {
             <EmptyState
               icon={<SearchX size={20} strokeWidth={1.75} />}
               title="No matching servers"
-              description={`No server name matches “${query}”.`}
-              actions={<WaggleButton variant="default" onClick={() => setQuery('')}>Clear filter</WaggleButton>}
+              description="No servers match the active filters."
+              actions={
+                <WaggleButton variant="default" onClick={() => { setQuery(''); setStatusFilter('all'); }}>
+                  Clear filter
+                </WaggleButton>
+              }
             />
           ) : (
             <div className="wg-table-wrap">
@@ -236,7 +260,9 @@ export function Servers({ bootstrap }: { bootstrap: Bootstrap }) {
                           ? <a href={'/servers/' + server.id + '/'}>{server.name}</a>
                           : <span className="wg-list-title">{server.name}</span>}
                       </td>
-                      <td>{server.is_local ? 'Control plane' : 'Swarm node'}</td>
+                      <td>
+                        <span className="wg-badge">{server.is_local ? 'Control plane' : 'Swarm node'}</span>
+                      </td>
                       <td><StatusBadge state={server.status} /></td>
                       <td className="wg-numeric">
                         {bootstrap.staff && (

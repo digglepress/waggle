@@ -170,12 +170,13 @@ export function Inspection({ bootstrap }: { bootstrap: Bootstrap }) {
       {data?.output !== undefined && (
         <ConsoleView
           title="Service logs"
-          meta="bounded tail · refreshes every 15s"
+          meta="bounded tail · auto-refresh 15s"
           content={data.output}
           emptyText="No runtime logs available."
           label="Runtime logs"
           size="tall"
           wrap={false}
+          filterable
           actions={
             <button
               type="button"
@@ -211,7 +212,7 @@ export function Inspection({ bootstrap }: { bootstrap: Bootstrap }) {
               {data.tasks.map((task) => (
                 <tr key={task.id}>
                   <td><code>{task.id.slice(0, 16)}</code></td>
-                  <td>{task.node}</td>
+                  <td className="wg-mono">{task.node}</td>
                   <td><StatusBadge state={task.state} /></td>
                   <td>{task.message || <span className="wg-help">—</span>}</td>
                 </tr>

@@ -13,7 +13,7 @@
 <body class="auth-shell">
   <a class="auth-skip" href="#main-content">Skip to content</a>
   <div class="auth-layout">
-    <aside class="auth-brand" aria-label="Control plane identity">
+    <aside class="auth-brand" aria-label="Control plane architecture">
       <div class="auth-brand-top">
         <span class="auth-mark" aria-hidden="true">
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
@@ -28,32 +28,64 @@
 
       <div class="auth-brand-copy">
         <p class="auth-kicker">Docker Swarm control plane</p>
-        <h1 class="auth-display">Cluster state, deployments, and hosts.</h1>
+        <h1 class="auth-display">Swarm orchestration without external dependencies.</h1>
         <p class="auth-brand-lede">
-          Self-hosted orchestration over your own Docker socket and SSH keys.
+          Manage Swarm nodes, build pipelines, encrypted variables, and backups from one self-hosted manager.
         </p>
+
+        <figure class="auth-topology" aria-hidden="true">
+          <svg viewBox="0 0 420 148" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <line x1="76" y1="74" x2="180" y2="74" stroke="#507DBC" stroke-width="1.5" stroke-dasharray="4 3"/>
+            <line x1="244" y1="64" x2="316" y2="34" stroke="#A1C6EA" stroke-width="1.25"/>
+            <line x1="244" y1="74" x2="316" y2="74" stroke="#A1C6EA" stroke-width="1.25"/>
+            <line x1="244" y1="84" x2="316" y2="114" stroke="#A1C6EA" stroke-width="1.25"/>
+
+            <rect x="8" y="48" width="76" height="52" rx="6" fill="#0A111A" stroke="#2C4A6E"/>
+            <text x="20" y="69" fill="#A1C6EA" font-family="ui-monospace, monospace" font-size="9" font-weight="600">EDGE</text>
+            <text x="20" y="85" fill="#DAE3E5" font-family="ui-monospace, monospace" font-size="10">TLS / Proxy</text>
+
+            <rect x="156" y="42" width="96" height="64" rx="6" fill="#12243A" stroke="#507DBC" stroke-width="1.5"/>
+            <circle cx="170" cy="58" r="3" fill="#74D3C4"/>
+            <text x="178" y="61" fill="#A1C6EA" font-family="ui-monospace, monospace" font-size="9" font-weight="700">MANAGER</text>
+            <text x="168" y="79" fill="#E6EEF5" font-family="ui-monospace, monospace" font-size="10">Control plane</text>
+            <text x="168" y="93" fill="#9FB3C6" font-family="ui-monospace, monospace" font-size="8.5">SQLite · Huey</text>
+
+            <rect x="316" y="16" width="96" height="34" rx="5" fill="#0A111A" stroke="#1E2E40"/>
+            <circle cx="328" cy="33" r="2.5" fill="#74D3C4"/>
+            <text x="336" y="36" fill="#DAE3E5" font-family="ui-monospace, monospace" font-size="9.5">worker-01</text>
+
+            <rect x="316" y="57" width="96" height="34" rx="5" fill="#0A111A" stroke="#1E2E40"/>
+            <circle cx="328" cy="74" r="2.5" fill="#74D3C4"/>
+            <text x="336" y="77" fill="#DAE3E5" font-family="ui-monospace, monospace" font-size="9.5">worker-02</text>
+
+            <rect x="316" y="98" width="96" height="34" rx="5" fill="#0A111A" stroke="#1E2E40"/>
+            <circle cx="328" cy="115" r="2.5" fill="#A1C6EA"/>
+            <text x="336" y="118" fill="#DAE3E5" font-family="ui-monospace, monospace" font-size="9.5">db-volumes</text>
+          </svg>
+        </figure>
       </div>
 
       <dl class="auth-specs">
         <div>
-          <dt>Runtime</dt>
-          <dd>Docker Swarm API</dd>
+          <dt>Socket</dt>
+          <dd>Docker Swarm</dd>
         </div>
         <div>
-          <dt>Auth</dt>
-          <dd>Local session + CSRF</dd>
+          <dt>Provisioning</dt>
+          <dd>SSH key auth</dd>
         </div>
         <div>
-          <dt>Telemetry</dt>
-          <dd>Logs, tasks, audit trail</dd>
+          <dt>Security</dt>
+          <dd>Strict CSP + CSRF</dd>
         </div>
       </dl>
 
-      <p class="auth-brand-foot">Apache-2.0 · Single-manager control plane</p>
+      <p class="auth-brand-foot">Apache-2.0 · 1 GB manager target</p>
     </aside>
 
     <main class="auth-panel" id="main-content" tabindex="-1">
       <div class="auth-panel-top">
+        <span class="auth-node-tag">LOCAL NODE</span>
         <button type="button" class="theme-toggle-btn auth-theme-toggle" aria-label="Switch to light mode" title="Switch to light mode">
           <span class="auth-theme-dot" aria-hidden="true"></span>
           <span class="theme-toggle-text">Light mode</span>
@@ -61,11 +93,13 @@
       </div>
 
       <div class="auth-card">
-        {% block auth_content %}{% endblock %}
+        <div class="auth-card-frame">
+          {% block auth_content %}{% endblock %}
+        </div>
       </div>
 
       <p class="auth-panel-foot">
-        <span>Self-hosted</span>
+        <span>Self-hosted control plane</span>
         <span aria-hidden="true">·</span>
         <span>v{{ app_version }}</span>
       </p>

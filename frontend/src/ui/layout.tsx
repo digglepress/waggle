@@ -1,11 +1,14 @@
-import { useEffect, useRef, type ReactNode } from 'react';
-import { ChevronRight, Menu, Moon, Sun, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  Command, CornerDownLeft, KeyRound, Menu, Moon, Plus, Search, Server, Sun, X,
+} from 'lucide-react';
 
 import type { Bootstrap } from '@/lib/api/contracts';
 import { isNavigationActive, navigationFor, roleLabel } from '@/lib/routes';
 import { WaggleMark, WaggleWordmark } from './brand';
 import type { ResourceTab } from './patterns';
 import { ResourceTabs } from './patterns';
+import { WaggleModal, WaggleTextInput } from './primitives';
 
 export type Crumb = { label: string; href: string | null };
 
@@ -17,7 +20,7 @@ export function Breadcrumbs({ items }: { items: Crumb[] }) {
         const current = index === items.length - 1;
         return (
           <li key={`${item.label}-${index}`}>
-            {index > 0 && <ChevronRight className="wg-breadcrumb-sep" size={12} strokeWidth={1.75} aria-hidden="true" />}
+            {index > 0 && <span className="wg-breadcrumb-sep" aria-hidden="true">/</span>}
             {item.href ? (
               <a className="wg-breadcrumb-link" href={item.href} aria-current={current ? 'page' : undefined}>
                 {item.label}
@@ -41,6 +44,138 @@ function focusableInside(container: HTMLElement | null): HTMLElement[] {
   ).filter((element) => element.offsetParent !== null);
 }
 
+type PaletteEntry = {
+  id: string;
+  label: string;
+  group: string;
+  href?: string;
+  action?: () => void;
+  hint?: string;
+};
+
+function CommandPalette({
+  opened, onClose, bootstrap, scheme, onToggleScheme,
+}: {
+  opened: boolean;
+  onClose: () => void;
+  bootstrap: Bootstrap;
+  scheme: 'light' | 'dark';
+  onToggleScheme: () => void;
+}) {
+  const [query, setQuery] = useState('');
+  const [selected, setSelected] = useState(0);
+
+  const entries = useMemo<PaletteEntry[]>(() => {
+    const navItems = navigationFor(bootstrap).flatMap((group) =>
+      group.items.map((item) => ({
+        id: 'nav-' + item.href,
+        label: item.label,
+        group: group.label,
+        href: item.href,
+        hint: item.href,
+      })),
+    );
+    const quick: PaletteEntry[] = [
+      ...(bootstrap.staff
+        ? [
+            { id: 'act-new-project', label: 'Create new project', group: 'Actions', href: '/apps/projects/new/', hint: '/apps/projects/new/' },
+            { id: 'act-add-server', label: 'Add server over SSH', group: 'Actions', href: '/servers/add/', hint: '/servers/add/' },
+          ]
+        : []),
+      { id: 'act-password', label: 'Account & change password', group: 'Actions', href: '/password/change/', hint: '/password/change/' },
+      {
+        id: 'act-theme',
+        label: scheme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme',
+        group: 'Preferences',
+        action: () => { onToggleScheme(); onClose(); },
+        hint: 'Theme',
+      },
+    ];
+    return [...navItems, ...quick];
+  }, [bootstrap, onClose, onToggleScheme, scheme]);
+
+  const needle = query.trim().toLowerCase();
+  const filtered = entries.filter((item) =>
+    !needle || item.label.toLowerCase().includes(needle) || item.group.toLowerCase().includes(needle),
+  );
+  const clampedIndex = Math.min(selected, Math.max(0, filtered.length - 1));
+
+  function runEntry(entry: PaletteEntry | undefined) {
+    if (!entry) return;
+    if (entry.action) {
+      entry.action();
+    } else if (entry.href) {
+      onClose();
+      window.location.assign(entry.href);
+    }
+  }
+
+  return (
+    <WaggleModal
+      opened={opened}
+      onClose={() => { setQuery(''); setSelected(0); onClose(); }}
+      title="Jump to destination"
+      size="md"
+    >
+      <div
+        className="wg-palette"
+        onKeyDown={(event) => {
+          if (event.key === 'ArrowDown') {
+            event.preventDefault();
+            setSelected((prev) => Math.min(filtered.length - 1, prev + 1));
+          } else if (event.key === 'ArrowUp') {
+            event.preventDefault();
+            setSelected((prev) => Math.max(0, prev - 1));
+          } else if (event.key === 'Enter' && filtered.length > 0) {
+            event.preventDefault();
+            runEntry(filtered[clampedIndex]);
+          }
+        }}
+      >
+        <div className="wg-palette-search">
+          <Search size={15} strokeWidth={1.75} aria-hidden="true" />
+          <WaggleTextInput
+            aria-label="Filter destinations and commands"
+            placeholder="Type a screen, route, or command…"
+            value={query}
+            onChange={(event) => { setQuery(event.currentTarget.value); setSelected(0); }}
+            data-autofocus
+            autoComplete="off"
+            spellCheck={false}
+          />
+        </div>
+        <div className="wg-palette-list" role="listbox" aria-label="Destinations">
+          {filtered.length === 0 ? (
+            <p className="wg-palette-empty">No matching destinations.</p>
+          ) : (
+            filtered.map((entry, idx) => (
+              <button
+                key={entry.id}
+                type="button"
+                role="option"
+                aria-selected={idx === clampedIndex}
+                className="wg-palette-item"
+                data-active={idx === clampedIndex ? 'true' : 'false'}
+                onMouseEnter={() => setSelected(idx)}
+                onClick={() => runEntry(entry)}
+              >
+                <span className="wg-palette-group">{entry.group}</span>
+                <span className="wg-palette-label">{entry.label}</span>
+                {entry.hint && <span className="wg-palette-hint">{entry.hint}</span>}
+              </button>
+            ))
+          )}
+        </div>
+        <div className="wg-palette-foot">
+          <span><CornerDownLeft size={12} strokeWidth={1.75} aria-hidden="true" /> Open</span>
+          <span>↑↓ Navigate</span>
+          <span>Esc Close</span>
+        </div>
+      </div>
+    </WaggleModal>
+  );
+}
+
 export function AppFrame({
   bootstrap, path, scheme, navigationOpen, onToggleNavigation, onCloseNavigation,
   onToggleScheme, breadcrumbs, tabs, messages, children,
@@ -62,6 +197,18 @@ export function AppFrame({
   const closeBtn = useRef<HTMLButtonElement>(null);
   const firstLink = useRef<HTMLAnchorElement>(null);
   const wasOpen = useRef(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+
+  useEffect(() => {
+    const onShortcut = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setPaletteOpen((open) => !open);
+      }
+    };
+    document.addEventListener('keydown', onShortcut);
+    return () => document.removeEventListener('keydown', onShortcut);
+  }, []);
 
   useEffect(() => {
     if (navigationOpen) {
@@ -117,7 +264,7 @@ export function AppFrame({
       >
         <div className="wg-brand-bar">
           <a className="wg-brand" href="/" aria-label="Waggle dashboard">
-            <WaggleMark size={24} />
+            <WaggleMark size={22} />
             <WaggleWordmark />
             <span className="wg-brand-version">v{bootstrap.version}</span>
           </a>
@@ -128,7 +275,20 @@ export function AppFrame({
             aria-label="Close navigation"
             onClick={onCloseNavigation}
           >
-            <X size={17} strokeWidth={1.75} aria-hidden="true" />
+            <X size={16} strokeWidth={1.75} aria-hidden="true" />
+          </button>
+        </div>
+
+        <div className="wg-rail-jump">
+          <button
+            type="button"
+            className="wg-jump-trigger"
+            onClick={() => { onCloseNavigation(); setPaletteOpen(true); }}
+            aria-label="Quick jump"
+          >
+            <Search size={14} strokeWidth={1.75} aria-hidden="true" />
+            <span>Quick jump…</span>
+            <kbd className="wg-kbd">Ctrl K</kbd>
           </button>
         </div>
 
@@ -148,7 +308,7 @@ export function AppFrame({
                         aria-current={active ? 'page' : undefined}
                         onClick={onCloseNavigation}
                       >
-                        <Icon size={17} strokeWidth={1.75} aria-hidden="true" />
+                        <Icon size={16} strokeWidth={1.75} aria-hidden="true" />
                         <span>{label}</span>
                       </a>
                     </li>
@@ -168,7 +328,10 @@ export function AppFrame({
             </span>
           </div>
           <div className="wg-foot-links">
-            <a className="wg-foot-link" href="/password/change/">Account</a>
+            <a className="wg-foot-link" href="/password/change/">
+              <KeyRound size={12} strokeWidth={1.75} aria-hidden="true" />
+              <span>Account</span>
+            </a>
             <form method="post" action={bootstrap.logout}>
               <input type="hidden" name="csrfmiddlewaretoken" value={bootstrap.csrf} />
               <button className="wg-foot-link" type="submit">Sign out</button>
@@ -200,12 +363,33 @@ export function AppFrame({
               onClick={onToggleNavigation}
             >
               {navigationOpen
-                ? <X size={17} strokeWidth={1.75} aria-hidden="true" />
-                : <Menu size={17} strokeWidth={1.75} aria-hidden="true" />}
+                ? <X size={16} strokeWidth={1.75} aria-hidden="true" />
+                : <Menu size={16} strokeWidth={1.75} aria-hidden="true" />}
             </button>
             <Breadcrumbs items={breadcrumbs} />
           </div>
           <div className="wg-topbar-right">
+            {bootstrap.staff && (
+              <div className="wg-topbar-quick">
+                <a className="wg-topbar-cmd" href="/apps/projects/new/" title="New project">
+                  <Plus size={13} strokeWidth={1.75} aria-hidden="true" />
+                  <span>Project</span>
+                </a>
+                <a className="wg-topbar-cmd" href="/servers/add/" title="Add server">
+                  <Server size={13} strokeWidth={1.75} aria-hidden="true" />
+                  <span>Server</span>
+                </a>
+              </div>
+            )}
+            <button
+              type="button"
+              className="wg-icon-button wg-topbar-jump"
+              aria-label="Open command palette"
+              title="Quick jump (Ctrl+K)"
+              onClick={() => setPaletteOpen(true)}
+            >
+              <Command size={15} strokeWidth={1.75} aria-hidden="true" />
+            </button>
             <span className="wg-context-pill">
               <span className="wg-status-dot" aria-hidden="true" />
               Docker Swarm
@@ -218,8 +402,8 @@ export function AppFrame({
               onClick={onToggleScheme}
             >
               {scheme === 'dark'
-                ? <Sun size={16} strokeWidth={1.75} aria-hidden="true" />
-                : <Moon size={16} strokeWidth={1.75} aria-hidden="true" />}
+                ? <Sun size={15} strokeWidth={1.75} aria-hidden="true" />
+                : <Moon size={15} strokeWidth={1.75} aria-hidden="true" />}
             </button>
             <a className="wg-topbar-avatar" href="/password/change/" aria-label={`Account settings for ${bootstrap.username}`}>
               {initials}
@@ -255,6 +439,14 @@ export function AppFrame({
           </div>
         </main>
       </div>
+
+      <CommandPalette
+        opened={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        bootstrap={bootstrap}
+        scheme={scheme}
+        onToggleScheme={onToggleScheme}
+      />
     </div>
   );
 }

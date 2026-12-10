@@ -1,4 +1,5 @@
-import { FolderKanban, Layers, Plus, SearchX } from 'lucide-react';
+import { useState } from 'react';
+import { ExternalLink, FolderKanban, GitBranch, Layers, Package, Plus, SearchX } from 'lucide-react';
 import { z } from 'zod';
 
 import { errorDescription, useResource } from '@/lib/api/client';
@@ -6,8 +7,8 @@ import type { Bootstrap } from '@/lib/api/contracts';
 import { serviceSchema } from '@/lib/api/contracts';
 import { useUrlFilter } from '@/lib/hooks';
 import {
-  EmptyState, ErrorState, LoadingState, MissingState, PageHeader, PartialNotice, ResourceRow,
-  SearchField, StatusBadge, WaggleButton, WaggleGroup,
+  EmptyState, ErrorState, FilterChips, LoadingState, MissingState, PageHeader, PartialNotice,
+  ResourceRow, SearchField, StatusBadge, WaggleButton, WaggleGroup,
 } from '@/ui';
 
 const environment = z.object({ id: z.number(), name: z.string(), slug: z.string().default('') });
@@ -95,9 +96,16 @@ export function Projects({ bootstrap }: { bootstrap: Bootstrap }) {
                     href={'/apps/environments/' + item.id + '/'}
                     detail={item.slug ? '/' + item.slug : 'Deployment environment'}
                     trailing={
-                      <WaggleButton component="a" href={'/apps/environments/' + item.id + '/'} variant="default" size="xs">
-                        Open
-                      </WaggleButton>
+                      <WaggleGroup gap="xs">
+                        {bootstrap.staff && (
+                          <WaggleButton component="a" href={'/apps/environments/' + item.id + '/new/'} variant="default" size="xs">
+                            Add resource
+                          </WaggleButton>
+                        )}
+                        <WaggleButton component="a" href={'/apps/environments/' + item.id + '/'} variant="default" size="xs">
+                          Open
+                        </WaggleButton>
+                      </WaggleGroup>
                     }
                   />
                 ))}
@@ -143,9 +151,16 @@ export function Projects({ bootstrap }: { bootstrap: Bootstrap }) {
                       </td>
                       <td className="wg-numeric wg-mono">{item.environments.length}</td>
                       <td className="wg-numeric">
-                        <WaggleButton component="a" href={'/apps/projects/' + item.id + '/'} variant="default" size="xs">
-                          Open
-                        </WaggleButton>
+                        <WaggleGroup gap="xs" justify="flex-end">
+                          {bootstrap.staff && (
+                            <WaggleButton component="a" href={'/apps/projects/' + item.id + '/environments/new/'} variant="default" size="xs">
+                              + Env
+                            </WaggleButton>
+                          )}
+                          <WaggleButton component="a" href={'/apps/projects/' + item.id + '/'} variant="default" size="xs">
+                            Open
+                          </WaggleButton>
+                        </WaggleGroup>
                       </td>
                     </tr>
                   ))}
@@ -159,13 +174,28 @@ export function Projects({ bootstrap }: { bootstrap: Bootstrap }) {
   );
 }
 
+type EnvFilter = 'all' | 'deployed' | 'undeployed';
+
 export function Environment({ bootstrap }: { bootstrap: Bootstrap }) {
   const base = '/apps/environments/' + bootstrap.id + '/';
   const { data, error, loading, refreshing, reload } = useResource('environments/' + bootstrap.id + '/', environmentDetail);
   const [query, setQuery] = useUrlFilter('q');
+  const [stateFilter, setStateFilter] = useState<EnvFilter>('all');
   const needle = query.trim().toLowerCase();
-  const services = (data?.services ?? []).filter((service) =>
-    !needle || service.slug.toLowerCase().includes(needle) || (service.image || service.repository).toLowerCase().includes(needle));
+  const scheme = bootstrap.route_tls ? 'https' : 'http';
+
+  const deployedCount = (data?.services ?? []).filter((s) => !!s.latest_deployment).length;
+  const undeployedCount = (data?.services ?? []).filter((s) => !s.latest_deployment).length;
+
+  const services = (data?.services ?? []).filter((service) => {
+    if (needle && !service.slug.toLowerCase().includes(needle)
+      && !(service.image || service.repository).toLowerCase().includes(needle)) {
+      return false;
+    }
+    if (stateFilter === 'deployed' && !service.latest_deployment) return false;
+    if (stateFilter === 'undeployed' && service.latest_deployment) return false;
+    return true;
+  });
 
   return (
     <>
@@ -196,6 +226,16 @@ export function Environment({ bootstrap }: { bootstrap: Bootstrap }) {
         <>
           <div className="wg-toolbar">
             <SearchField value={query} onChange={setQuery} label="Search services" placeholder="Filter services…" />
+            <FilterChips
+              label="Deployment status filter"
+              value={stateFilter}
+              onChange={setStateFilter}
+              options={[
+                { value: 'all', label: 'All', count: data.services.length },
+                { value: 'deployed', label: 'Deployed', count: deployedCount },
+                { value: 'undeployed', label: 'Not deployed', count: undeployedCount },
+              ]}
+            />
             <span className="wg-spacer" />
             <span className="wg-count">{services.length} of {data.services.length} shown</span>
           </div>
@@ -216,8 +256,12 @@ export function Environment({ bootstrap }: { bootstrap: Bootstrap }) {
             <EmptyState
               icon={<SearchX size={20} strokeWidth={1.75} />}
               title="No matching services"
-              description={`Nothing in this environment matches “${query}”.`}
-              actions={<WaggleButton variant="default" onClick={() => setQuery('')}>Clear filter</WaggleButton>}
+              description="No resources match the active filters."
+              actions={
+                <WaggleButton variant="default" onClick={() => { setQuery(''); setStateFilter('all'); }}>
+                  Clear filter
+                </WaggleButton>
+              }
             />
           ) : (
             <div className="wg-table-wrap">
@@ -237,11 +281,27 @@ export function Environment({ bootstrap }: { bootstrap: Bootstrap }) {
                         <a href={'/apps/' + service.id + '/'}>{service.slug}</a>
                         <p className="wg-list-detail wg-mono">:{service.port}</p>
                       </td>
-                      <td><code>{service.image || service.repository || '—'}</code></td>
                       <td>
-                        {service.domains.length > 0
-                          ? <span className="wg-mono">{service.domains.join(', ')}</span>
-                          : <span className="wg-help">Not routed</span>}
+                        <span className="wg-page-meta-item">
+                          {service.repository
+                            ? <GitBranch size={13} strokeWidth={1.75} aria-hidden="true" />
+                            : <Package size={13} strokeWidth={1.75} aria-hidden="true" />}
+                          <code>{service.image || service.repository || '—'}</code>
+                        </span>
+                      </td>
+                      <td>
+                        {service.domains.length > 0 ? (
+                          <div className="wg-domain-list">
+                            {service.domains.map((domain) => (
+                              <span className="wg-domain" key={domain}>
+                                <span>{domain}</span>
+                                <a href={scheme + '://' + domain} target="_blank" rel="noreferrer" aria-label={`Open ${domain}`}>
+                                  <ExternalLink size={11} strokeWidth={1.75} aria-hidden="true" />
+                                </a>
+                              </span>
+                            ))}
+                          </div>
+                        ) : <span className="wg-help">Not routed</span>}
                       </td>
                       <td>
                         {service.latest_deployment

@@ -113,17 +113,38 @@ test('end-to-end operational journeys: databases, backups, servers, SSH keys, au
   await expect(page.getByRole('heading', { name: 'Stop demo-service?' })).toBeVisible();
   await page.getByRole('button', { name: 'Cancel' }).click();
 
-  // Journey: Audit, Logs, Containers, Terminal, Files
-  for (const [path, title] of [
-    ['/audit/', 'Audit log'],
-    ['/apps/1/logs/', 'Runtime logs'],
-    ['/apps/1/containers/', 'Containers'],
-    ['/apps/1/terminal/', 'Terminal'],
-    ['/apps/1/files/', 'Container files'],
-    ['/password/change/', 'Change password'],
-  ] as const) {
-    await page.goto(path);
-    await expect(page.getByRole('heading', { name: title, exact: true })).toBeVisible();
-    await expectNoHorizontalOverflow(page, path);
-  }
+  // Journey: Audit, Logs (with grep + wrap), Containers, Terminal (docked prompt), Files (split inspector)
+  await page.goto('/audit/');
+  await expect(page.getByRole('heading', { name: 'Audit log', exact: true })).toBeVisible();
+  await expectNoHorizontalOverflow(page, '/audit/');
+
+  await page.goto('/apps/1/logs/');
+  await expect(page.getByRole('heading', { name: 'Runtime logs', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /wrap/i })).toBeVisible();
+  await expectNoHorizontalOverflow(page, '/apps/1/logs/');
+
+  await page.goto('/apps/1/containers/');
+  await expect(page.getByRole('heading', { name: 'Containers', exact: true })).toBeVisible();
+  await expectNoHorizontalOverflow(page, '/apps/1/containers/');
+
+  await page.goto('/apps/1/terminal/');
+  await expect(page.getByRole('heading', { name: 'Terminal', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'No running replicas', exact: true })).toBeVisible();
+  await expectNoHorizontalOverflow(page, '/apps/1/terminal/');
+
+  await page.goto('/apps/1/files/');
+  await expect(page.getByRole('heading', { name: 'Container files', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'No running replicas', exact: true })).toBeVisible();
+  await expectNoHorizontalOverflow(page, '/apps/1/files/');
+
+  // Command palette quick-jump
+  await page.getByRole('button', { name: 'Open command palette' }).click();
+  await expect(page.getByRole('dialog', { name: 'Jump to destination' })).toBeVisible();
+  await page.getByRole('textbox', { name: 'Filter destinations and commands' }).fill('Audit');
+  await page.getByRole('option', { name: /Audit log/ }).click();
+  await expect(page.getByRole('heading', { name: 'Audit log', exact: true })).toBeVisible();
+
+  await page.goto('/password/change/');
+  await expect(page.getByRole('heading', { name: 'Change password', exact: true })).toBeVisible();
+  await expectNoHorizontalOverflow(page, '/password/change/');
 });

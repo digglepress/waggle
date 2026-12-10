@@ -36,13 +36,23 @@ export function Catalog({ bootstrap }: { bootstrap: Bootstrap }) {
                 title="Git repository"
                 href={base + 'git/'}
                 detail="Build from a Dockerfile in a connected repository, with branches and build logs."
-                trailing={<GitBranch size={17} strokeWidth={1.75} aria-hidden="true" />}
+                trailing={
+                  <span className="wg-badge" data-tone="brand">
+                    <GitBranch size={12} strokeWidth={1.75} aria-hidden="true" />
+                    Dockerfile build
+                  </span>
+                }
               />
               <ResourceRow
                 title="Docker image"
                 href={base + 'registry/'}
                 detail="Run a published image from Docker Hub or a configured private registry."
-                trailing={<Package size={17} strokeWidth={1.75} aria-hidden="true" />}
+                trailing={
+                  <span className="wg-badge">
+                    <Package size={12} strokeWidth={1.75} aria-hidden="true" />
+                    Registry pull
+                  </span>
+                }
               />
             </div>
           </Section>
@@ -62,7 +72,12 @@ export function Catalog({ bootstrap }: { bootstrap: Bootstrap }) {
                     title={engine.name}
                     href={base + 'databases/' + engine.key + '/'}
                     detail={engine.description}
-                    trailing={<Database size={17} strokeWidth={1.75} aria-hidden="true" />}
+                    trailing={
+                      <span className="wg-badge">
+                        <Database size={12} strokeWidth={1.75} aria-hidden="true" />
+                        Private Swarm DNS
+                      </span>
+                    }
                   />
                 ))}
               </div>

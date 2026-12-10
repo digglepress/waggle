@@ -5,10 +5,10 @@ import { z } from 'zod';
 import type { Bootstrap } from '@/lib/api/contracts';
 import { useUnsavedChanges } from '@/lib/hooks';
 import {
-  ConfirmDialog, EmptyState, ErrorState, FormActions, FormSection, LoadingState, MissingState,
-  PageHeader, PaginationControls, ResourceRow, SearchField, Section, StickyActionBar,
-  UnavailableState, WaggleAlert, WaggleButton, WaggleCard, WaggleCheckbox, WaggleGroup,
-  WaggleNativeSelect, WagglePasswordInput, WaggleStack, WaggleText, WaggleTextarea,
+  ConfirmDialog, EmptyState, ErrorState, FilterChips, FormActions, FormSection, LoadingState,
+  MissingState, PageHeader, PaginationControls, ResourceRow, SearchField, Section, StatusBadge,
+  StickyActionBar, UnavailableState, WaggleAlert, WaggleButton, WaggleCard, WaggleCheckbox,
+  WaggleGroup, WaggleNativeSelect, WagglePasswordInput, WaggleStack, WaggleText, WaggleTextarea,
   WaggleTextInput,
 } from '@/ui';
 
@@ -395,6 +395,8 @@ function SecretBox({ value }: { value: string }) {
   );
 }
 
+type AuditCategory = 'all' | 'deploy' | 'service' | 'team' | 'server';
+
 export function ManagementPanel({ bootstrap }: { bootstrap: Bootstrap }) {
   const base = bootstrap.panelPath ?? '';
   const [data, setData] = useState<Panel>();
@@ -403,6 +405,7 @@ export function ManagementPanel({ bootstrap }: { bootstrap: Bootstrap }) {
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<{ label: string; fields: Values; endpoint?: string }>();
   const [filter, setFilter] = useState('');
+  const [auditCat, setAuditCat] = useState<AuditCategory>('all');
 
   useEffect(() => {
     const controller = new AbortController();
@@ -476,10 +479,15 @@ export function ManagementPanel({ bootstrap }: { bootstrap: Bootstrap }) {
   }
 
   const isAudit = base.startsWith('panels/audit');
+  const isTeam = base.startsWith('panels/team');
   const isDelete = base.endsWith('/delete/');
   const needle = filter.trim().toLowerCase();
-  const visibleRows = (data?.rows ?? []).filter((row) =>
-    !needle || row.title.toLowerCase().includes(needle) || (row.detail ?? '').toLowerCase().includes(needle));
+
+  const visibleRows = (data?.rows ?? []).filter((row) => {
+    if (isAudit && auditCat !== 'all' && !row.title.toLowerCase().includes(auditCat)) return false;
+    if (!needle) return true;
+    return row.title.toLowerCase().includes(needle) || (row.detail ?? '').toLowerCase().includes(needle);
+  });
   const showFilter = (data?.rows.length ?? 0) > 6 || isAudit;
 
   return (
@@ -549,10 +557,24 @@ export function ManagementPanel({ bootstrap }: { bootstrap: Bootstrap }) {
       )}
 
       {data && data.rows.length > 0 && (
-        <Section title={data.sections.length > 0 ? 'Entries' : undefined}>
+        <Section title={isTeam ? 'Team roster' : data.sections.length > 0 ? 'Entries' : undefined}>
           {showFilter && (
             <div className="wg-toolbar">
               <SearchField value={filter} onChange={setFilter} label="Filter entries" placeholder="Filter by action, actor, or target…" />
+              {isAudit && (
+                <FilterChips
+                  label="Audit category"
+                  value={auditCat}
+                  onChange={setAuditCat}
+                  options={[
+                    { value: 'all', label: 'All', count: data.rows.length },
+                    { value: 'deploy', label: 'Deploys' },
+                    { value: 'service', label: 'Services' },
+                    { value: 'team', label: 'Team' },
+                    { value: 'server', label: 'Servers' },
+                  ]}
+                />
+              )}
               <span className="wg-spacer" />
               <span className="wg-count">{visibleRows.length} of {data.rows.length} shown</span>
             </div>
@@ -562,8 +584,12 @@ export function ManagementPanel({ bootstrap }: { bootstrap: Bootstrap }) {
             <EmptyState
               icon={<SearchX size={20} strokeWidth={1.75} />}
               title="No matching entries"
-              description={`Nothing matches “${filter}”.`}
-              actions={<WaggleButton variant="default" onClick={() => setFilter('')}>Clear filter</WaggleButton>}
+              description="No entries match the current filter."
+              actions={
+                <WaggleButton variant="default" onClick={() => { setFilter(''); setAuditCat('all'); }}>
+                  Clear filter
+                </WaggleButton>
+              }
             />
           ) : isAudit ? (
             <div className="wg-table-wrap">
@@ -583,12 +609,35 @@ export function ManagementPanel({ bootstrap }: { bootstrap: Bootstrap }) {
                     return (
                       <tr key={index}>
                         <td><code className="wg-mono">{timestamp}</code></td>
-                        <td><code>{row.title}</code></td>
+                        <td><span className="wg-badge wg-mono">{row.title}</span></td>
                         <td>{actor}</td>
                         <td>{target}</td>
                       </tr>
                     );
                   })}
+                </tbody>
+              </table>
+            </div>
+          ) : isTeam ? (
+            <div className="wg-table-wrap">
+              <table className="wg-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Member</th>
+                    <th scope="col">Role</th>
+                    <th scope="col" className="wg-numeric"><span className="wg-visually-hidden">Actions</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleRows.map((row, index) => (
+                    <tr key={index}>
+                      <td><span className="wg-list-title">{row.title}</span></td>
+                      <td><StatusBadge state={row.detail === 'Owner' ? 'ready' : 'active'} label={row.detail} /></td>
+                      <td className="wg-numeric">
+                        {row.actions && <WaggleGroup gap="xs" justify="flex-end">{row.actions.map(actionButton)}</WaggleGroup>}
+                      </td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>

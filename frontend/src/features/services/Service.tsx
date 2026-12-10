@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ExternalLink, FileText, RefreshCw, Rocket, Square, TerminalSquare } from 'lucide-react';
+import { ExternalLink, FileText, FolderOpen, RefreshCw, Rocket, Sliders, Square, TerminalSquare } from 'lucide-react';
 import { z } from 'zod';
 
 import { errorDescription, request, useResource } from '@/lib/api/client';
@@ -7,8 +7,8 @@ import { deploymentSchema, operationSchema, serviceSchema } from '@/lib/api/cont
 import type { Bootstrap, Operation } from '@/lib/api/contracts';
 import {
   ConfirmDialog, ErrorState, Fact, KeyValue, LoadingState, MissingState, PageHeader, PartialNotice,
-  ProgressMeter, Section, StatusBadge, WaggleAlert, WaggleButton, WaggleCard, WaggleGroup,
-  WaggleStack, WaggleText,
+  ProgressMeter, ReplicaGauge, Section, StatusBadge, WaggleAlert, WaggleButton, WaggleCard,
+  WaggleGroup, WaggleStack, WaggleText,
 } from '@/ui';
 
 const detailSchema = serviceSchema.extend({
@@ -54,6 +54,11 @@ export function Service({ bootstrap }: { bootstrap: Bootstrap }) {
 
   const status = data ? serviceState(data) : undefined;
   const scheme = bootstrap.route_tls ? 'https' : 'http';
+  const kindLabel = data?.database_engine
+    ? 'Managed database'
+    : data?.repository
+      ? 'Git service'
+      : 'Container image';
 
   return (
     <>
@@ -96,6 +101,7 @@ export function Service({ bootstrap }: { bootstrap: Bootstrap }) {
         meta={status && (
           <>
             <StatusBadge state={status.state} label={status.label} />
+            <span className="wg-badge">{kindLabel}</span>
             {data?.latest_deployment && (
               <span className="wg-page-meta-item">
                 Latest rollout <StatusBadge state={data.latest_deployment.state} label={data.latest_deployment.state_label} />
@@ -115,14 +121,16 @@ export function Service({ bootstrap }: { bootstrap: Bootstrap }) {
 
       {data && (
         <div className="wg-sidebar-grid">
-          <Section title="Overview">
+          <Section title="Runtime & configuration">
             <WaggleCard>
-              <WaggleGroup justify="space-between" align="flex-start" wrap="wrap">
+              <WaggleGroup justify="space-between" align="center" wrap="wrap">
                 <div>
                   <WaggleText size="xs" c="dimmed" fw={600}>Replica health</WaggleText>
-                  <WaggleText size="xl" fw={680} mt={2} ff="monospace">
-                    {data.live ? `${data.live.running} / ${data.live.desired}` : '—'}
-                  </WaggleText>
+                  <div style={{ marginTop: 4 }}>
+                    {data.live
+                      ? <ReplicaGauge running={data.live.running} desired={data.live.desired} />
+                      : <span className="wg-gauge-ratio">—</span>}
+                  </div>
                 </div>
                 {data.live && data.live.desired > 0 && (
                   <div style={{ minWidth: 160, flex: '0 1 220px' }}>
@@ -132,7 +140,7 @@ export function Service({ bootstrap }: { bootstrap: Bootstrap }) {
               </WaggleGroup>
               {data.live && data.live.running !== data.live.desired && data.live.desired > 0 && (
                 <WaggleText size="sm" c="dimmed">
-                  Swarm is still converging this service. Deployment logs show the current step.
+                  Swarm is converging this service. Deployment logs show the active pull or task step.
                 </WaggleText>
               )}
               <WaggleGroup>
@@ -153,7 +161,7 @@ export function Service({ bootstrap }: { bootstrap: Bootstrap }) {
             </WaggleCard>
 
             <WaggleCard>
-              <h2 className="wg-card-title">Configuration</h2>
+              <h2 className="wg-card-title">Specification</h2>
               <KeyValue>
                 <Fact label="Image / source"><code>{data.image || data.repository || '—'}</code></Fact>
                 <Fact label="Container port"><span className="wg-mono">{data.port}</span></Fact>
@@ -165,13 +173,14 @@ export function Service({ bootstrap }: { bootstrap: Bootstrap }) {
               </KeyValue>
 
               <div>
-                <span className="wg-help">Domains</span>
+                <span className="wg-help">Domains & ingress routes</span>
                 {data.domains.length === 0 ? (
                   <p className="wg-help" style={{ margin: '4px 0 0' }}>No domains are routed to this service yet.</p>
                 ) : (
                   <div className="wg-domain-list" style={{ marginTop: 6 }}>
                     {data.domains.map((domain) => (
                       <span className="wg-domain" key={domain}>
+                        <span className="wg-help">{scheme.toUpperCase()}</span>
                         <span>{domain}</span>
                         <a href={scheme + '://' + domain} target="_blank" rel="noreferrer" aria-label={`Open ${domain}`}>
                           Open <ExternalLink size={11} strokeWidth={1.75} aria-hidden="true" />
@@ -207,14 +216,35 @@ export function Service({ bootstrap }: { bootstrap: Bootstrap }) {
                         Rebuild without cache
                       </WaggleButton>
                     )}
-                    <WaggleButton
-                      component="a"
-                      href={base + 'terminal/'}
-                      variant="default"
-                      leftSection={<TerminalSquare size={15} strokeWidth={1.75} />}
-                    >
-                      Open terminal
-                    </WaggleButton>
+                    <WaggleGroup grow>
+                      <WaggleButton
+                        component="a"
+                        href={base + 'terminal/'}
+                        variant="default"
+                        size="xs"
+                        leftSection={<TerminalSquare size={14} strokeWidth={1.75} />}
+                      >
+                        Terminal
+                      </WaggleButton>
+                      <WaggleButton
+                        component="a"
+                        href={base + 'files/'}
+                        variant="default"
+                        size="xs"
+                        leftSection={<FolderOpen size={14} strokeWidth={1.75} />}
+                      >
+                        Files
+                      </WaggleButton>
+                      <WaggleButton
+                        component="a"
+                        href={base + 'variables/'}
+                        variant="default"
+                        size="xs"
+                        leftSection={<Sliders size={14} strokeWidth={1.75} />}
+                      >
+                        Variables
+                      </WaggleButton>
+                    </WaggleGroup>
                   </>
                 )}
               </WaggleStack>

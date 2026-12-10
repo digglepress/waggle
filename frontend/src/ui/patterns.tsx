@@ -1,7 +1,7 @@
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import {
   AlertTriangle, ArrowRight, Check, CheckCircle2, CircleSlash, Copy, Download,
-  Inbox, RefreshCw, Search, ShieldAlert,
+  Inbox, RefreshCw, Search, ShieldAlert, WrapText,
 } from 'lucide-react';
 
 import {
@@ -72,6 +72,7 @@ export type BandItem = {
   value: ReactNode;
   hint?: string;
   icon?: ReactNode;
+  tone?: Tone;
 };
 
 export function StatusBand({ items, label = 'Operational summary' }: {
@@ -81,13 +82,83 @@ export function StatusBand({ items, label = 'Operational summary' }: {
   return (
     <section className="wg-band" aria-label={label}>
       {items.map((item) => (
-        <div className="wg-band-cell" key={item.label}>
+        <div className="wg-band-cell" key={item.label} data-tone={item.tone}>
           <span className="wg-band-label">{item.icon}{item.label}</span>
           <strong className="wg-band-value">{item.value}</strong>
           {item.hint && <span className="wg-band-hint">{item.hint}</span>}
         </div>
       ))}
     </section>
+  );
+}
+
+/* --------------------------- Replica Gauge ----------------------------- */
+
+export function ReplicaGauge({ running, desired }: { running: number; desired: number }) {
+  const slots = Math.min(Math.max(desired, 0), 12);
+  const healthy = desired > 0 && running === desired;
+  const tone = desired === 0 ? 'neutral' : healthy ? 'success' : running > 0 ? 'warning' : 'danger';
+
+  return (
+    <div className="wg-gauge" data-tone={tone} aria-label={`${running} of ${desired} replicas running`}>
+      <span className="wg-gauge-ratio">{running} / {desired}</span>
+      {slots > 0 && (
+        <span className="wg-gauge-cells" aria-hidden="true">
+          {Array.from({ length: slots }, (_, idx) => (
+            <span key={idx} className="wg-gauge-cell" data-filled={idx < running ? 'true' : 'false'} />
+          ))}
+        </span>
+      )}
+    </div>
+  );
+}
+
+/* ---------------------------- Phase Stepper ---------------------------- */
+
+export type PhaseStep = {
+  key: string;
+  label: string;
+  state: 'done' | 'active' | 'pending' | 'failed';
+};
+
+export function PhaseStepper({ steps, label = 'Progress' }: { steps: PhaseStep[]; label?: string }) {
+  return (
+    <ol className="wg-stepper" aria-label={label}>
+      {steps.map((step, index) => (
+        <li key={step.key} className="wg-step" data-state={step.state}>
+          <span className="wg-step-index" aria-hidden="true">{index + 1}</span>
+          <span className="wg-step-label">{step.label}</span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/* ---------------------------- Filter Chips ----------------------------- */
+
+export function FilterChips<T extends string>({
+  options, value, onChange, label = 'Filter',
+}: {
+  options: { value: T; label: string; count?: number }[];
+  value: T;
+  onChange: (next: T) => void;
+  label?: string;
+}) {
+  return (
+    <div className="wg-chips" role="group" aria-label={label}>
+      {options.map((opt) => (
+        <button
+          key={opt.value}
+          type="button"
+          className="wg-chip"
+          aria-pressed={opt.value === value}
+          onClick={() => onChange(opt.value)}
+        >
+          <span>{opt.label}</span>
+          {opt.count !== undefined && <span className="wg-chip-count">{opt.count}</span>}
+        </button>
+      ))}
+    </div>
   );
 }
 
@@ -154,6 +225,30 @@ export function ResourceRow({ title, href, detail, trailing, meta, monoTitle }: 
   );
 }
 
+export function TimelineRow({ title, href, detail, badge, state }: {
+  title: string;
+  href?: string;
+  detail?: string;
+  badge: ReactNode;
+  state: string;
+}) {
+  const tone = statusTone(state);
+  return (
+    <li className="wg-timeline-item" data-tone={tone}>
+      <span className="wg-timeline-node" aria-hidden="true" />
+      <div className="wg-timeline-body">
+        <div className="wg-list-main">
+          {href
+            ? <a className="wg-list-title" href={href}>{title}</a>
+            : <span className="wg-list-title">{title}</span>}
+          {detail && <p className="wg-list-detail wg-mono">{detail}</p>}
+        </div>
+        <div className="wg-list-trailing">{badge}</div>
+      </div>
+    </li>
+  );
+}
+
 export function KeyValue({ children, columns = 2 }: { children: ReactNode; columns?: 1 | 2 }) {
   return (
     <dl className="wg-facts" data-columns={columns}>
@@ -198,7 +293,7 @@ const info = new Set(['starting', 'deploying', 'queued', 'scheduled', 'updating'
 const warning = new Set(['preparing', 'pending', 'converging', 'restarting', 'paused', 'waiting', 'warning', 'drain', 'draining']);
 const danger = new Set(['failed', 'error', 'dead', 'rejected', 'unhealthy', 'cancelled', 'unavailable', 'offline']);
 
-type Tone = 'neutral' | 'success' | 'info' | 'warning' | 'danger' | 'brand';
+export type Tone = 'neutral' | 'success' | 'info' | 'warning' | 'danger' | 'brand';
 
 export function statusTone(state: string): Tone {
   const value = state.trim().toLowerCase();
@@ -227,8 +322,8 @@ export function StatusBadge({ state, label, tone }: { state: string; label?: str
 /* ------------------------------ Console -------------------------------- */
 
 export function ConsoleView({
-  title, meta, content, emptyText = 'No output yet.', label, size = 'tall', wrap = true,
-  downloadHref, actions,
+  title, meta, content, emptyText = 'No output yet.', label, size = 'tall', wrap: initialWrap = true,
+  filterable = false, downloadHref, actions, footer,
 }: {
   title?: string;
   meta?: string;
@@ -237,10 +332,29 @@ export function ConsoleView({
   label: string;
   size?: 'compact' | 'tall';
   wrap?: boolean;
+  filterable?: boolean;
   downloadHref?: string;
   actions?: ReactNode;
+  footer?: ReactNode;
 }) {
   const [copied, setCopied] = useState(false);
+  const [wrap, setWrap] = useState(initialWrap);
+  const [filter, setFilter] = useState('');
+
+  const { displayed, lineSummary } = useMemo(() => {
+    if (!content) return { displayed: '', lineSummary: '0 lines' };
+    const lines = content.split('\n');
+    if (lines[lines.length - 1] === '') lines.pop();
+    const needle = filter.trim().toLowerCase();
+    if (!needle) {
+      return { displayed: content, lineSummary: `${lines.length} ${lines.length === 1 ? 'line' : 'lines'}` };
+    }
+    const matched = lines.filter((line) => line.toLowerCase().includes(needle));
+    return {
+      displayed: matched.join('\n'),
+      lineSummary: `${matched.length} / ${lines.length} lines`,
+    };
+  }, [content, filter]);
 
   async function copyText() {
     if (!content) return;
@@ -259,8 +373,30 @@ export function ConsoleView({
         <div className="wg-console-title-wrap">
           {title && <span className="wg-console-title">{title}</span>}
           {meta && <span className="wg-console-meta">{meta}</span>}
+          {content && <span className="wg-console-meta">{lineSummary}</span>}
         </div>
         <div className="wg-console-actions">
+          {filterable && (
+            <input
+              type="search"
+              className="wg-console-filter"
+              value={filter}
+              onChange={(event) => setFilter(event.currentTarget.value)}
+              placeholder="Grep output…"
+              aria-label={`Filter ${label.toLowerCase()}`}
+              spellCheck={false}
+            />
+          )}
+          <button
+            type="button"
+            className="wg-console-btn"
+            aria-pressed={wrap}
+            onClick={() => setWrap((prev) => !prev)}
+            title={wrap ? 'Disable line wrapping' : 'Enable line wrapping'}
+          >
+            <WrapText size={13} strokeWidth={1.75} aria-hidden="true" />
+            <span>{wrap ? 'Wrap' : 'No wrap'}</span>
+          </button>
           {actions}
           {downloadHref && (
             <a className="wg-console-btn" href={downloadHref}>
@@ -289,8 +425,9 @@ export function ConsoleView({
         tabIndex={0}
         aria-label={label}
       >
-        {content || emptyText}
+        {displayed || (filter.trim() ? `No lines match "${filter}".` : emptyText)}
       </pre>
+      {footer && <div className="wg-console-foot">{footer}</div>}
     </section>
   );
 }

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Folder, FileText, Trash2 } from 'lucide-react';
+import { ArrowUp, FileText, Folder, Play, Trash2 } from 'lucide-react';
 import { z } from 'zod';
 
 import { request, useResource } from '@/lib/api/client';
@@ -72,6 +72,24 @@ export function ContainerAccess({ bootstrap }: { bootstrap: Bootstrap }) {
     }
   }
 
+  const replicaSelect = data && (
+    <WaggleNativeSelect
+      label="Replica"
+      value={task}
+      disabled={busy}
+      data={data.replicas.map((replica) => ({
+        value: replica.id,
+        label: replica.node + ' · ' + replica.id.slice(0, 12),
+      }))}
+      onChange={(event) => {
+        setSelected(event.currentTarget.value);
+        setListing(undefined);
+        setPreview(undefined);
+        setOutput('');
+      }}
+    />
+  );
+
   return (
     <WaggleStack gap="lg">
       <PageHeader
@@ -96,115 +114,158 @@ export function ContainerAccess({ bootstrap }: { bootstrap: Bootstrap }) {
         />
       )}
 
-      {!!data?.replicas.length && (
+      {!!data?.replicas.length && !files && (
         <WaggleStack gap="md">
           <WaggleCard>
-            <WaggleStack gap="sm">
-              <WaggleNativeSelect
-                label="Replica"
-                value={task}
-                disabled={busy}
-                data={data.replicas.map((replica) => ({
-                  value: replica.id,
-                  label: replica.node + ' · ' + replica.id.slice(0, 12),
-                }))}
-                onChange={(event) => {
-                  setSelected(event.currentTarget.value);
-                  setListing(undefined);
-                  setPreview(undefined);
-                  setOutput('');
-                }}
-              />
+            <div style={{ maxWidth: 360 }}>{replicaSelect}</div>
+          </WaggleCard>
 
-              <form onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-                <WaggleStack gap="sm">
+          <ConsoleView
+            title="Interactive shell"
+            meta={task ? `task ${task.slice(0, 12)}` : undefined}
+            content={output}
+            emptyText="Run a command below to execute it inside the selected replica."
+            label="Terminal output"
+            size="tall"
+            wrap={false}
+            actions={
+              <button
+                type="button"
+                className="wg-console-btn"
+                disabled={busy || !output}
+                onClick={() => setOutput('')}
+              >
+                <Trash2 size={13} strokeWidth={1.75} aria-hidden="true" />
+                <span>Clear output</span>
+              </button>
+            }
+            footer={
+              <form className="wg-terminal-prompt" onSubmit={(event) => { event.preventDefault(); void submit(); }}>
+                <span className="wg-terminal-sigil" aria-hidden="true">$</span>
+                <input
+                  type="text"
+                  className="wg-terminal-input"
+                  aria-label="Command"
+                  placeholder="Enter command (e.g. ls -la /app)…"
+                  value={value}
+                  maxLength={4096}
+                  onChange={(event) => setValue(event.currentTarget.value)}
+                  autoComplete="off"
+                  spellCheck={false}
+                />
+                <WaggleButton
+                  type="submit"
+                  size="xs"
+                  loading={busy}
+                  disabled={busy}
+                  leftSection={<Play size={12} strokeWidth={1.75} />}
+                >
+                  Run command
+                </WaggleButton>
+              </form>
+            }
+          />
+        </WaggleStack>
+      )}
+
+      {!!data?.replicas.length && files && (
+        <WaggleStack gap="md">
+          <WaggleCard>
+            <form onSubmit={(event) => { event.preventDefault(); void submit(); }}>
+              <WaggleGroup align="end" wrap="wrap">
+                <div style={{ flex: '0 1 260px' }}>{replicaSelect}</div>
+                <div style={{ flex: '1 1 280px' }}>
                   <WaggleTextInput
-                    label={files ? 'Container path' : 'Command'}
+                    label="Container path"
                     value={value}
-                    maxLength={files ? 1024 : 4096}
+                    maxLength={1024}
                     onChange={(event) => setValue(event.currentTarget.value)}
                     autoComplete="off"
                     spellCheck={false}
+                    styles={{ input: { fontFamily: 'var(--wg-font-mono)', fontSize: '12px' } }}
                   />
-                  <WaggleGroup>
-                    <WaggleButton type="submit" loading={busy} disabled={busy}>
-                      {files ? 'Browse' : 'Run command'}
-                    </WaggleButton>
-                    {listingData && listingData.path !== '/' && (
-                      <WaggleButton variant="default" disabled={busy} onClick={() => void submit(listingData.parent)}>
-                        Parent folder
-                      </WaggleButton>
-                    )}
-                  </WaggleGroup>
-                </WaggleStack>
-              </form>
-            </WaggleStack>
+                </div>
+                <WaggleButton type="submit" loading={busy} disabled={busy}>Browse</WaggleButton>
+                {listingData && listingData.path !== '/' && (
+                  <WaggleButton
+                    variant="default"
+                    disabled={busy}
+                    leftSection={<ArrowUp size={14} strokeWidth={1.75} />}
+                    onClick={() => void submit(listingData.parent)}
+                  >
+                    Parent folder
+                  </WaggleButton>
+                )}
+              </WaggleGroup>
+            </form>
           </WaggleCard>
-
-          {!files && (
-            <ConsoleView
-              title="Command output"
-              meta={task ? `task ${task.slice(0, 12)}` : undefined}
-              content={output}
-              emptyText="Enter a command above to run it inside the selected replica."
-              label="Terminal output"
-              size="tall"
-              wrap={false}
-              actions={
-                <button
-                  type="button"
-                  className="wg-console-btn"
-                  disabled={busy || !output}
-                  onClick={() => setOutput('')}
-                >
-                  <Trash2 size={13} strokeWidth={1.75} aria-hidden="true" />
-                  <span>Clear output</span>
-                </button>
-              }
-            />
-          )}
 
           {listingData?.truncated && (
             <WaggleAlert color="yellow">This directory listing was truncated at the maximum entry limit.</WaggleAlert>
           )}
 
-          {listingData && listingData.entries.length > 0 && (
-            <div className="wg-rows-panel">
-              {listingData.entries.map((entry) => (
-                <ResourceRow
-                  key={entry.path}
-                  title={entry.name}
-                  monoTitle
-                  detail={entry.kind}
-                  trailing={['directory', 'file'].includes(entry.kind) ? (
-                    <WaggleButton
-                      variant="default"
-                      size="xs"
-                      disabled={busy}
-                      leftSection={entry.kind === 'directory'
-                        ? <Folder size={13} strokeWidth={1.75} />
-                        : <FileText size={13} strokeWidth={1.75} />}
-                      onClick={() => void submit(entry.path, entry.kind === 'file' ? 'preview' : 'list')}
-                    >
-                      {entry.kind === 'file' ? 'Preview' : 'Open'}
-                    </WaggleButton>
-                  ) : undefined}
+          <div className="wg-explorer-grid">
+            <div>
+              {!listingData ? (
+                <EmptyState
+                  icon={<Folder size={20} strokeWidth={1.75} />}
+                  title="Browse directory"
+                  description="Click Browse to list files and folders in the container."
                 />
-              ))}
+              ) : listingData.entries.length === 0 ? (
+                <EmptyState
+                  icon={<Folder size={20} strokeWidth={1.75} />}
+                  title="Empty directory"
+                  description={`No entries in ${listingData.path}.`}
+                />
+              ) : (
+                <div className="wg-rows-panel">
+                  {listingData.entries.map((entry) => (
+                    <ResourceRow
+                      key={entry.path}
+                      title={entry.name}
+                      monoTitle
+                      detail={entry.kind}
+                      trailing={['directory', 'file'].includes(entry.kind) ? (
+                        <WaggleButton
+                          variant="default"
+                          size="xs"
+                          disabled={busy}
+                          leftSection={entry.kind === 'directory'
+                            ? <Folder size={13} strokeWidth={1.75} />
+                            : <FileText size={13} strokeWidth={1.75} />}
+                          onClick={() => void submit(entry.path, entry.kind === 'file' ? 'preview' : 'list')}
+                        >
+                          {entry.kind === 'file' ? 'Preview' : 'Open'}
+                        </WaggleButton>
+                      ) : undefined}
+                    />
+                  ))}
+                </div>
+              )}
             </div>
-          )}
 
-          {previewData && (
-            <ConsoleView
-              title={previewData.path}
-              meta={previewData.binary ? 'binary file' : previewData.truncated ? 'preview truncated' : 'utf-8'}
-              content={previewData.binary ? 'Binary file — preview unavailable.' : previewData.text}
-              emptyText="Empty file."
-              label={`Preview of ${previewData.path}`}
-              size="compact"
-              wrap={false}
-            />
-          )}
+            <div>
+              {previewData ? (
+                <ConsoleView
+                  title={previewData.path}
+                  meta={previewData.binary ? 'binary file' : previewData.truncated ? 'preview truncated' : 'utf-8'}
+                  content={previewData.binary ? 'Binary file — preview unavailable.' : previewData.text}
+                  emptyText="Empty file."
+                  label={`Preview of ${previewData.path}`}
+                  size="tall"
+                  wrap={false}
+                  filterable
+                />
+              ) : (
+                <EmptyState
+                  icon={<FileText size={20} strokeWidth={1.75} />}
+                  title="File inspector"
+                  description="Select Preview on any file in the directory tree to inspect its contents."
+                />
+              )}
+            </div>
+          </div>
         </WaggleStack>
       )}
     </WaggleStack>

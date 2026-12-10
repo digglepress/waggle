@@ -5,8 +5,8 @@ import { useResource } from '@/lib/api/client';
 import type { Bootstrap } from '@/lib/api/contracts';
 import {
   ConfirmDialog, ConsoleView, ErrorState, Fact, KeyValue, LoadingState, PageHeader,
-  ResourceRow, Section, StatusBadge, WaggleAlert, WaggleButton, WaggleCard, WaggleGroup,
-  WaggleStack, WaggleText, WaggleTextInput,
+  PhaseStepper, Section, StatusBadge, WaggleAlert, WaggleButton, WaggleCard, WaggleGroup,
+  WaggleStack, WaggleText, WaggleTextInput, type PhaseStep,
 } from '@/ui';
 
 const schema = z.object({
@@ -15,6 +15,14 @@ const schema = z.object({
   memory_limit: z.number().nullable(), error: z.string(),
   steps: z.array(z.object({ name: z.string(), state: z.string() })),
 });
+
+function toPhaseState(state: string): PhaseStep['state'] {
+  const s = state.toLowerCase();
+  if (s === 'done' || s === 'completed' || s === 'ready' || s === 'success') return 'done';
+  if (s === 'running' || s === 'active' || s === 'in_progress') return 'active';
+  if (s === 'failed' || s === 'error') return 'failed';
+  return 'pending';
+}
 
 export function ServerDetail({ bootstrap }: { bootstrap: Bootstrap }) {
   const base = '/servers/' + bootstrap.id + '/';
@@ -113,25 +121,12 @@ export function ServerDetail({ bootstrap }: { bootstrap: Bootstrap }) {
               </WaggleCard>
             </Section>
 
-            <Section title="Lifecycle">
-              <WaggleCard>
-                <h3 className="wg-card-title">Bootstrap steps</h3>
-                <div className="wg-rows-panel">
-                  {data.steps.map((step) => (
-                    <ResourceRow
-                      key={step.name}
-                      title={step.name}
-                      trailing={<StatusBadge state={step.state} />}
-                    />
-                  ))}
-                </div>
-              </WaggleCard>
-
-              {!data.is_local && !data.busy && (
+            {!data.is_local && !data.busy && (
+              <Section title="Removal">
                 <section className="wg-card wg-card--danger">
                   <h3 className="wg-card-title">Danger zone</h3>
                   <WaggleText size="sm" c="dimmed">
-                    Removing {data.name} removes it from Swarm membership and discards its bootstrap log.
+                    Removing {data.name} detaches it from Swarm membership and discards its bootstrap log.
                   </WaggleText>
                   <div>
                     <WaggleButton variant="default" color="red" onClick={() => setRemove(true)}>
@@ -139,11 +134,21 @@ export function ServerDetail({ bootstrap }: { bootstrap: Bootstrap }) {
                     </WaggleButton>
                   </div>
                 </section>
-              )}
-            </Section>
+              </Section>
+            )}
           </div>
 
-          <Section title="Bootstrap log" hint="SSH provisioning and Docker Swarm join output.">
+          <Section title="Bootstrap pipeline" hint="SSH provisioning and Docker Swarm join output.">
+            {data.steps.length > 0 && (
+              <PhaseStepper
+                label="Bootstrap steps"
+                steps={data.steps.map((step) => ({
+                  key: step.name,
+                  label: step.name,
+                  state: toPhaseState(step.state),
+                }))}
+              />
+            )}
             <ConsoleView
               title="Bootstrap console"
               meta={data.busy ? 'streaming' : data.status}
@@ -151,6 +156,7 @@ export function ServerDetail({ bootstrap }: { bootstrap: Bootstrap }) {
               emptyText="No bootstrap output yet."
               label="Bootstrap log"
               size="tall"
+              filterable
             />
           </Section>
         </>

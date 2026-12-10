@@ -90,8 +90,8 @@ export const staticTokens = {
 
   '--wg-control-height': '36px',
   '--wg-control-height-sm': '30px',
-  '--wg-sidebar-width': '248px',
-  '--wg-topbar-height': '54px',
+  '--wg-sidebar-width': '232px',
+  '--wg-topbar-height': '48px',
   '--wg-content-max': '1560px',
 
   '--wg-motion-fast': '140ms',

@@ -5,8 +5,8 @@ import { errorDescription, useResource } from '@/lib/api/client';
 import { deploymentSchema } from '@/lib/api/contracts';
 import type { Bootstrap } from '@/lib/api/contracts';
 import {
-  EmptyState, ErrorState, LoadingState, PageHeader, PartialNotice, ResourceRow,
-  Section, StatusBadge, StatusBand, WaggleAlert, WaggleButton,
+  Checklist, EmptyState, ErrorState, LoadingState, PageHeader, PartialNotice, ResourceRow,
+  Section, StatusBadge, StatusBand, TimelineRow, WaggleAlert, WaggleButton, WaggleCard,
 } from '@/ui';
 
 const overviewSchema = z.object({
@@ -27,7 +27,7 @@ export function Dashboard({ bootstrap }: { bootstrap: Bootstrap }) {
       <PageHeader
         eyebrow="Control plane"
         title="Dashboard"
-        description="Swarm readiness, active hosts, and recent deployment activity."
+        description="Cluster readiness, host inventory, and recent rollout activity."
         actions={bootstrap.staff && (
           <>
             <WaggleButton component="a" href="/servers/add/" variant="default" leftSection={<Server size={15} strokeWidth={1.75} />}>
@@ -72,6 +72,7 @@ export function Dashboard({ bootstrap }: { bootstrap: Bootstrap }) {
                 value: data.cluster_ready ? 'Ready' : 'Unavailable',
                 hint: data.cluster_ready ? 'Docker Swarm reachable' : 'Socket unreachable',
                 icon: <Activity size={13} strokeWidth={1.75} />,
+                tone: data.cluster_ready ? 'success' : 'danger',
               },
               {
                 label: 'Nodes ready',
@@ -96,29 +97,39 @@ export function Dashboard({ bootstrap }: { bootstrap: Bootstrap }) {
 
           <div className="wg-sidebar-grid">
             <Section
-              title="Recent deployments"
-              hint="Latest rollout attempts across every environment."
+              title="Rollout stream"
+              hint="Chronological deployment activity across all projects."
               actions={<WaggleButton component="a" href="/apps/" variant="default" size="xs">View projects</WaggleButton>}
             >
               {data.deployments.length === 0 ? (
-                <EmptyState
-                  icon={<Rocket size={20} strokeWidth={1.75} />}
-                  title="No deployments yet"
-                  description="Create a project, add a service, and run a deployment to track rollout history here."
-                  actions={bootstrap.staff && <WaggleButton component="a" href="/apps/">Open projects</WaggleButton>}
-                />
+                <WaggleCard>
+                  <EmptyState
+                    icon={<Rocket size={20} strokeWidth={1.75} />}
+                    title="No deployments yet"
+                    description="Follow the steps below to ship your first workload on Swarm."
+                    actions={bootstrap.staff && <WaggleButton component="a" href="/apps/">Open projects</WaggleButton>}
+                  />
+                  <Checklist
+                    items={[
+                      { label: 'Register or verify a Swarm node', done: data.nodes_total > 0 },
+                      { label: 'Create a project and environment', done: data.projects > 0 },
+                      { label: 'Deploy an application or database service', done: data.services > 0 },
+                    ]}
+                  />
+                </WaggleCard>
               ) : (
-                <div className="wg-rows-panel">
+                <ul className="wg-timeline" aria-label="Recent deployments">
                   {data.deployments.map((job) => (
-                    <ResourceRow
+                    <TimelineRow
                       key={job.id}
                       title={job.service}
                       href={'/apps/' + job.service_id + '/deployments/' + job.id + '/'}
-                      detail={'Deployment #' + job.id}
-                      trailing={<StatusBadge state={job.state} label={job.state_label} />}
+                      detail={'deployment #' + job.id}
+                      state={job.state}
+                      badge={<StatusBadge state={job.state} label={job.state_label} />}
                     />
                   ))}
-                </div>
+                </ul>
               )}
             </Section>
 
