@@ -1,5 +1,4 @@
 import os
-import subprocess
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -34,7 +33,15 @@ def main():
         registry = SourceConnection.objects.create(name="Docker Hub", kind="registry", host="docker.io")
         Application.objects.create(scope=scope, slug="demo-service", image="nginx:alpine", connection=registry)
         Application.objects.create(scope=scope, slug="demo-database", image="postgres:17", database_engine="postgres")
-        subprocess.run([sys.executable, "manage.py", "runserver", "127.0.0.1:8768", "--noreload"], check=True)
+        from django.conf import settings
+        from django.test import override_settings
+
+        storages = {**settings.STORAGES, "staticfiles": {
+            "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
+        }}
+        with override_settings(DEBUG=False, STORAGES=storages):
+            call_command("collectstatic", verbosity=0, interactive=False)
+            call_command("runserver", "127.0.0.1:8768", use_reloader=False, use_static_handler=False)
 
 
 if __name__ == "__main__":

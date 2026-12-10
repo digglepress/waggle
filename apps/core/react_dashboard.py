@@ -115,8 +115,10 @@ class ReactDashboardMiddleware:
         if job_id is not None:
             get_object_or_404(Deployment.objects.only("pk"), pk=job_id, application_id=pk)
         response = render(request, "react/dashboard.html", {
-            "entry": "waggle-ui/" + entry["file"],
-            "styles": ["waggle-ui/" + path for path in entry.get("css", [])],
+            # Vite's chunks import the original entry filename. Serving the
+            # Django-hashed alias would evaluate the entry module twice.
+            "entry": settings.STATIC_URL + "waggle-ui/" + entry["file"],
+            "styles": [settings.STATIC_URL + "waggle-ui/" + path for path in entry.get("css", [])],
             "bootstrap": {
                 "screen": screen, "id": pk, "jobId": job_id, "provider": kwargs.get("provider"),
                 "panelPath": "panels/" + panel.format(**kwargs) if panel else None, "csrf": get_token(request),
