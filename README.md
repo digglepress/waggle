@@ -277,12 +277,15 @@ The installer allows inbound TCP 80 and 443 in supported host firewalls and chec
   docker compose --env-file /opt/waggle/deploy/.env -f /opt/waggle/deploy/docker-compose.yml exec -T web python manage.py sync_cluster
   ```
 
-### React dashboard preview
+### React dashboard
 
-Run `npm ci` and `npm run build` in `frontend/`, then start Django with
-`WAGGLE_REACT_DASHBOARD=1`. Django serves the Vite bundle through staticfiles.
-The same setting works in the control-plane environment when the image contains
-the bundle. The preview is disabled by default. React covers database backups, runtime
+Release images include the React dashboard and use it by default. For local
+development, run `npm ci` and `npm run build` in `frontend/` before starting
+Django. Django serves the Vite bundle through staticfiles. Set
+`WAGGLE_REACT_DASHBOARD=0` in the control-plane environment to use the Django
+dashboard.
+
+React covers database backups, runtime
 variables and volumes, Git and registry integrations, server onboarding,
 terminal and file access, deployment history, health checks, logs, service
 creation and configuration, domain routing, and administrative screens.
