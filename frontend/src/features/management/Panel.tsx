@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Check, Copy, SearchX } from 'lucide-react';
 import { z } from 'zod';
 
@@ -146,29 +146,50 @@ function RepoPicker({ account, currentRepo, update }: {
   const [repos, setRepos] = useState<z.infer<typeof repository>[]>([]);
   const [branches, setBranches] = useState<string[]>([]);
   const [repoCursor, setRepoCursor] = useState('');
+  const [repoRequest, setRepoRequest] = useState({ cursor: '' });
+  const [repoBusy, setRepoBusy] = useState(true);
+  const [repoProblem, setRepoProblem] = useState(false);
   const [branchCursor, setBranchCursor] = useState('');
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
 
-  async function load(kind: 'repositories' | 'branches', cursor: string) {
+  useEffect(() => {
+    const controller = new AbortController();
+    const query = new URLSearchParams({ cursor: repoRequest.cursor });
+    fetch('/apps/connections/' + account + '/git/repositories/?' + query, {
+      credentials: 'same-origin', signal: controller.signal,
+    })
+      .then(async (response) => {
+        if (!response.ok) throw new Error('Repository request failed.');
+        const page = picker.parse(await response.json());
+        const items = z.array(repository).parse(page.items);
+        if (controller.signal.aborted) return;
+        setRepos((current) => repoRequest.cursor ? [...current, ...items] : items);
+        setRepoCursor(page.next);
+      })
+      .catch(() => { if (!controller.signal.aborted) setRepoProblem(true); })
+      .finally(() => { if (!controller.signal.aborted) setRepoBusy(false); });
+    return () => controller.abort();
+  }, [account, repoRequest]);
+
+  function requestRepositories(cursor: string) {
+    setRepoBusy(true);
+    setRepoProblem(false);
+    setRepoRequest({ cursor });
+  }
+
+  async function loadBranches(cursor: string) {
     if (busy) return;
     setProblem('');
     setBusy(true);
     try {
-      const query = new URLSearchParams({ cursor });
-      if (kind === 'branches') query.set('repository', currentRepo);
-      const response = await fetch('/apps/connections/' + account + '/git/' + kind + '/?' + query, { credentials: 'same-origin' });
-      if (!response.ok) throw new Error('Could not load ' + kind + '.');
+      const query = new URLSearchParams({ cursor, repository: currentRepo });
+      const response = await fetch('/apps/connections/' + account + '/git/branches/?' + query, { credentials: 'same-origin' });
+      if (!response.ok) throw new Error('Could not load branches.');
       const page = picker.parse(await response.json());
-      if (kind === 'repositories') {
-        const items = z.array(repository).parse(page.items);
-        setRepos((current) => (cursor ? [...current, ...items] : items));
-        setRepoCursor(page.next);
-      } else {
-        const items = z.array(z.string()).parse(page.items);
-        setBranches((current) => (cursor ? [...current, ...items] : items));
-        setBranchCursor(page.next);
-      }
+      const items = z.array(z.string()).parse(page.items);
+      setBranches((current) => (cursor ? [...current, ...items] : items));
+      setBranchCursor(page.next);
     } catch (error) {
       setProblem(error instanceof Error ? error.message : 'Unable to load Git provider data.');
     } finally {
@@ -179,16 +200,12 @@ function RepoPicker({ account, currentRepo, update }: {
   return (
     <WaggleCard>
       <WaggleStack gap="sm">
-        <WaggleText size="xs" fw={650} c="dimmed">Repository browser</WaggleText>
+        {repoBusy && <WaggleText size="sm" role="status">Loading repositories…</WaggleText>}
+        {repoProblem && <WaggleAlert color="red">Could not load repositories for this connection.</WaggleAlert>}
+        {!repoBusy && !repoProblem && repos.length === 0 && (
+          <WaggleText size="sm" role="status">No repositories are available to this connection.</WaggleText>
+        )}
         {problem && <WaggleAlert color="red">{problem}</WaggleAlert>}
-        <WaggleGroup>
-          <WaggleButton variant="default" size="xs" disabled={busy} onClick={() => void load('repositories', repoCursor)}>
-            Find repositories
-          </WaggleButton>
-          <WaggleButton variant="default" size="xs" disabled={busy || !currentRepo} onClick={() => void load('branches', branchCursor)}>
-            Find branches
-          </WaggleButton>
-        </WaggleGroup>
         {repos.length > 0 && (
           <WaggleNativeSelect
             label="Choose repository"
@@ -207,6 +224,19 @@ function RepoPicker({ account, currentRepo, update }: {
             }}
           />
         )}
+        <WaggleGroup>
+          {(repoProblem || repoCursor) && (
+            <WaggleButton variant="default" size="xs" disabled={repoBusy}
+              onClick={() => requestRepositories(repoProblem ? repoRequest.cursor : repoCursor)}>
+              {repoProblem ? 'Retry repositories' : 'Load more repositories'}
+            </WaggleButton>
+          )}
+          {currentRepo && (
+            <WaggleButton variant="default" size="xs" disabled={busy} onClick={() => void loadBranches(branchCursor)}>
+              {branchCursor ? 'Load more branches' : 'Find branches'}
+            </WaggleButton>
+          )}
+        </WaggleGroup>
         {branches.length > 0 && (
           <WaggleNativeSelect
             label="Choose branch"
@@ -296,10 +326,14 @@ function PanelSection({ section, accounts, submit, busy, mountFields, initialMou
       >
         <WaggleStack gap="md">
           {section.errors.map((message) => <WaggleAlert key={message} color="red">{message}</WaggleAlert>)}
-          {section.fields.filter((item) => !groupedNames.has(item.name)).map(renderField)}
-          {accounts.includes(Number(account)) && (
-            <RepoPicker key={account} account={account} currentRepo={repo} update={update} />
-          )}
+          {section.fields.filter((item) => !groupedNames.has(item.name)).map((item) => (
+            <Fragment key={item.name}>
+              {renderField(item)}
+              {item.name === 'connection' && accounts.includes(Number(account)) && (
+                <RepoPicker key={account} account={account} currentRepo={repo} update={update} />
+              )}
+            </Fragment>
+          ))}
           {groups.map(({ title, names }) => (
             <FormSection key={title} title={title}>
               <WaggleStack gap="sm">

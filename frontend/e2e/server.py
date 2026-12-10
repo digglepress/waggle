@@ -31,6 +31,13 @@ def main():
         project = Project.objects.create(name="Example project", slug="example")
         scope = Environment.objects.create(name="Staging", project=project, slug="staging")
         registry = SourceConnection.objects.create(name="Docker Hub", kind="registry", host="docker.io")
+        for provider, name, host in (
+            ("github", "Example GitHub", "github.com"), ("gitlab", "Example GitLab", "gitlab.com"),
+        ):
+            SourceConnection.objects.create(
+                name=name, kind="git", host=host, oauth_provider=provider, oauth_account="browser-fixture",
+                credential="browser-fixture",
+            )
         Application.objects.create(scope=scope, slug="demo-service", image="nginx:alpine", connection=registry)
         Application.objects.create(scope=scope, slug="demo-database", image="postgres:17", database_engine="postgres")
         from django.conf import settings

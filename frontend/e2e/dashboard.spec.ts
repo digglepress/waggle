@@ -1,5 +1,35 @@
 import { expect, test } from '@playwright/test';
 
+test('selecting a Git connection automatically shows its repositories', async ({ page }) => {
+  await page.goto('/login/');
+  await page.locator('[name=username]').fill('browser-operator');
+  await page.locator('[name=password]').fill('local-browser-test-password');
+  await page.locator('button[type=submit]').click();
+  await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible();
+  await page.route('**/git/repositories/?*', async (route) => {
+    const url = new URL(route.request().url());
+    const github = url.pathname.includes('/connections/2/');
+    const name = github ? (url.searchParams.get('cursor') ? 'second-repo' : 'private-repo') : 'gitlab-repo';
+    await route.fulfill({ json: {
+      items: [{ name, url: `https://${github ? 'github.com' : 'gitlab.com'}/example/${name}.git`, default_branch: 'main' }],
+      next: github && name === 'private-repo' ? 'page-two' : '',
+    } });
+  });
+
+  await page.goto('/apps/environments/1/new/git/');
+  const connection = page.getByLabel('Source connection');
+  const repos = page.getByLabel('Choose repository');
+  await connection.selectOption('2');
+  await expect(repos.getByRole('option', { name: 'private-repo' })).toHaveCount(1);
+  await page.getByRole('button', { name: 'Load more repositories' }).click();
+  await expect(repos.getByRole('option', { name: 'second-repo' })).toHaveCount(1);
+  await repos.selectOption({ label: 'second-repo' });
+  await expect(page.getByRole('textbox', { name: 'Repository', exact: true })).toHaveValue('https://github.com/example/second-repo.git');
+  await connection.selectOption('3');
+  await expect(repos.getByRole('option', { name: 'gitlab-repo' })).toHaveCount(1);
+  await expect(repos.getByRole('option', { name: 'private-repo' })).toHaveCount(0);
+});
+
 test('Django session powers React navigation and CSRF-protected writes', async ({ page }) => {
   await page.goto('/login/');
   await page.locator('[name=username]').fill('browser-operator');
