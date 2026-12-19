@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from django.core.serializers.json import DjangoJSONEncoder
 
 from apps.core.orchestration import get_orchestrator
+from apps.deployments.database_templates import managed_environment
 from apps.deployments.services import owned_service, service_name
 from orchestrator.errors import OrchestratorError
 
@@ -77,7 +78,7 @@ def target(app):
         .first()
     )
     require(job, "Deploy this service before opening its manager.")
-    return Target(app, service_name(app), TEMPLATES[app.engine].port, job.spec["environment"])
+    return Target(app, service_name(app), TEMPLATES[app.engine].port, managed_environment(job.spec["environment"]))
 
 
 SYSTEM = {

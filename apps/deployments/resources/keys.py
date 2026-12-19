@@ -18,7 +18,7 @@ class Garage:
 
     def __init__(self, t):
         self.host = t.host
-        self.token = t.env["WAGGLE_ADMIN_TOKEN"]
+        self.token = t.env["BUMBLECD_ADMIN_TOKEN"]
         self.root = t.env["GARAGE_DEFAULT_ACCESS_KEY"]
         self.secret = t.env["GARAGE_DEFAULT_SECRET_KEY"]
 
@@ -58,7 +58,7 @@ class Garage:
         )
 
     def create(self, bucket, access):
-        data = self.admin("CreateKey", dict(name="waggle-" + bucket))
+        data = self.admin("CreateKey", dict(name="bumblecd-" + bucket))
         key = data["accessKeyId"]
         try:
             self.grant(bucket, key, access)

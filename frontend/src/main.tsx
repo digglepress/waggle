@@ -8,14 +8,14 @@ import { bootstrapSchema } from '@/lib/api/contracts';
 import { useUiStore } from '@/stores/ui';
 import '@/theme/styles';
 
-const root = document.getElementById('waggle-root');
-const bootstrap = document.getElementById('waggle-bootstrap');
+const root = document.getElementById('bumblecd-root');
+const bootstrap = document.getElementById('bumblecd-bootstrap');
 if (root && bootstrap?.textContent) {
   const data = bootstrapSchema.safeParse(JSON.parse(bootstrap.textContent));
   if (data.success) {
     if (data.data.screen === 'login' || data.data.screen === 'setup') {
       try {
-        if (!localStorage.getItem('waggle_theme')) useUiStore.getState().setScheme('light');
+        if (!localStorage.getItem('bumblecd_theme')) useUiStore.getState().setScheme('light');
       } catch { /* The browser may restrict storage. */ }
     }
     const router = createRouter(data.data);
@@ -27,6 +27,6 @@ if (root && bootstrap?.textContent) {
       </StrictMode>,
     );
   } else {
-    root.textContent = 'Waggle could not load your session. Reload this page to try again.';
+    root.textContent = 'BumbleCD could not load your session. Reload this page to try again.';
   }
 }

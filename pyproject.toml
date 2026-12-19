@@ -1,5 +1,5 @@
 [project]
-name = "waggle"
+name = "bumblecd"
 version = "0.1.0"
 description = "A lightweight, Swarm-native PaaS. Coolify's workflow, Docker Swarm's scheduler."
 readme = "README.md"

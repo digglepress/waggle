@@ -22,7 +22,7 @@ from apps.deployments.models import (
 )
 from apps.servers.models import Server
 
-PAGE = "application/vnd.waggle.page+json"
+PAGE = "application/vnd.bumblecd.page+json"
 
 
 class NavigationTests(TestCase):
@@ -58,7 +58,7 @@ class NavigationTests(TestCase):
         for path in pages:
             with self.subTest(path=path):
                 html = self.client.get(path)
-                self.assertContains(html, 'id="waggle-bootstrap"')
+                self.assertContains(html, 'id="bumblecd-bootstrap"')
                 data = self.client.get(path, HTTP_ACCEPT=PAGE)
                 self.assertEqual(data.status_code, 200)
                 for response in (html, data):

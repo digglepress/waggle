@@ -9,7 +9,7 @@ import type { Bootstrap } from '@/lib/api/contracts';
 import { useUrlFilter } from '@/lib/hooks';
 import {
   EmptyState, ErrorState, FilterChips, LoadingState, PageHeader, PartialNotice, ProgressMeter,
-  ReplicaGauge, SearchField, Section, StatusBadge, StatusBand, WaggleAlert, WaggleButton,
+  ReplicaGauge, SearchField, Section, StatusBadge, StatusBand, BumbleCDAlert, BumbleCDButton,
 } from '@/ui';
 
 const cluster = z.object({
@@ -37,14 +37,14 @@ export function Cluster() {
         title="Cluster"
         description="Live Docker Swarm membership and service convergence."
         actions={
-          <WaggleButton
+          <BumbleCDButton
             variant="default"
             onClick={reload}
             disabled={loading || refreshing}
             leftSection={<RefreshCw size={15} strokeWidth={1.75} />}
           >
             Refresh
-          </WaggleButton>
+          </BumbleCDButton>
         }
         meta={data && (
           <>
@@ -63,9 +63,9 @@ export function Cluster() {
       {data && (
         <>
           {!data.ready && (
-            <WaggleAlert color="yellow" title="Swarm status is unavailable">
+            <BumbleCDAlert color="yellow" title="Swarm status is unavailable">
               The Docker socket did not report cluster state. Confirm the control plane can reach the Swarm manager.
-            </WaggleAlert>
+            </BumbleCDAlert>
           )}
 
           <StatusBand
@@ -124,7 +124,7 @@ export function Cluster() {
             )}
           </Section>
 
-          <Section title="Services" hint="Swarm services managed by Waggle and the edge proxy.">
+          <Section title="Services" hint="Swarm services managed by BumbleCD and the edge proxy.">
             {data.services.length === 0 ? (
               <EmptyState
                 icon={<Boxes size={20} strokeWidth={1.75} />}
@@ -196,8 +196,8 @@ export function Servers({ bootstrap }: { bootstrap: Bootstrap }) {
       <PageHeader
         eyebrow="Infrastructure"
         title="Servers"
-        description="Hosts registered with Waggle. The control plane host is managed automatically."
-        actions={bootstrap.staff && <WaggleButton component={Link} to="/servers/add/">Add server</WaggleButton>}
+        description="Hosts registered with BumbleCD. The control plane host is managed automatically."
+        actions={bootstrap.staff && <BumbleCDButton component={Link} to="/servers/add/">Add server</BumbleCDButton>}
         meta={data && (
           <>
             <span className="wg-page-meta-item wg-mono">{readyCount}/{data.length} ready</span>
@@ -232,8 +232,8 @@ export function Servers({ bootstrap }: { bootstrap: Bootstrap }) {
             <EmptyState
               icon={<ServerIcon size={20} strokeWidth={1.75} />}
               title="No servers registered"
-              description="Add a host to give the Swarm more capacity. Waggle joins it over SSH and verifies Docker."
-              actions={bootstrap.staff && <WaggleButton component={Link} to="/servers/add/">Add server</WaggleButton>}
+              description="Add a host to give the Swarm more capacity. BumbleCD joins it over SSH and verifies Docker."
+              actions={bootstrap.staff && <BumbleCDButton component={Link} to="/servers/add/">Add server</BumbleCDButton>}
             />
           ) : visible.length === 0 ? (
             <EmptyState
@@ -241,9 +241,9 @@ export function Servers({ bootstrap }: { bootstrap: Bootstrap }) {
               title="No matching servers"
               description="No servers match the active filters."
               actions={
-                <WaggleButton variant="default" onClick={() => { setQuery(''); setStatusFilter('all'); }}>
+                <BumbleCDButton variant="default" onClick={() => { setQuery(''); setStatusFilter('all'); }}>
                   Clear filter
-                </WaggleButton>
+                </BumbleCDButton>
               }
             />
           ) : (
@@ -271,9 +271,9 @@ export function Servers({ bootstrap }: { bootstrap: Bootstrap }) {
                       <td><StatusBadge state={server.status} /></td>
                       <td className="wg-numeric">
                         {bootstrap.staff && (
-                          <WaggleButton component={Link} to={'/servers/' + server.id + '/'} variant="default" size="xs">
+                          <BumbleCDButton component={Link} to={'/servers/' + server.id + '/'} variant="default" size="xs">
                             Manage
-                          </WaggleButton>
+                          </BumbleCDButton>
                         )}
                       </td>
                     </tr>

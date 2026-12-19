@@ -5,9 +5,9 @@ from typing import Any
 from django.conf import settings
 
 
-def waggle(request: Any) -> dict[str, Any]:
+def bumblecd(request: Any) -> dict[str, Any]:
     return {
-        "app_name": "Waggle",
+        "app_name": "BumbleCD",
         "app_version": settings.APP_VERSION,
         "app_tagline": "Modern Project & Cloud Swarm Management",
     }

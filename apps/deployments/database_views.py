@@ -40,8 +40,8 @@ from orchestrator.errors import OrchestratorError
 class DatabaseForm(StyledForm, forms.Form):
     slug = forms.RegexField(r"\A[a-z0-9]+(?:-[a-z0-9]+)*\Z", max_length=40, label="Service name")
     node = forms.ChoiceField(label="Storage node")
-    username = forms.RegexField(r"\A[a-zA-Z_][a-zA-Z0-9_]*\Z", max_length=32, initial="waggle")
-    database = forms.RegexField(r"\A[a-zA-Z_][a-zA-Z0-9_]*\Z", max_length=32, initial="waggle")
+    username = forms.RegexField(r"\A[a-zA-Z_][a-zA-Z0-9_]*\Z", max_length=32, initial="bumblecd")
+    database = forms.RegexField(r"\A[a-zA-Z_][a-zA-Z0-9_]*\Z", max_length=32, initial="bumblecd")
     password = forms.CharField(
         required=False, max_length=128, strip=False, widget=forms.PasswordInput,
         help_text="Leave blank to generate a password.",

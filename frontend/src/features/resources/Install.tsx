@@ -7,9 +7,9 @@ import { catalogSchema } from '@/features/projects/Catalog';
 import { request, useResource } from '@/lib/api/client';
 import type { Bootstrap } from '@/lib/api/contracts';
 import {
-  ErrorState, LoadingState, PageHeader, WaggleAccordion, WaggleAlert, WaggleButton, WaggleCard,
-  WaggleGroup, WaggleNativeSelect, WagglePasswordInput, WaggleSimpleGrid, WaggleStack, WaggleText,
-  WaggleTextarea, WaggleTextInput,
+  ErrorState, LoadingState, PageHeader, BumbleCDAccordion, BumbleCDAlert, BumbleCDButton, BumbleCDCard,
+  BumbleCDGroup, BumbleCDNativeSelect, BumbleCDPasswordInput, BumbleCDSimpleGrid, BumbleCDStack, BumbleCDText,
+  BumbleCDTextarea, BumbleCDTextInput,
 } from '@/ui';
 
 const response = z.object({ id: z.number(), job: z.number() });
@@ -41,10 +41,10 @@ export default function Install({ bootstrap }: { bootstrap: Bootstrap }) {
   const patch = (change: Fields) => setValues(old => ({ ...old, ...change }));
   const bind = (key: string) => ({ value: fields[key] ?? '', onChange: (e: { currentTarget: { value: string } }) => patch({ [key]: e.currentTarget.value }) });
   const section = (title: string, children: ReactNode) => (
-    <WaggleAccordion.Item value={title}>
-      <WaggleAccordion.Control>{title}</WaggleAccordion.Control>
-      <WaggleAccordion.Panel><WaggleSimpleGrid cols={{ base: 1, sm: 2, lg: 3 }}>{children}</WaggleSimpleGrid></WaggleAccordion.Panel>
-    </WaggleAccordion.Item>
+    <BumbleCDAccordion.Item value={title}>
+      <BumbleCDAccordion.Control>{title}</BumbleCDAccordion.Control>
+      <BumbleCDAccordion.Panel><BumbleCDSimpleGrid cols={{ base: 1, sm: 2, lg: 3 }}>{children}</BumbleCDSimpleGrid></BumbleCDAccordion.Panel>
+    </BumbleCDAccordion.Item>
   );
 
   async function changeDatabase(id: string) {
@@ -79,66 +79,66 @@ export default function Install({ bootstrap }: { bootstrap: Bootstrap }) {
     } finally { setPending(false); }
   }
 
-  return <WaggleStack gap="lg">
+  return <BumbleCDStack gap="lg">
     <PageHeader eyebrow={data.project + ' / ' + data.name} title={'Configure ' + item.name} description={item.description} />
-    {!data.nodes.length && <WaggleAlert color="yellow">Connect a ready Swarm node before installing this resource.</WaggleAlert>}
-    <WaggleCard withBorder>
-      <WaggleAccordion multiple defaultValue={['Service configuration']}>
+    {!data.nodes.length && <BumbleCDAlert color="yellow">Connect a ready Swarm node before installing this resource.</BumbleCDAlert>}
+    <BumbleCDCard withBorder>
+      <BumbleCDAccordion multiple defaultValue={['Service configuration']}>
         {section('Service configuration', <>
-          <WaggleTextInput required label="Service name" description="Unique in this environment." {...bind('slug')} />
-          <WaggleTextInput label="Container image" readOnly description="Version supplied by this template." value={item.image} />
-          <WaggleTextInput label="Container port" readOnly description="Private port used by Waggle." value={item.port} />
+          <BumbleCDTextInput required label="Service name" description="Unique in this environment." {...bind('slug')} />
+          <BumbleCDTextInput label="Container image" readOnly description="Version supplied by this template." value={item.image} />
+          <BumbleCDTextInput label="Container port" readOnly description="Private port used by BumbleCD." value={item.port} />
         </>)}
         {section('Application settings', <>
           {item.settings.map(key => key.includes('PASSWORD')
-            ? <WagglePasswordInput key={key} label={key} description="Leave blank to generate a password." {...bind(key)} />
-            : <WaggleTextInput key={key} label={key} description="Optional application override." {...bind(key)} />)}
+            ? <BumbleCDPasswordInput key={key} label={key} description="Leave blank to generate a password." {...bind(key)} />
+            : <BumbleCDTextInput key={key} label={key} description="Optional application override." {...bind(key)} />)}
           {db && !['redis','valkey','keydb','dragonfly'].includes(item.key) && <>
-            <WaggleTextInput label="Username" description="Defaults to waggle." {...bind('username')} />
-            {item.key !== 'mongodb' && <WaggleTextInput label="Initial database" description="Defaults to waggle." {...bind('database')} />}
+            <BumbleCDTextInput label="Username" description="Defaults to bumblecd." {...bind('username')} />
+            {item.key !== 'mongodb' && <BumbleCDTextInput label="Initial database" description="Defaults to bumblecd." {...bind('database')} />}
           </>}
-          {db && <WagglePasswordInput label="Password" description="Generated if empty. Use at least 12 characters." {...bind('password')} />}
-          {item.manager === 'storage' && <WaggleText size="sm">Management credentials are generated automatically. Create restricted keys under Manage after deployment.</WaggleText>}
+          {db && <BumbleCDPasswordInput label="Password" description="Generated if empty. Use at least 12 characters." {...bind('password')} />}
+          {item.manager === 'storage' && <BumbleCDText size="sm">Management credentials are generated automatically. Create restricted keys under Manage after deployment.</BumbleCDText>}
         </>)}
         {!!item.databases.length && section('Database connection', <>
-          <WaggleNativeSelect label="Database instance" description="Only compatible instances in this environment." disabled={pending}
+          <BumbleCDNativeSelect label="Database instance" description="Only compatible instances in this environment." disabled={pending}
             value={fields.dependency} onChange={e => void changeDatabase(e.currentTarget.value)}
             data={[{ label: sqlite ? 'Embedded SQLite' : 'Select an instance', value: '' }, ...options.map(o => ({ label: o.name + ' · ' + o.engine, value: String(o.id) }))]} />
-          {!options.length && <WaggleButton component={Link} variant="default" to={'/apps/' + base + 'new/templates/' + item.databases.find(n => n !== 'sqlite') + '/'}>Configure a database</WaggleButton>}
+          {!options.length && <BumbleCDButton component={Link} variant="default" to={'/apps/' + base + 'new/templates/' + item.databases.find(n => n !== 'sqlite') + '/'}>Configure a database</BumbleCDButton>}
           {fields.dependency && <>
-            {names.length ? <WaggleNativeSelect label="Existing database" data={['', ...names]} {...bind('database')} />
-              : <WaggleTextInput label="Existing database" description="Enter the name of an existing database." {...bind('database')} />}
-            <WaggleTextInput label="Database account" description="Use a dedicated account with access." autoComplete="off" {...bind('username')} />
-            <WagglePasswordInput label="Database password" description="Verified before installation." autoComplete="new-password" {...bind('password')} />
+            {names.length ? <BumbleCDNativeSelect label="Existing database" data={['', ...names]} {...bind('database')} />
+              : <BumbleCDTextInput label="Existing database" description="Enter the name of an existing database." {...bind('database')} />}
+            <BumbleCDTextInput label="Database account" description="Use a dedicated account with access." autoComplete="off" {...bind('username')} />
+            <BumbleCDPasswordInput label="Database password" description="Verified before installation." autoComplete="new-password" {...bind('password')} />
           </>}
         </>)}
-        {!db && section('Domains', <WaggleTextInput label="Hostname" description="Optional. Point DNS at the manager." placeholder="service.example.org" {...bind('domain')} />)}
-        {section('Environment variables', <WaggleTextarea className={styles.fullWidth} label="Additional variables" description="One NAME=value per line. Template credentials are managed separately." minRows={4} autosize {...bind('environment')} />)}
+        {!db && section('Domains', <BumbleCDTextInput label="Hostname" description="Optional. Point DNS at the manager." placeholder="service.example.org" {...bind('domain')} />)}
+        {section('Environment variables', <BumbleCDTextarea className={styles.fullWidth} label="Additional variables" description="One NAME=value per line. Template credentials are managed separately." minRows={4} autosize {...bind('environment')} />)}
         {section('Persistent storage', <>
-          <WaggleNativeSelect required label="Storage node" description="The writable volume stays on this node." data={data.nodes.map(n => ({ value: n.id, label: n.name }))} {...bind('node')} />
-          <WaggleTextInput label="Data directory" description="Persistent volume mount inside the container." readOnly value={item.path} />
+          <BumbleCDNativeSelect required label="Storage node" description="The writable volume stays on this node." data={data.nodes.map(n => ({ value: n.id, label: n.name }))} {...bind('node')} />
+          <BumbleCDTextInput label="Data directory" description="Persistent volume mount inside the container." readOnly value={item.path} />
         </>)}
         {section('Resource limits', <>
-          <WaggleTextInput label="Memory (MiB)" description="Optional per-container limit." type="number" min={16} {...bind('memory_mb')} />
-          <WaggleTextInput label="Reserve memory (MiB)" description="Minimum memory on the storage node." type="number" min={6} placeholder="128" {...bind('reserve_memory_mb')} />
-          <WaggleTextInput label="Reserve CPU (millicores)" description="Reserved CPU on the storage node." type="number" min={1} placeholder="250" {...bind('reserve_cpu_millicores')} />
-          <WaggleTextInput label="CPU (millicores)" description="1,000 millicores equal one CPU." type="number" min={1} {...bind('cpu_millicores')} />
+          <BumbleCDTextInput label="Memory (MiB)" description="Optional per-container limit." type="number" min={16} {...bind('memory_mb')} />
+          <BumbleCDTextInput label="Reserve memory (MiB)" description="Minimum memory on the storage node." type="number" min={6} placeholder="128" {...bind('reserve_memory_mb')} />
+          <BumbleCDTextInput label="Reserve CPU (millicores)" description="Reserved CPU on the storage node." type="number" min={1} placeholder="250" {...bind('reserve_cpu_millicores')} />
+          <BumbleCDTextInput label="CPU (millicores)" description="1,000 millicores equal one CPU." type="number" min={1} {...bind('cpu_millicores')} />
         </>)}
         {section('Health checks', <>
-          <WaggleTextInput label="Health check command" description="Exit zero when the container is healthy." {...bind('healthcheck')} />
-          <WaggleTextInput label="Interval" description="Seconds between checks." type="number" {...bind('health_interval')} />
-          <WaggleTextInput label="Timeout" description="Seconds allowed per check." type="number" {...bind('health_timeout')} />
-          <WaggleTextInput label="Retries" description="Failures before marking unhealthy." type="number" {...bind('health_retries')} />
-          <WaggleStack className={styles.fullWidth}>
+          <BumbleCDTextInput label="Health check command" description="Exit zero when the container is healthy." {...bind('healthcheck')} />
+          <BumbleCDTextInput label="Interval" description="Seconds between checks." type="number" {...bind('health_interval')} />
+          <BumbleCDTextInput label="Timeout" description="Seconds allowed per check." type="number" {...bind('health_timeout')} />
+          <BumbleCDTextInput label="Retries" description="Failures before marking unhealthy." type="number" {...bind('health_retries')} />
+          <BumbleCDStack className={styles.fullWidth}>
             <ProbeEditor value={probes ?? {}} onChange={setProbes} />
-          </WaggleStack>
+          </BumbleCDStack>
         </>)}
-      </WaggleAccordion>
-    </WaggleCard>
-    {problem && <WaggleAlert color="red">{problem}</WaggleAlert>}
-    <WaggleGroup justify="end">
-      <WaggleButton component={Link} variant="default" to={'/apps/' + base + 'new/'}>Cancel</WaggleButton>
-      <WaggleButton loading={pending} disabled={!data.nodes.length} onClick={() => void submit()}>Install and deploy</WaggleButton>
-    </WaggleGroup>
-  </WaggleStack>;
+      </BumbleCDAccordion>
+    </BumbleCDCard>
+    {problem && <BumbleCDAlert color="red">{problem}</BumbleCDAlert>}
+    <BumbleCDGroup justify="end">
+      <BumbleCDButton component={Link} variant="default" to={'/apps/' + base + 'new/'}>Cancel</BumbleCDButton>
+      <BumbleCDButton loading={pending} disabled={!data.nodes.length} onClick={() => void submit()}>Install and deploy</BumbleCDButton>
+    </BumbleCDGroup>
+  </BumbleCDStack>;
 }

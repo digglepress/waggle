@@ -124,7 +124,7 @@ def sample(engine):
         return
     nodes = engine.list_nodes()
     services = {
-        s.name: s for s in engine.list_services() if s.labels.get("waggle.managed") == "true"
+        s.name: s for s in engine.list_services() if s.labels.get("bumblecd.managed") == "true"
     }
     tasks = engine.active_tasks()
     now = timezone.now()
@@ -179,7 +179,7 @@ def sample(engine):
     records = []
     for app in Application.objects.only("id", "slug", "legacy_service_name"):
         live = services.get(service_name(app))
-        if not live or live.labels.get("waggle.app-id") != str(app.pk) or not live.replicas_desired:
+        if not live or live.labels.get("bumblecd.app-id") != str(app.pk) or not live.replicas_desired:
             continue
         prior = old.get(app.pk, {})
         replicas = {}
@@ -201,7 +201,7 @@ def sample(engine):
             and re.fullmatch(re.escape(live.name) + r"(?:-\d+)?(?:-ready-\d+@file)?", value)
         }
         data = {
-            "deployment": live.labels.get("waggle.deployment-id", ""),
+            "deployment": live.labels.get("bumblecd.deployment-id", ""),
             "desired": live.replicas_desired,
             "replicas": replicas,
             **traffic(counters, routes, prior, seconds),

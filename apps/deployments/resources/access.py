@@ -40,7 +40,7 @@ def visible_swarm_services(user, services):
     return [
         item
         for item in services
-        if not (pk := item.labels.get("waggle.app-id")) or (pk.isdigit() and int(pk) in allowed)
+        if not (pk := item.labels.get("bumblecd.app-id")) or (pk.isdigit() and int(pk) in allowed)
     ]
 
 

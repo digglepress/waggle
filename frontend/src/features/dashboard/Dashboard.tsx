@@ -7,7 +7,7 @@ import { deploymentSchema } from '@/lib/api/contracts';
 import type { Bootstrap } from '@/lib/api/contracts';
 import {
   Checklist, EmptyState, ErrorState, LoadingState, PageHeader, PartialNotice, ResourceRow,
-  Section, StatusBadge, StatusBand, TimelineRow, WaggleAlert, WaggleButton, WaggleCard,
+  Section, StatusBadge, StatusBand, TimelineRow, BumbleCDAlert, BumbleCDButton, BumbleCDCard,
 } from '@/ui';
 
 const overviewSchema = z.object({
@@ -41,12 +41,12 @@ export function Dashboard({ bootstrap }: { bootstrap: Bootstrap }) {
         description="Deploy, observe, and maintain your services from one workspace."
         actions={bootstrap.staff && (
           <>
-            <WaggleButton component={Link} to="/servers/add/" variant="default" leftSection={<Server size={15} strokeWidth={1.75} />}>
+            <BumbleCDButton component={Link} to="/servers/add/" variant="default" leftSection={<Server size={15} strokeWidth={1.75} />}>
               Add server
-            </WaggleButton>
-            <WaggleButton component={Link} to="/apps/projects/new/" leftSection={<Plus size={15} strokeWidth={1.75} />}>
+            </BumbleCDButton>
+            <BumbleCDButton component={Link} to="/apps/projects/new/" leftSection={<Plus size={15} strokeWidth={1.75} />}>
               New project
-            </WaggleButton>
+            </BumbleCDButton>
           </>
         )}
         meta={data && (
@@ -63,9 +63,9 @@ export function Dashboard({ bootstrap }: { bootstrap: Bootstrap }) {
       {data && (
         <>
           {!data.cluster_ready && (
-            <WaggleAlert color="yellow" title="Swarm status is unavailable">
+            <BumbleCDAlert color="yellow" title="Swarm status is unavailable">
               The control plane is running, but it cannot read cluster state. Node and service counts may be stale.
-            </WaggleAlert>
+            </BumbleCDAlert>
           )}
 
           <section className="wg-dashboard-hero" aria-label="Cluster overview">
@@ -119,7 +119,7 @@ export function Dashboard({ bootstrap }: { bootstrap: Bootstrap }) {
               <Section
               title="Recent projects"
               hint="Projects updated most recently."
-              actions={<WaggleButton component={Link} to="/apps/" variant="default" size="xs">All projects</WaggleButton>}
+              actions={<BumbleCDButton component={Link} to="/apps/" variant="default" size="xs">All projects</BumbleCDButton>}
               >
               {data.recent_projects.length === 0 ? (
                 <EmptyState icon={<FolderKanban size={20} strokeWidth={1.75} />} title="No projects yet" description="Create a project to group environments and workloads." />
@@ -143,7 +143,7 @@ export function Dashboard({ bootstrap }: { bootstrap: Bootstrap }) {
               <Section
               title="Recent services"
               hint="Applications and databases updated most recently."
-              actions={<WaggleButton component={Link} to="/apps/" variant="default" size="xs">All services</WaggleButton>}
+              actions={<BumbleCDButton component={Link} to="/apps/" variant="default" size="xs">All services</BumbleCDButton>}
               >
               {data.recent_services.length === 0 ? (
                 <EmptyState icon={<Rocket size={20} strokeWidth={1.75} />} title="No services yet" description="Deploy an application or database to see it here." />
@@ -167,7 +167,7 @@ export function Dashboard({ bootstrap }: { bootstrap: Bootstrap }) {
               <Section
               title="Recent databases"
               hint="Database resources ready to inspect."
-              actions={<WaggleButton component={Link} to="/apps/" variant="default" size="xs">All databases</WaggleButton>}
+              actions={<BumbleCDButton component={Link} to="/apps/" variant="default" size="xs">All databases</BumbleCDButton>}
               >
               {data.recent_databases.length === 0 ? (
                 <EmptyState icon={<Database size={20} strokeWidth={1.75} />} title="No databases yet" description="Database resources will appear here after creation." />
@@ -192,15 +192,15 @@ export function Dashboard({ bootstrap }: { bootstrap: Bootstrap }) {
             <Section
               title="Rollout stream"
               hint="Chronological deployment activity across all projects."
-              actions={<WaggleButton component={Link} to="/apps/" variant="default" size="xs">View projects</WaggleButton>}
+              actions={<BumbleCDButton component={Link} to="/apps/" variant="default" size="xs">View projects</BumbleCDButton>}
             >
               {data.deployments.length === 0 ? (
-                <WaggleCard>
+                <BumbleCDCard>
                   <EmptyState
                     icon={<Rocket size={20} strokeWidth={1.75} />}
                     title="No deployments yet"
                     description="Follow the steps below to ship your first workload on Swarm."
-                    actions={bootstrap.staff && <WaggleButton component={Link} to="/apps/">Open projects</WaggleButton>}
+                    actions={bootstrap.staff && <BumbleCDButton component={Link} to="/apps/">Open projects</BumbleCDButton>}
                   />
                   <Checklist
                     items={[
@@ -209,7 +209,7 @@ export function Dashboard({ bootstrap }: { bootstrap: Bootstrap }) {
                       { label: 'Deploy an application or database service', done: data.services > 0 },
                     ]}
                   />
-                </WaggleCard>
+                </BumbleCDCard>
               ) : (
                 <ul className="wg-timeline" aria-label="Recent deployments">
                   {data.deployments.map((job) => (
@@ -229,14 +229,14 @@ export function Dashboard({ bootstrap }: { bootstrap: Bootstrap }) {
             <Section
               title="Servers"
               hint="Hosts registered with this control plane."
-              actions={<WaggleButton component={Link} to="/servers/" variant="default" size="xs">All servers</WaggleButton>}
+              actions={<BumbleCDButton component={Link} to="/servers/" variant="default" size="xs">All servers</BumbleCDButton>}
             >
               {data.servers.length === 0 ? (
                 <EmptyState
                   icon={<Server size={20} strokeWidth={1.75} />}
                   title="No servers registered"
                   description="Add a host over SSH to give the Swarm capacity for workloads."
-                  actions={bootstrap.staff && <WaggleButton component={Link} to="/servers/add/">Add server</WaggleButton>}
+                  actions={bootstrap.staff && <BumbleCDButton component={Link} to="/servers/add/">Add server</BumbleCDButton>}
                 />
               ) : (
                 <div className="wg-rows-panel">

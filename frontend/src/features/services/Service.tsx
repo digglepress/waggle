@@ -9,8 +9,8 @@ import { deploymentSchema, operationSchema, serviceSchema } from '@/lib/api/cont
 import type { Bootstrap, Operation } from '@/lib/api/contracts';
 import {
   ConfirmDialog, ErrorState, Fact, KeyValue, LoadingState, MissingState, PageHeader, PartialNotice,
-  ProgressMeter, ReplicaGauge, Section, StatusBadge, WaggleAlert, WaggleButton, WaggleCard,
-  WaggleGroup, WaggleStack, WaggleText,
+  ProgressMeter, ReplicaGauge, Section, StatusBadge, BumbleCDAlert, BumbleCDButton, BumbleCDCard,
+  BumbleCDGroup, BumbleCDStack, BumbleCDText,
 } from '@/ui';
 
 const detailSchema = serviceSchema.extend({
@@ -67,7 +67,7 @@ export function Service({ bootstrap }: { bootstrap: Bootstrap }) {
       : 'Container image';
 
   return (
-    <WaggleStack gap="lg">
+    <BumbleCDStack gap="lg">
       <PageHeader
         eyebrow={data ? data.project + ' / ' + data.environment : 'Service'}
         title={data?.slug ?? 'Service'}
@@ -75,35 +75,35 @@ export function Service({ bootstrap }: { bootstrap: Bootstrap }) {
         actions={data && bootstrap.staff && (
           <>
             {bootstrap.stackPermissions?.includes('create') && bootstrap.stackPermissions.includes('view') &&
-              <WaggleButton component={Link} to={'/stacks/save/' + data.id + '/'} variant="default">Save as Stack</WaggleButton>}
-            {data.domains[0] && <WaggleButton component="a" href={scheme + '://' + data.domains[0]} target="_blank" rel="noreferrer">Open service</WaggleButton>}
+              <BumbleCDButton component={Link} to={'/stacks/save/' + data.id + '/'} variant="default">Save as Stack</BumbleCDButton>}
+            {data.domains[0] && <BumbleCDButton component="a" href={scheme + '://' + data.domains[0]} target="_blank" rel="noreferrer">Open service</BumbleCDButton>}
             {!!data.live?.desired && (
               <>
-                <WaggleButton
+                <BumbleCDButton
                   variant="default"
                   disabled={!!pending}
                   leftSection={<Square size={14} strokeWidth={1.75} />}
                   onClick={() => setConfirmStop(true)}
                 >
                   Stop
-                </WaggleButton>
-                <WaggleButton
+                </BumbleCDButton>
+                <BumbleCDButton
                   variant="default"
                   disabled={!!pending}
                   leftSection={<RefreshCw size={14} strokeWidth={1.75} />}
                   onClick={() => void run('restart')}
                 >
                   Restart
-                </WaggleButton>
+                </BumbleCDButton>
               </>
             )}
-            <WaggleButton
+            <BumbleCDButton
               disabled={!!pending}
               loading={pending === 'deploy'}
               onClick={() => void run('deploy')}
             >
               {data.live ? 'Redeploy' : 'Deploy'}
-            </WaggleButton>
+            </BumbleCDButton>
           </>
         )}
         meta={status && (
@@ -124,17 +124,17 @@ export function Service({ bootstrap }: { bootstrap: Bootstrap }) {
         ? <MissingState description={errorDescription(error)} />
         : <ErrorState title="Service unavailable" description={errorDescription(error)} onRetry={reload} />)}
       {error && data && <PartialNotice onRetry={reload}>Some service data may be out of date.</PartialNotice>}
-      {actionError && <WaggleAlert color="red" title="Operation not queued">{actionError}</WaggleAlert>}
+      {actionError && <BumbleCDAlert color="red" title="Operation not queued">{actionError}</BumbleCDAlert>}
       {loading && <LoadingState label="Loading service" />}
 
       {data && (
         <div className="wg-sidebar-grid">
           <Section title="Runtime & configuration">
             {data.runtime && <Recovery key={data.id} runtime={data.runtime} path={path} csrf={bootstrap.csrf} reload={reload} />}
-            <WaggleCard>
-              <WaggleGroup justify="space-between" align="center" wrap="wrap">
+            <BumbleCDCard>
+              <BumbleCDGroup justify="space-between" align="center" wrap="wrap">
                 <div>
-                  <WaggleText size="xs" fw={600}>Replica health</WaggleText>
+                  <BumbleCDText size="xs" fw={600}>Replica health</BumbleCDText>
                   <div className="wg-replica-gauge">
                     {data.live
                       ? <ReplicaGauge running={data.live.running} desired={data.live.desired} />
@@ -146,30 +146,30 @@ export function Service({ bootstrap }: { bootstrap: Bootstrap }) {
                     <ProgressMeter value={data.live.running} max={data.live.desired} label="Running replicas" />
                   </div>
                 )}
-              </WaggleGroup>
+              </BumbleCDGroup>
               {data.live && data.live.running !== data.live.desired && data.live.desired > 0 && (
-                <WaggleText size="sm">
+                <BumbleCDText size="sm">
                   Swarm is converging this service. Deployment logs show the active pull or task step.
-                </WaggleText>
+                </BumbleCDText>
               )}
-              <WaggleGroup>
+              <BumbleCDGroup>
                 {data.latest_deployment && (
-                  <WaggleButton component={Link} to={base + 'deployments/' + data.latest_deployment.id + '/'} variant="default" size="xs">
+                  <BumbleCDButton component={Link} to={base + 'deployments/' + data.latest_deployment.id + '/'} variant="default" size="xs">
                     Open deployment #{data.latest_deployment.id}
-                  </WaggleButton>
+                  </BumbleCDButton>
                 )}
-                <WaggleButton component={Link} to={base + 'history/'} variant="default" size="xs">
+                <BumbleCDButton component={Link} to={base + 'history/'} variant="default" size="xs">
                   All deployments
-                </WaggleButton>
+                </BumbleCDButton>
                 {bootstrap.staff && (
-                  <WaggleButton component={Link} to={base + 'logs/'} variant="default" size="xs" leftSection={<FileText size={14} strokeWidth={1.75} />}>
+                  <BumbleCDButton component={Link} to={base + 'logs/'} variant="default" size="xs" leftSection={<FileText size={14} strokeWidth={1.75} />}>
                     Runtime logs
-                  </WaggleButton>
+                  </BumbleCDButton>
                 )}
-              </WaggleGroup>
-            </WaggleCard>
+              </BumbleCDGroup>
+            </BumbleCDCard>
 
-            <WaggleCard>
+            <BumbleCDCard>
               <h2 className="wg-card-title">Specification</h2>
               <KeyValue>
                 <Fact label="Image / source"><code>{data.image || data.repository || '—'}</code></Fact>
@@ -199,33 +199,33 @@ export function Service({ bootstrap }: { bootstrap: Bootstrap }) {
                   </div>
                 )}
               </div>
-            </WaggleCard>
+            </BumbleCDCard>
           </Section>
 
           <Section title="Operations" hint="Changes queue a deployment and stream output in real time.">
-            <WaggleCard>
-              <WaggleStack gap="sm">
+            <BumbleCDCard>
+              <BumbleCDStack gap="sm">
                 {bootstrap.staff && (
                   <>
-                    <WaggleButton
+                    <BumbleCDButton
                       disabled={!!pending}
                       loading={pending === 'deploy'}
                       onClick={() => void run('deploy')}
                     >
                       {data.live ? 'Deploy fresh revision' : 'Deploy this service'}
-                    </WaggleButton>
+                    </BumbleCDButton>
                     {!!data.live?.desired && (
-                      <WaggleButton variant="default" disabled={!!pending} onClick={() => void run('restart')}>
+                      <BumbleCDButton variant="default" disabled={!!pending} onClick={() => void run('restart')}>
                         Restart replicas
-                      </WaggleButton>
+                      </BumbleCDButton>
                     )}
                     {!!data.repository && (
-                      <WaggleButton variant="default" disabled={!!pending} onClick={() => void run('no_cache')}>
+                      <BumbleCDButton variant="default" disabled={!!pending} onClick={() => void run('no_cache')}>
                         Rebuild without cache
-                      </WaggleButton>
+                      </BumbleCDButton>
                     )}
-                    <WaggleGroup grow>
-                      <WaggleButton
+                    <BumbleCDGroup grow>
+                      <BumbleCDButton
                         component={Link}
                         to={base + 'terminal/'}
                         variant="default"
@@ -233,8 +233,8 @@ export function Service({ bootstrap }: { bootstrap: Bootstrap }) {
                         leftSection={<TerminalSquare size={14} strokeWidth={1.75} />}
                       >
                         Terminal
-                      </WaggleButton>
-                      <WaggleButton
+                      </BumbleCDButton>
+                      <BumbleCDButton
                         component={Link}
                         to={base + 'files/'}
                         variant="default"
@@ -242,8 +242,8 @@ export function Service({ bootstrap }: { bootstrap: Bootstrap }) {
                         leftSection={<FolderOpen size={14} strokeWidth={1.75} />}
                       >
                         Files
-                      </WaggleButton>
-                      <WaggleButton
+                      </BumbleCDButton>
+                      <BumbleCDButton
                         component={Link}
                         to={base + 'variables/'}
                         variant="default"
@@ -251,32 +251,32 @@ export function Service({ bootstrap }: { bootstrap: Bootstrap }) {
                         leftSection={<Sliders size={14} strokeWidth={1.75} />}
                       >
                         Variables
-                      </WaggleButton>
-                    </WaggleGroup>
+                      </BumbleCDButton>
+                    </BumbleCDGroup>
                   </>
                 )}
-              </WaggleStack>
-            </WaggleCard>
+              </BumbleCDStack>
+            </BumbleCDCard>
 
             {bootstrap.staff && (
               <section className="wg-card wg-card--danger">
                 <h2 className="wg-card-title">Danger zone</h2>
-                <WaggleText size="sm">
+                <BumbleCDText size="sm">
                   Stopping scales replicas to zero while keeping variables and volumes. Deleting the service cannot be undone.
-                </WaggleText>
-                <WaggleGroup>
-                  <WaggleButton variant="default" disabled={!!pending} onClick={() => setConfirmStop(true)}>
+                </BumbleCDText>
+                <BumbleCDGroup>
+                  <BumbleCDButton variant="default" disabled={!!pending} onClick={() => setConfirmStop(true)}>
                     Stop service
-                  </WaggleButton>
-                  <WaggleButton
+                  </BumbleCDButton>
+                  <BumbleCDButton
                     component={Link}
                     to={base + (data.database_engine ? 'webhooks/' : 'delete/')}
                     variant="default"
                     color="red"
                   >
                     {data.database_engine ? 'Manage webhooks' : 'Delete service'}
-                  </WaggleButton>
-                </WaggleGroup>
+                  </BumbleCDButton>
+                </BumbleCDGroup>
               </section>
             )}
           </Section>
@@ -298,6 +298,6 @@ export function Service({ bootstrap }: { bootstrap: Bootstrap }) {
           </span>
         )}
       />
-    </WaggleStack>
+    </BumbleCDStack>
   );
 }

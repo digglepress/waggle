@@ -1,18 +1,18 @@
-name: waggle
+name: ${BUMBLECD_COMPOSE_NAMESPACE:-bumblecd}
 
-x-waggle: &waggle
+x-bumblecd: &bumblecd
   build:
     context: ..
     dockerfile: deploy/Dockerfile
-  image: ${WAGGLE_IMAGE:-waggle:latest}
+  image: ${BUMBLECD_IMAGE:-bumblecd:latest}
   restart: unless-stopped
   env_file:
     - .env
   environment:
     DJANGO_SETTINGS_MODULE: config.settings.prod
-    WAGGLE_DATA_DIR: /var/lib/waggle
-    DOCKER_CONFIG: /var/lib/waggle/docker-config
-    HOME: /var/lib/waggle
+    BUMBLECD_DATA_DIR: /var/lib/bumblecd
+    DOCKER_CONFIG: /var/lib/bumblecd/docker-config
+    HOME: /var/lib/bumblecd
   security_opt:
     - no-new-privileges:true
   cap_drop:
@@ -30,23 +30,23 @@ x-waggle: &waggle
 
 services:
   web:
-    <<: *waggle
+    <<: *bumblecd
     labels:
-      waggle.environment-access: web
+      bumblecd.environment-access: web
     ports:
-      - "${WAGGLE_HTTP_PORT:-8000}:8000"
+      - "${BUMBLECD_HTTP_PORT:-8000}:8000"
     volumes:
       # Root-equivalent access to the manager. See SECURITY.md before exposing
       # this control plane to the internet.
       - /var/run/docker.sock:/var/run/docker.sock
-      - waggle-data:/var/lib/waggle
-      - ../.upgrade/requests:/run/waggle-upgrade/requests
-      - ../.upgrade/status:/run/waggle-upgrade/status:ro
+      - bumblecd-data:/var/lib/bumblecd
+      - ../.upgrade/requests:/run/bumblecd-upgrade/requests
+      - ../.upgrade/status:/run/bumblecd-upgrade/status:ro
     networks:
       - default
       # Legacy shared environments. The controller attaches private overlays separately.
       - paas_proxy
-    mem_limit: ${WAGGLE_WEB_MEMORY:-384m}
+    mem_limit: ${BUMBLECD_WEB_MEMORY:-384m}
     healthcheck:
       test:
         - CMD
@@ -64,35 +64,38 @@ services:
       start_period: 60s
 
   worker:
-    <<: *waggle
+    <<: *bumblecd
     labels:
-      waggle.environment-access: worker
+      bumblecd.environment-access: worker
     command: ["huey_consumer", "config.worker.huey", "-w", "2", "-k", "thread"]
     environment:
       DJANGO_SETTINGS_MODULE: config.settings.prod
-      WAGGLE_DATA_DIR: /var/lib/waggle
-      WAGGLE_READINESS_DIR: /run/waggle-routes
-      WAGGLE_SKIP_MIGRATE: "1"
-      DOCKER_CONFIG: /var/lib/waggle/docker-config
-      HOME: /var/lib/waggle
+      BUMBLECD_DATA_DIR: /var/lib/bumblecd
+      BUMBLECD_READINESS_DIR: /run/bumblecd-routes
+      BUMBLECD_SKIP_MIGRATE: "1"
+      DOCKER_CONFIG: /var/lib/bumblecd/docker-config
+      HOME: /var/lib/bumblecd
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
-      - waggle-data:/var/lib/waggle
-      - waggle-routes:/run/waggle-routes
+      - bumblecd-data:/var/lib/bumblecd
+      - bumblecd-routes:/run/bumblecd-routes
     networks: [default, paas_proxy]
-    mem_limit: ${WAGGLE_WORKER_MEMORY:-256m}
+    mem_limit: ${BUMBLECD_WORKER_MEMORY:-256m}
     depends_on:
       web:
         condition: service_healthy
 
 volumes:
-  waggle-routes:
-    name: waggle-routes
-  waggle-data:
+  bumblecd-routes:
+    name: bumblecd-routes
+  bumblecd-data:
+    # A migrated control plane must never bootstrap an empty volume if its original is missing.
+    name: "${BUMBLECD_DATA_VOLUME:-${COMPOSE_PROJECT_NAME}_bumblecd-data}"
+    external: ${BUMBLECD_EXTERNAL_DATA:-false}
 
 networks:
   # Created by deploy/install.sh as an attachable overlay so the control plane
   # and, later, Traefik can share a network with application services.
   paas_proxy:
     external: true
-    name: "${WAGGLE_PROXY_NETWORK:-paas_proxy}"
+    name: "${BUMBLECD_PROXY_NETWORK:-paas_proxy}"

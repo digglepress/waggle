@@ -10,8 +10,8 @@ import { deploymentSchema } from '@/lib/api/contracts';
 import type { Bootstrap } from '@/lib/api/contracts';
 import {
   ConfirmDialog, ConsoleView, EmptyState, ErrorState, FormActions, FormFieldGrid, FormSection, LoadingState,
-  PageHeader, PaginationControls, PartialNotice, StatusBadge, StickyActionBar, WaggleAlert,
-  WaggleButton, WaggleStack, WaggleTextInput,
+  PageHeader, PaginationControls, PartialNotice, StatusBadge, StickyActionBar, BumbleCDAlert,
+  BumbleCDButton, BumbleCDStack, BumbleCDTextInput,
 } from '@/ui';
 
 const healthSettings = z.object({
@@ -71,15 +71,15 @@ export function HealthChecks({ bootstrap }: { bootstrap: Bootstrap }) {
   }
 
   return (
-    <WaggleStack gap="lg">
+    <BumbleCDStack gap="lg">
       <PageHeader
         eyebrow="Service / Runtime"
         title="Health checks"
         subtitle={data?.name}
-        actions={<WaggleButton component={Link} to={'/apps/' + bootstrap.id + '/'} variant="default">Service overview</WaggleButton>}
+        actions={<BumbleCDButton component={Link} to={'/apps/' + bootstrap.id + '/'} variant="default">Service overview</BumbleCDButton>}
       />
-      {(problem || (error && data)) && <WaggleAlert color="red">{problem || error?.message}</WaggleAlert>}
-      {status && <WaggleAlert color="green">{status}</WaggleAlert>}
+      {(problem || (error && data)) && <BumbleCDAlert color="red">{problem || error?.message}</BumbleCDAlert>}
+      {status && <BumbleCDAlert color="green">{status}</BumbleCDAlert>}
       {!data && !error && <LoadingState label="Loading health checks" rows={1} />}
       {error && !data && (
         <ErrorState title="Health checks could not load" description={error.message} onRetry={reload} />
@@ -91,8 +91,8 @@ export function HealthChecks({ bootstrap }: { bootstrap: Bootstrap }) {
             onChange={() => setDirty(true)}
             onSubmit={(event) => { event.preventDefault(); void save(event.currentTarget); }}
           >
-            <WaggleStack gap="lg">
-              <WaggleTextInput
+            <BumbleCDStack gap="lg">
+              <BumbleCDTextInput
                 name="healthcheck"
                 label="Health check command"
                 maxLength={500}
@@ -101,7 +101,7 @@ export function HealthChecks({ bootstrap }: { bootstrap: Bootstrap }) {
               />
               <FormFieldGrid>
                 {fields.map(([name, label, minimum, description]) => (
-                  <WaggleTextInput
+                  <BumbleCDTextInput
                     key={name}
                     name={name}
                     label={label}
@@ -116,18 +116,18 @@ export function HealthChecks({ bootstrap }: { bootstrap: Bootstrap }) {
               <ProbeEditor value={probes ?? data.settings.probes ?? {}} onChange={value => { setDirty(true); setProbes(value); }} />
               {dirty ? (
                 <StickyActionBar dirty={dirty} hint="Unsaved health check changes">
-                  <WaggleButton type="submit" loading={busy} disabled={busy}>Save health check</WaggleButton>
+                  <BumbleCDButton type="submit" loading={busy} disabled={busy}>Save health check</BumbleCDButton>
                 </StickyActionBar>
               ) : (
                 <FormActions>
-                  <WaggleButton type="submit" loading={busy} disabled={busy}>Save health check</WaggleButton>
+                  <BumbleCDButton type="submit" loading={busy} disabled={busy}>Save health check</BumbleCDButton>
                 </FormActions>
               )}
-            </WaggleStack>
+            </BumbleCDStack>
           </form>
         </FormSection>
       )}
-    </WaggleStack>
+    </BumbleCDStack>
   );
 }
 
@@ -156,12 +156,12 @@ export function Inspection({ bootstrap }: { bootstrap: Bootstrap }) {
   const title = section === 'history' ? 'Deployment history' : section === 'logs' ? 'Runtime logs' : 'Containers';
 
   return (
-    <WaggleStack gap="lg">
+    <BumbleCDStack gap="lg">
       <PageHeader
         eyebrow="Service / Inspection"
         title={title}
         subtitle={data?.name}
-        actions={<WaggleButton component={Link} to={base} variant="default">Service overview</WaggleButton>}
+        actions={<BumbleCDButton component={Link} to={base} variant="default">Service overview</BumbleCDButton>}
         meta={refreshing ? <span className="wg-page-meta-item">Refreshing…</span> : undefined}
       />
 
@@ -259,13 +259,13 @@ export function Inspection({ bootstrap }: { bootstrap: Bootstrap }) {
                   <td><StatusBadge state={job.state} label={job.state_label} /></td>
                   <td className="wg-numeric">
                     {job.state === 'submitted' && job.image && (
-                      <WaggleButton
+                      <BumbleCDButton
                         variant="default"
                         size="xs"
                         onClick={() => setRollbackJob({ id: job.id, image: job.image })}
                       >
                         Roll back to this
-                      </WaggleButton>
+                      </BumbleCDButton>
                     )}
                   </td>
                 </tr>
@@ -301,6 +301,6 @@ export function Inspection({ bootstrap }: { bootstrap: Bootstrap }) {
           </span>
         )}
       />
-    </WaggleStack>
+    </BumbleCDStack>
   );
 }

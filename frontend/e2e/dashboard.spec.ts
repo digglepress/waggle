@@ -285,7 +285,7 @@ test('S3 connections use a responsive grid on create and edit and survive a dire
   await expect(page).toHaveURL('/apps/backup-storage/new/');
   await expectS3Grid(page);
   await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Browser test storage');
-  await page.getByRole('textbox', { name: 'Bucket', exact: true }).fill('waggle-browser-test');
+  await page.getByRole('textbox', { name: 'Bucket', exact: true }).fill('bumblecd-browser-test');
   await page.getByRole('textbox', { name: 'Access key ID', exact: true }).fill('test-id');
   const secret = page.getByLabel('Secret access key');
   await expect(secret).toHaveJSProperty('required', true);
@@ -295,7 +295,7 @@ test('S3 connections use a responsive grid on create and edit and survive a dire
   await page.getByRole('link', { name: 'Browser test storage', exact: true }).click();
   await expect(page).toHaveURL(/\/apps\/backup-storage\/\d+\/edit\/$/);
   await expectS3Grid(page);
-  await expect(page.getByRole('textbox', { name: 'Bucket', exact: true })).toHaveValue('waggle-browser-test');
+  await expect(page.getByRole('textbox', { name: 'Bucket', exact: true })).toHaveValue('bumblecd-browser-test');
   await expect(page.getByLabel('Secret access key', { exact: true })).toHaveValue('');
   await expect(secret).toHaveJSProperty('required', false);
   await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Updated storage');

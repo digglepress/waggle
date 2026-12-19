@@ -9,9 +9,9 @@ import type { Bootstrap } from '@/lib/api/contracts';
 import { useUnsavedChanges } from '@/lib/hooks';
 import {
   ConfirmDialog, ConsoleView, EmptyState, ErrorState, FormActions, FormFieldGrid,
-  LoadingState, PageHeader, Section, StatusBadge, WaggleAlert, WaggleButton,
-  WaggleCard, WaggleGroup, WaggleNumberInput, WaggleSimpleGrid, WaggleStack, WaggleText, WaggleTextarea,
-  WaggleTextInput,
+  LoadingState, PageHeader, Section, StatusBadge, BumbleCDAlert, BumbleCDButton,
+  BumbleCDCard, BumbleCDGroup, BumbleCDNumberInput, BumbleCDSimpleGrid, BumbleCDStack, BumbleCDText, BumbleCDTextarea,
+  BumbleCDTextInput,
 } from '@/ui';
 
 const fields = z.object({
@@ -65,32 +65,32 @@ function JobEditor({ initial, saving, onSave, onClose }: {
 
   return (
     <Section title={initial.id ? 'Edit job' : 'New job'}>
-      <WaggleCard>
+      <BumbleCDCard>
         <form className={classes.form} noValidate onSubmit={event => { event.preventDefault(); submit(); }}>
-          <WaggleStack gap="md">
+          <BumbleCDStack gap="md">
             <FormFieldGrid>
-              <WaggleTextInput required label="Job name" placeholder="daily-report"
+              <BumbleCDTextInput required label="Job name" placeholder="daily-report"
                 description="Unique within this service." value={draft.name} error={errors?.name}
                 onChange={event => change('name', event.currentTarget.value)} />
-              <WaggleTextInput label="Schedule (UTC)" placeholder="0 6 * * *"
+              <BumbleCDTextInput label="Schedule (UTC)" placeholder="0 6 * * *"
                 description="Use five cron fields or leave blank for manual runs."
                 value={draft.schedule} error={errors?.schedule}
                 onChange={event => change('schedule', event.currentTarget.value)} />
-              <WaggleNumberInput required label="Timeout (seconds)" placeholder="600"
+              <BumbleCDNumberInput required label="Timeout (seconds)" placeholder="600"
                 description="From 10 seconds to 24 hours." hideControls allowDecimal={false}
                 value={draft.timeout || ''} error={errors?.timeout}
                 onChange={value => change('timeout', Number(value))} />
             </FormFieldGrid>
-            <WaggleTextarea required label="Command" description="Runs with /bin/sh in the deployed image. Reference secrets through environment variables."
+            <BumbleCDTextarea required label="Command" description="Runs with /bin/sh in the deployed image. Reference secrets through environment variables."
               placeholder="python manage.py send_reports" autosize minRows={3} maxRows={8}
               value={draft.command} error={errors?.command} onChange={event => change('command', event.currentTarget.value)} />
             <FormActions hint={draft.schedule.trim() && initial.enabled ? 'The schedule starts on the next matching UTC minute.' : undefined}>
-              <WaggleButton type="button" variant="default" onClick={onClose} disabled={saving}>Cancel</WaggleButton>
-              <WaggleButton type="submit" loading={saving}>Save job</WaggleButton>
+              <BumbleCDButton type="button" variant="default" onClick={onClose} disabled={saving}>Cancel</BumbleCDButton>
+              <BumbleCDButton type="submit" loading={saving}>Save job</BumbleCDButton>
             </FormActions>
-          </WaggleStack>
+          </BumbleCDStack>
         </form>
-      </WaggleCard>
+      </BumbleCDCard>
     </Section>
   );
 }
@@ -107,16 +107,16 @@ function JobRow({ title, detail, meta, trailing }: {
   title: string; detail: string; meta: ReactNode; trailing: ReactNode;
 }) {
   return (
-    <WaggleGroup justify="space-between" gap="md" wrap="wrap">
-      <WaggleStack gap="xs" miw={0}>
-        <WaggleGroup gap="xs">
-          <WaggleText fw={600} size="sm" className={classes.wrap}>{title}</WaggleText>
+    <BumbleCDGroup justify="space-between" gap="md" wrap="wrap">
+      <BumbleCDStack gap="xs" miw={0}>
+        <BumbleCDGroup gap="xs">
+          <BumbleCDText fw={600} size="sm" className={classes.wrap}>{title}</BumbleCDText>
           {meta}
-        </WaggleGroup>
-        <WaggleText size="xs" className={classes.wrap}>{detail}</WaggleText>
-      </WaggleStack>
+        </BumbleCDGroup>
+        <BumbleCDText size="xs" className={classes.wrap}>{detail}</BumbleCDText>
+      </BumbleCDStack>
       {trailing}
-    </WaggleGroup>
+    </BumbleCDGroup>
   );
 }
 
@@ -130,24 +130,24 @@ function RunRow({ path, run, busy, confirm }: {
   const summary = [time, origin, run.actor__username, run.deployment_id && 'Deployment #' + run.deployment_id,
     run.exit_code !== null && 'Exit ' + run.exit_code].filter(Boolean).join(' · ');
   return (
-    <WaggleCard>
-      <WaggleStack gap="sm">
+    <BumbleCDCard>
+      <BumbleCDStack gap="sm">
         <JobRow title={run.name + ' #' + run.id} detail={summary}
           meta={<StatusBadge state={status} tone={status === 'timed_out' ? 'danger' : undefined} />}
           trailing={run.finished_at ? (
-            <WaggleButton variant="default" aria-expanded={open} onClick={() => setOpen(!open)}>
+            <BumbleCDButton variant="default" aria-expanded={open} onClick={() => setOpen(!open)}>
               {open ? 'Hide output' : 'View output'}
-            </WaggleButton>
+            </BumbleCDButton>
           ) : (
-            <WaggleButton variant="default" disabled={busy || run.cancel_requested || run.state === 'cleaning'}
+            <BumbleCDButton variant="default" disabled={busy || run.cancel_requested || run.state === 'cleaning'}
               onClick={() => confirm({ title: 'Cancel run #' + run.id + '?', label: 'Cancel run',
                 description: 'This stops the job. Any changes already made by the command will remain.',
-                change: { action: 'cancel', id: run.id } })}>Cancel run</WaggleButton>
+                change: { action: 'cancel', id: run.id } })}>Cancel run</BumbleCDButton>
           )} />
-        {run.message && <WaggleText size="sm">{run.message}</WaggleText>}
+        {run.message && <BumbleCDText size="sm">{run.message}</BumbleCDText>}
         {open && <RunOutput path={path} run={run} />}
-      </WaggleStack>
-    </WaggleCard>
+      </BumbleCDStack>
+    </BumbleCDCard>
   );
 }
 
@@ -162,31 +162,31 @@ function JobList({ data, busy, edit, send, confirm }: {
   }
   return (
     <Section title="Saved jobs">
-      <WaggleStack gap="sm">
+      <BumbleCDStack gap="sm">
         {data.jobs.map(job => {
           const target = { id: job.id, revision: job.revision };
           const state = job.schedule ? job.enabled ? 'scheduled' : 'paused' : 'manual';
           return (
-            <WaggleCard key={job.id}>
+            <BumbleCDCard key={job.id}>
               <JobRow title={job.name} meta={<StatusBadge state={state} />}
                 detail={(job.schedule ? job.schedule + ' UTC · ' : '') + job.timeout + 's timeout'}
-                trailing={<WaggleSimpleGrid cols={{ base: 2, xs: job.schedule ? 4 : 3 }} spacing="xs" verticalSpacing="xs">
-                  <WaggleButton variant="default" disabled={busy || !!data.blocked || running.has(job.id)}
-                    onClick={() => send({ action: 'run', ...target })}>Run now</WaggleButton>
-                  {job.schedule && <WaggleButton variant="default" disabled={busy}
+                trailing={<BumbleCDSimpleGrid cols={{ base: 2, xs: job.schedule ? 4 : 3 }} spacing="xs" verticalSpacing="xs">
+                  <BumbleCDButton variant="default" disabled={busy || !!data.blocked || running.has(job.id)}
+                    onClick={() => send({ action: 'run', ...target })}>Run now</BumbleCDButton>
+                  {job.schedule && <BumbleCDButton variant="default" disabled={busy}
                     onClick={() => send({ action: job.enabled ? 'pause' : 'resume', ...target })}>
                     {job.enabled ? 'Pause' : 'Resume'}
-                  </WaggleButton>}
-                  <WaggleButton variant="default" disabled={busy} onClick={() => edit(job)}>Edit</WaggleButton>
-                  <WaggleButton variant="default" disabled={busy || running.has(job.id)}
+                  </BumbleCDButton>}
+                  <BumbleCDButton variant="default" disabled={busy} onClick={() => edit(job)}>Edit</BumbleCDButton>
+                  <BumbleCDButton variant="default" disabled={busy || running.has(job.id)}
                     onClick={() => confirm({ title: 'Delete ' + job.name + '?', label: 'Delete job',
                       description: 'This removes the command and its schedule. Previous runs stay in the history.',
-                      change: { action: 'delete', ...target } })}>Delete</WaggleButton>
-                </WaggleSimpleGrid>} />
-            </WaggleCard>
+                      change: { action: 'delete', ...target } })}>Delete</BumbleCDButton>
+                </BumbleCDSimpleGrid>} />
+            </BumbleCDCard>
           );
         })}
-      </WaggleStack>
+      </BumbleCDStack>
     </Section>
   );
 }
@@ -224,26 +224,26 @@ export default function Jobs({ bootstrap }: { bootstrap: Bootstrap }) {
   if (error) return <ErrorState description={errorDescription(error)} onRetry={reload} />;
   if (loading || !data) return <LoadingState />;
   return (
-    <WaggleStack gap="xl">
+    <BumbleCDStack gap="xl">
       <PageHeader title="Jobs" eyebrow={data.name}
         description="Run commands in a separate container with the deployed environment and limits. Jobs have no mounted volumes or public routes."
-        actions={<WaggleGroup gap="sm">
-          <WaggleButton variant="default" leftSection={<RefreshCw size={15} />} loading={refreshing} onClick={reload}>Refresh</WaggleButton>
-          {!editing && <WaggleButton leftSection={<Plus size={16} />} onClick={() => edit(empty)}>New job</WaggleButton>}
-        </WaggleGroup>} />
-      {data.blocked && <WaggleAlert color="yellow">{data.blocked}</WaggleAlert>}
-      {message && <WaggleAlert color="green">{message}</WaggleAlert>}
-      {failure && <WaggleAlert color="red">{failure}</WaggleAlert>}
+        actions={<BumbleCDGroup gap="sm">
+          <BumbleCDButton variant="default" leftSection={<RefreshCw size={15} />} loading={refreshing} onClick={reload}>Refresh</BumbleCDButton>
+          {!editing && <BumbleCDButton leftSection={<Plus size={16} />} onClick={() => edit(empty)}>New job</BumbleCDButton>}
+        </BumbleCDGroup>} />
+      {data.blocked && <BumbleCDAlert color="yellow">{data.blocked}</BumbleCDAlert>}
+      {message && <BumbleCDAlert color="green">{message}</BumbleCDAlert>}
+      {failure && <BumbleCDAlert color="red">{failure}</BumbleCDAlert>}
       {editing ? <JobEditor initial={editing} saving={busy} onSave={send} onClose={() => edit()} /> :
         <JobList data={data} send={send} busy={busy} edit={edit} confirm={setConfirmation} />}
       {!!data.runs.length && <Section title="Run history" hint="Active runs and the last 50 results from the past 14 days.">
-        <WaggleStack gap="sm">
+        <BumbleCDStack gap="sm">
           {data.runs.map(run => <RunRow key={run.id} path={path} run={run} busy={busy || !!editing} confirm={setConfirmation} />)}
-        </WaggleStack>
+        </BumbleCDStack>
       </Section>}
       {confirmation && <ConfirmDialog opened title={confirmation.title} description={confirmation.description}
         confirmLabel={confirmation.label} onClose={() => setConfirmation(undefined)}
         onConfirm={() => send(confirmation.change)} busy={busy} />}
-    </WaggleStack>
+    </BumbleCDStack>
   );
 }

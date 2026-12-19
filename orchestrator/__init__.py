@@ -1,4 +1,4 @@
-"""Waggle: a lightweight, Swarm-native PaaS.
+"""BumbleCD: a lightweight, Swarm-native PaaS.
 
 The :mod:`orchestrator` package is deliberately free of Django imports. It can
 be used, tested and replaced independently of the web application.

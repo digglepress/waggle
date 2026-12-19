@@ -1,4 +1,4 @@
-"""Periodic backups of Waggle's own control-plane database."""
+"""Periodic backups of BumbleCD's own control-plane database."""
 
 from datetime import timedelta
 from uuid import uuid4
@@ -37,7 +37,7 @@ def schedule_control_plane_backup():
         locked.save(update_fields=["next_run", "last_run_at", "last_error"])
         schedule = locked
 
-    destination = settings.DATA_DIR / "control-plane-backups" / f"waggle-{now:%Y%m%dT%H%M%SZ}-{uuid4().hex[:10]}.dump"
+    destination = settings.DATA_DIR / "control-plane-backups" / f"bumblecd-{now:%Y%m%dT%H%M%SZ}-{uuid4().hex[:10]}.dump"
     try:
         destination.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         dump_database(destination)

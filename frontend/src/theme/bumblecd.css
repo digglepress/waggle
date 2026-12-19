@@ -1,4 +1,4 @@
-/* Waggle "Cold Signal" application surface.
+/* BumbleCD "Cold Signal" application surface.
  *
  * Layout, shell, command palette, and operational patterns live here so feature
  * components compose branded primitives from @/ui.
@@ -17,7 +17,7 @@ html {
 
 html,
 body,
-#waggle-root {
+#bumblecd-root {
   min-height: 100%;
 }
 

@@ -5,21 +5,21 @@ import {
   type CSSVariablesResolver,
 } from '@mantine/core';
 
-import { waggle } from './palette';
+import { bumblecd } from './palette';
 import {
   dangerRamp, darkTokens, lightTokens, mantineMapping, staticTokens, successRamp, warningRamp,
 } from './tokens';
 
 const theme = createTheme({
-  primaryColor: 'waggle',
+  primaryColor: 'bumblecd',
   primaryShade: { light: 6, dark: 5 },
   autoContrast: true,
   colors: {
-    waggle,
+    bumblecd,
     red: dangerRamp,
     yellow: warningRamp,
     green: successRamp,
-    blue: waggle,
+    blue: bumblecd,
   },
   defaultRadius: 'sm',
   fontFamily: 'var(--wg-font-sans)',
@@ -71,13 +71,13 @@ const cssVariablesResolver: CSSVariablesResolver = () => ({
   dark: darkTokens,
 });
 
-export function WaggleTheme({ children, scheme }: { children: ReactNode; scheme: 'light' | 'dark' }) {
+export function BumbleCDTheme({ children, scheme }: { children: ReactNode; scheme: 'light' | 'dark' }) {
   useEffect(() => {
     const root = document.documentElement;
     root.dataset.theme = scheme;
     root.style.colorScheme = scheme;
     try {
-      localStorage.setItem('waggle_theme', scheme);
+      localStorage.setItem('bumblecd_theme', scheme);
     } catch {
       /* Storage may be unavailable in private mode. */
     }

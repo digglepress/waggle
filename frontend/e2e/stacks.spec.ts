@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './session';
 
 async function capture(page: Page, stage: string) {
-  const dir = process.env.WAGGLE_SCREENSHOTS;
+  const dir = process.env.BUMBLECD_SCREENSHOTS;
   if (!dir) return;
   for (const [width, height] of [[1440, 900], [390, 844]] as const) {
     await page.setViewportSize({ width, height });
@@ -24,7 +24,7 @@ test('save a service, revise it, review and create two independent services from
   const name = 'web-stack-' + suffix;
   await signIn(page);
   // The dashboard tests edit the shared demo service, including its routes.
-  const csrf = await page.evaluate(() => JSON.parse(document.getElementById('waggle-bootstrap')!.textContent!).csrf);
+  const csrf = await page.evaluate(() => JSON.parse(document.getElementById('bumblecd-bootstrap')!.textContent!).csrf);
   const source = await page.request.post('/api/ui/v1/panels/environments/1/new/registry/', {
     headers: { 'X-CSRFToken': csrf },
     data: { slug: 'source-' + suffix, connection: '1', image: 'nginx:alpine', port: '80', replicas: '1', variables: 'TOKEN=source-value' },
@@ -79,7 +79,7 @@ test('save a service, revise it, review and create two independent services from
   await link('View Stack').click();
   await link('All stacks').click();
   await expect(page.getByText(/2 services · Created by browser-operator/)).toBeVisible();
-  await page.evaluate(() => localStorage.setItem('waggle_theme', 'light'));
+  await page.evaluate(() => localStorage.setItem('bumblecd_theme', 'light'));
   await page.reload();
   await expect(page.getByRole('heading', { name })).toBeVisible();
   await capture(page, 'library');

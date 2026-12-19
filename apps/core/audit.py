@@ -8,7 +8,7 @@ from typing import Any
 
 from .models import AuditEvent
 
-logger = logging.getLogger("waggle.audit")
+logger = logging.getLogger("bumblecd.audit")
 
 
 def _ip(value: str | None) -> str | None:

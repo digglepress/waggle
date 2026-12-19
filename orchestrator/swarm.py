@@ -33,10 +33,19 @@ from .types import (
     TaskInfo,
 )
 
-_MANAGED_LABEL = {"waggle.managed": "true"}
+_MANAGED_LABEL = {"bumblecd.managed": "true"}
 # The worker pool and controller can attach the same management containers
 # concurrently. Keep a bounded set of locks shared by all SDK clients.
 _OVERLAY_LOCKS = tuple(threading.Lock() for _ in range(64))
+
+
+def _service_labels(spec: dict) -> dict[str, str]:
+    """Expose one set of labels to access checks, rollbacks and reconciliation."""
+    labels = dict(spec.get("Labels") or {})
+    for key in list(labels):
+        if key.startswith("waggle."):
+            labels.setdefault("bumblecd." + key.removeprefix("waggle."), labels.pop(key))
+    return labels
 
 
 def _explain(exc: Exception) -> str:
@@ -168,7 +177,7 @@ class SwarmOrchestrator(Orchestrator):
             try:
                 network = self.client.networks.create(
                     name, driver="overlay", attachable=True, check_duplicate=True,
-                    labels={**_MANAGED_LABEL, "waggle.environment": name},
+                    labels={**_MANAGED_LABEL, "bumblecd.environment": name},
                 )
             except APIError as exc:
                 # Another worker process may have just created the same overlay.
@@ -188,25 +197,25 @@ class SwarmOrchestrator(Orchestrator):
             network.reload()
 
         attrs = network.attrs
-        labels = attrs.get("Labels") or {}
+        labels = _service_labels(attrs)
         if (
             network.name != name
             or attrs.get("Driver") != "overlay"
             or attrs.get("Scope") != "swarm"
             or not attrs.get("Attachable")
-            or labels.get("waggle.environment") != name
-            or labels.get("waggle.managed") != "true"
+            or labels.get("bumblecd.environment") != name
+            or labels.get("bumblecd.managed") != "true"
         ):
-            raise OrchestratorError("Environment network is not a Waggle-owned attachable overlay.")
+            raise OrchestratorError("Environment network is not a BumbleCD-owned attachable overlay.")
         # Only standalone management containers explicitly marked by our Compose
         # bundles may bridge environments. Never attach another workload.
         required = {"web", "worker"}
         if routed:
             required.add("edge")
         found = set()
-        for c in self.client.containers.list(filters={"label": "waggle.environment-access"}):
+        for c in self.client.containers.list(filters={"label": "bumblecd.environment-access"}):
             labels = c.labels
-            role = labels.get("waggle.environment-access")
+            role = labels.get("bumblecd.environment-access")
             if role not in required or "com.docker.swarm.task.id" in labels:
                 continue
             attached = c.attrs["NetworkSettings"]["Networks"]
@@ -219,7 +228,7 @@ class SwarmOrchestrator(Orchestrator):
                         raise
             found.add(role)
         if found != required:
-            raise OrchestratorError("Refresh the Waggle Compose services and edge for private networking.")
+            raise OrchestratorError("Refresh the BumbleCD Compose services and edge for private networking.")
         return network.id
 
     @_wrap("remove network")
@@ -319,10 +328,10 @@ class SwarmOrchestrator(Orchestrator):
     @_wrap("inspect routing provider")
     def readiness_available(self) -> bool:
         return any(
-            any(mount.get("Name") == "waggle-routes" and mount.get("Destination") == "/etc/traefik/dynamic"
+            any(mount.get("Name") == "bumblecd-routes" and mount.get("Destination") == "/etc/traefik/dynamic"
                 for mount in info.get("Mounts", []))
             and "--providers.file.directory=/etc/traefik/dynamic" in (info.get("Config", {}).get("Cmd") or [])
-            for info in (c.attrs for c in self.client.containers.list(filters={"volume": "waggle-routes"}))
+            for info in (c.attrs for c in self.client.containers.list(filters={"volume": "bumblecd-routes"}))
         )
 
     @_wrap("repair service")
@@ -360,10 +369,12 @@ class SwarmOrchestrator(Orchestrator):
 
     @_wrap("list services")
     def list_services(self, *, prefix: str | None = None) -> list[ServiceInfo]:
-        filters = {"label": "waggle.managed=true"} if prefix is None else None
-        services = self.client.services.list(filters=filters, status=True)
+        # Docker combines multiple label filters with AND. Filter the two namespaces locally.
+        services = self.client.services.list(status=True)
         infos = [self._service_info(service.attrs) for service in services]
-        if prefix:
+        if prefix is None:
+            infos = [info for info in infos if info.labels.get("bumblecd.managed") == "true"]
+        elif prefix:
             infos = [info for info in infos if info.name.startswith(prefix)]
         return sorted(infos, key=lambda info: info.name)
 
@@ -377,11 +388,11 @@ class SwarmOrchestrator(Orchestrator):
 
     @_wrap("read private edge metrics")
     def edge_metrics(self):
-        containers = self.client.containers.list(filters={"label": "waggle.environment-access=edge"})
+        containers = self.client.containers.list(filters={"label": "bumblecd.environment-access=edge"})
         for edge in containers:
             if "com.docker.swarm.task.id" in edge.labels:
                 continue
-            if "--metrics.prometheus.entrypoint=wagglemetrics" not in (edge.attrs["Config"]["Cmd"] or []):
+            if "--metrics.prometheus.entrypoint=bumblecdmetrics" not in (edge.attrs["Config"]["Cmd"] or []):
                 continue
             status, output = edge.exec_run(["wget", "-T", "3", "-qO-", "http://127.0.0.1:9100/metrics"])
             if status == 0:
@@ -471,7 +482,7 @@ class SwarmOrchestrator(Orchestrator):
     @_wrap("read previous service labels")
     def previous_service_labels(self, name_or_id: str) -> dict[str, str]:
         service = self.client.services.get(name_or_id)
-        return (service.attrs.get("PreviousSpec") or {}).get("Labels") or {}
+        return _service_labels(service.attrs.get("PreviousSpec") or {})
 
     # ------------------------------------------------------------------ #
     # Secrets, configs, volumes
@@ -637,7 +648,7 @@ class SwarmOrchestrator(Orchestrator):
             replicas_running=int(status.get("RunningTasks", 0)),
             version=int((attrs.get("Version") or {}).get("Index", 0)),
             update_state=(attrs.get("UpdateStatus") or {}).get("State", ""),
-            labels=dict(spec.get("Labels") or {}),
+            labels=_service_labels(spec),
             ports=tuple(ports),
             limits=(task_template.get("Resources") or {}).get("Limits") or {},
             reservations=(task_template.get("Resources") or {}).get("Reservations") or {},

@@ -165,7 +165,7 @@ def job_spec(run, engine):
     if (
         not live
         or not live.replicas_desired
-        or live.labels.get("waggle.deployment-id") != str(deployment.pk)
+        or live.labels.get("bumblecd.deployment-id") != str(deployment.pk)
         or (
             live.image != deployment.image
             and not live.image.startswith(deployment.image + "@sha256:")
@@ -182,7 +182,7 @@ def job_spec(run, engine):
     else:
         auth = _built_image_auth(deployment.spec, live.image)
     spec = make_spec(deployment, live.image, auth)
-    labels = {"waggle.job-run": run.token.hex, "traefik.enable": "false"}
+    labels = {"bumblecd.job-run": run.token.hex, "traefik.enable": "false"}
     return replace(
         spec,
         name=resource_name(run),
@@ -233,7 +233,7 @@ def cleanup(engine, run, service, state, message=""):
 
 def inspect_run(engine, run, now):
     service = engine.get_service(resource_name(run))
-    if service and service.labels.get("waggle.job-run") != run.token.hex:
+    if service and service.labels.get("bumblecd.job-run") != run.token.hex:
         return finish(run, "failed", "A different Swarm resource owns this name.")
     if run.state == "cleaning":
         return cleanup(engine, run, service, "")

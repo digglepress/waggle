@@ -22,7 +22,7 @@ from provisioning.ssh import SSHExecutor
 
 from .models import Server
 
-logger = logging.getLogger("waggle.servers")
+logger = logging.getLogger("bumblecd.servers")
 
 
 def apply_docker_memory_limit(server, limit):
@@ -34,7 +34,7 @@ def apply_docker_memory_limit(server, limit):
     script = (settings.BASE_DIR / "deploy" / "node-memory.sh").read_text()
     with build_executor(server) as executor:
         result = executor.run(
-            shlex.join(["bash", "-c", script, "waggle-node-memory", str(limit), node.id,
+            shlex.join(["bash", "-c", script, "bumblecd-node-memory", str(limit), node.id,
                         "1" if node.availability == "drain" else "0"]),
             check=False, timeout=60,
         )
@@ -265,7 +265,7 @@ def set_availability(server: Server, availability: str) -> Server:
 
 def remove_server(server: Server) -> None:
     if server.is_local:
-        raise OrchestratorError("the control-plane host cannot be removed from Waggle")
+        raise OrchestratorError("the control-plane host cannot be removed from BumbleCD")
     if server.swarm_node_id:
         orchestrator = get_orchestrator()
         orchestrator.update_node(server.swarm_node_id, availability="drain")

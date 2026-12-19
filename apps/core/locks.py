@@ -26,7 +26,7 @@ def operation_lock(name: str):
 
         # A dedicated session owns the lock, independent of request transaction lifetimes.
         key = int.from_bytes(
-            hashlib.sha256(("waggle:" + name).encode()).digest()[:8], "big", signed=True
+            hashlib.sha256((settings.INSTALLATION_NAMESPACE + ":" + name).encode()).digest()[:8], "big", signed=True
         )
         session = connections["default"].copy()
         try:

@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { signIn } from './session';
 
 async function capture(page: Page, name: string, open?: () => Promise<void>) {
-  const dir = process.env.WAGGLE_SCREENSHOTS;
+  const dir = process.env.BUMBLECD_SCREENSHOTS;
   if (!dir) return;
   for (const mode of ['light', 'dark']) {
     const toggle = page.getByRole('button', { name: 'Switch to ' + mode + ' theme' });
@@ -25,7 +25,7 @@ test('edit server placement labels and handle a concurrent update', async ({ pag
   const save = page.getByRole('button', { name: 'Save labels' });
   await expect(field).toHaveValue('zone=north');
   await capture(page, 'labels');
-  const csrf = await page.evaluate(() => JSON.parse(document.getElementById('waggle-bootstrap')!.textContent!).csrf);
+  const csrf = await page.evaluate(() => JSON.parse(document.getElementById('bumblecd-bootstrap')!.textContent!).csrf);
   const response = await page.request.post('/api/ui/v1/servers/101/labels/', {
     headers: { 'X-CSRFToken': csrf }, data: { previous: { zone: 'north' }, labels: 'zone=west' },
   });

@@ -4,7 +4,7 @@ from django.conf import settings
 from huey import RedisHuey, SqliteHuey
 
 options = dict(
-    name="waggle",
+    name=settings.INSTALLATION_NAMESPACE,
     results=True,
     store_none=False,
     immediate=getattr(settings, "HUEY_IMMEDIATE", False),

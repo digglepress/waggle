@@ -1,4 +1,4 @@
-"""Disposable engine integration tests. Opt in with WAGGLE_ENGINE_TESTS=1."""
+"""Disposable engine integration tests. Opt in with BUMBLECD_ENGINE_TESTS=1."""
 
 import os
 import secrets
@@ -35,7 +35,7 @@ def docker(*args, env=None):
 
 
 @unittest.skipUnless(
-    os.environ.get("WAGGLE_ENGINE_TESTS") == "1", "Requires local disposable Docker engines"
+    os.environ.get("BUMBLECD_ENGINE_TESTS") == "1", "Requires local disposable Docker engines"
 )
 class EngineTests(SimpleTestCase):
     def start(self, key, adapter):
@@ -47,7 +47,7 @@ class EngineTests(SimpleTestCase):
         env = {
             k: v
             for k, v in [
-                (template.database_key, "waggle"),
+                (template.database_key, "bumblecd"),
                 (template.username_key, "operator"),
                 (template.password_key, secrets.token_hex(16)),
                 (template.root_key, secrets.token_hex(16)),
@@ -192,8 +192,8 @@ class EngineTests(SimpleTestCase):
                     dict(
                         GARAGE_DEFAULT_ACCESS_KEY="GK" + secrets.token_hex(12),
                         GARAGE_DEFAULT_SECRET_KEY=secrets.token_hex(32),
-                        WAGGLE_RPC_SECRET=secrets.token_hex(32),
-                        WAGGLE_ADMIN_TOKEN=secrets.token_hex(32),
+                        BUMBLECD_RPC_SECRET=secrets.token_hex(32),
+                        BUMBLECD_ADMIN_TOKEN=secrets.token_hex(32),
                     )
                     if engine == "garage"
                     else dict(
@@ -273,7 +273,7 @@ class EngineTests(SimpleTestCase):
 
 
 @unittest.skipUnless(
-    os.environ.get("WAGGLE_TEMPLATE_TESTS") == "1", "Requires Docker and the curated service images"
+    os.environ.get("BUMBLECD_TEMPLATE_TESTS") == "1", "Requires Docker and the curated service images"
 )
 class ServiceTests(SimpleTestCase):
     def check_service(self, key):

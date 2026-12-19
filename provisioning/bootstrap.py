@@ -27,7 +27,7 @@ from .preflight import run_preflight
 from .swarm import join as swarm_join
 from .swarm import read_state
 
-MANAGED_LABEL = {"waggle.managed": "true"}
+MANAGED_LABEL = {"bumblecd.managed": "true"}
 
 
 class BootstrapError(RuntimeError):
@@ -150,7 +150,7 @@ def step_labels(ctx: BootstrapContext) -> None:
     labels = {
         **node.labels,
         **MANAGED_LABEL,
-        "waggle.node": node.hostname,
+        "bumblecd.node": node.hostname,
         **ctx.data.get("labels", {}),
     }
     ctx.orchestrator.update_node(node.id, labels=labels)

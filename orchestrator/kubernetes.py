@@ -16,7 +16,7 @@ class KubernetesError(ValueError):
 
 def resources(fleet, app):
     name = f"wg-{fleet.pk}-{app.slug}"
-    labels = {"app.kubernetes.io/instance": name, "app.kubernetes.io/managed-by": "waggle"}
+    labels = {"app.kubernetes.io/instance": name, "app.kubernetes.io/managed-by": settings.INSTALLATION_NAMESPACE}
     meta = {"name": name, "labels": labels, "namespace": settings.KUBE_NAMESPACE}
     limits = {}
     if app.memory_mb:
@@ -77,7 +77,7 @@ def resources(fleet, app):
 
     revision = hashlib.sha256(json.dumps(secret, sort_keys=True).encode()).hexdigest()
     pod = dict(
-        metadata=dict(labels=labels, annotations={"waggle.io/revision": revision}),
+        metadata=dict(labels=labels, annotations={f"{settings.INSTALLATION_NAMESPACE}.io/revision": revision}),
         spec=dict(automountServiceAccountToken=False, containers=[container]),
     )
     yield (
@@ -120,7 +120,7 @@ def submit(fleet, apps, *, preview):
                     current = client.get(
                         path + "/" + meta["name"], allow_redirects=False, timeout=10
                     )
-                    params = {"fieldManager": "waggle"}
+                    params = {"fieldManager": settings.INSTALLATION_NAMESPACE}
                     if preview:
                         params["dryRun"] = "All"
                     if current.status_code == 404:

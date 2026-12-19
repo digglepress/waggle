@@ -15,6 +15,7 @@ from orchestrator.fake import FakeOrchestrator
 from orchestrator.types import ConvergenceProgress, ConvergenceResult
 
 
+@override_settings(OBJECT_PREFIX="bumblecd")
 class DeploymentTests(TestCase):
     def setUp(self):
         self.enterContext(override_settings(BUILD_LOG_DIR=Path(self.enterContext(TemporaryDirectory()))))
@@ -58,7 +59,7 @@ class DeploymentTests(TestCase):
         self.assertEqual(job.spec["environment"], {"MODE": "test"})
         enqueue.assert_called_once_with(job.pk)
 
-    @override_settings(ROUTE_TLS=True, OBJECT_PREFIX="waggle")
+    @override_settings(ROUTE_TLS=True, OBJECT_PREFIX="bumblecd")
     def test_routes_use_service_labels_and_no_published_port(self):
         self.app.memory_mb = 128
         self.app.cpu_millicores = 250
@@ -70,9 +71,9 @@ class DeploymentTests(TestCase):
         self.assertEqual(spec.resources.cpus, 0.25)
         self.assertEqual(spec.healthcheck.command, "true")
         self.assertEqual(spec.secrets, ())
-        self.assertEqual(spec.labels["traefik.http.routers.waggle-app-demo.rule"],
+        self.assertEqual(spec.labels["traefik.http.routers.bumblecd-app-demo.rule"],
                          "Host(`demo.example.org`)")
-        self.assertEqual(spec.labels["traefik.http.routers.waggle-app-demo.tls"], "true")
+        self.assertEqual(spec.labels["traefik.http.routers.bumblecd-app-demo.tls"], "true")
 
     def test_task_creates_then_updates_service(self):
         FakeOrchestrator.reset()
@@ -87,7 +88,7 @@ class DeploymentTests(TestCase):
             update = Deployment.objects.create(application=self.app, spec=snapshot(self.app))
             _run(update.pk)
             _run(update.pk)  # An already claimed task cannot run again.
-        self.assertEqual(fake.get_service("waggle-app-demo").replicas_desired, 3)
+        self.assertEqual(fake.get_service("bumblecd-app-demo").replicas_desired, 3)
         self.assertEqual(fake.call_names().count("update_service"), 1)
 
     def test_failed_rollout_is_rolled_back(self):
@@ -142,7 +143,7 @@ class DeploymentTests(TestCase):
         self.client.force_login(self.staff)
         with patch("apps.deployments.services.get_orchestrator", return_value=fake):
             _run(job.pk)
-            service = fake.get_service("waggle-app-demo")
+            service = fake.get_service("bumblecd-app-demo")
             fake.log_lines[service.name] = ["<script>untrusted output</script>"]
             with patch("apps.deployments.views.get_orchestrator", return_value=fake):
                 response = self.client.get(reverse("deployments:runtime_stream", args=[self.app.pk]))
@@ -158,7 +159,7 @@ class DeploymentTests(TestCase):
         self.assertEqual(undo.state, Deployment.State.SUBMITTED)
         self.assertEqual(fake.call_names().count("rollback_service"), 1)
 
-    @override_settings(REGISTRY_HOST="registry.example.org:5000", OBJECT_PREFIX="waggle")
+    @override_settings(REGISTRY_HOST="registry.example.org:5000", OBJECT_PREFIX="bumblecd")
     def test_build_pushes_a_tag_but_deploys_by_digest(self):
         self.app.repository = "https://example.org/demo.git"
         self.app.revision = "a" * 40
@@ -174,9 +175,9 @@ class DeploymentTests(TestCase):
 
         with TemporaryDirectory() as temp, override_settings(BUILD_LOG_DIR=Path(temp)):
             with patch("apps.deployments.services.run_build", side_effect=build):
-                self.assertEqual(build_image(job), f"registry.example.org:5000/waggle-app-demo@{digest}")
+                self.assertEqual(build_image(job), f"registry.example.org:5000/bumblecd-app-demo@{digest}")
                 job.operation = Deployment.Operation.NO_CACHE
-                self.assertEqual(build_image(job), f"registry.example.org:5000/waggle-app-demo@{digest}")
+                self.assertEqual(build_image(job), f"registry.example.org:5000/bumblecd-app-demo@{digest}")
 
     @override_settings(REGISTRY_HOST="registry.example.org:5000")
     def test_built_images_get_swarm_pull_credentials(self):
@@ -194,7 +195,7 @@ class DeploymentTests(TestCase):
         self.app.connection = git
         self.app.save()
         job = Deployment(application=self.app, spec=snapshot(self.app))
-        image = "registry.example.org:5000/waggle-service-1-demo@sha256:" + "c" * 64
+        image = "registry.example.org:5000/bumblecd-service-1-demo@sha256:" + "c" * 64
         with patch("apps.deployments.services.get_orchestrator", return_value=fake), \
                 patch("apps.deployments.services.build_image", return_value=image):
             deploy(job)

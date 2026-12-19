@@ -25,8 +25,8 @@ from apps.deployments.forms import StyledForm
 from apps.deployments.models import Environment, GitOAuthClient, SourceConnection
 from apps.deployments.views import staff_required
 
-OAUTH_SESSION = "waggle_git_oauth"
-CURSOR_SALT = "waggle-git-picker"
+OAUTH_SESSION = "bumblecd_git_oauth"
+CURSOR_SALT = "bumblecd-git-picker"
 
 
 def _integrations_url(environment):
@@ -119,7 +119,7 @@ def connect(request, provider):
         if is_owner(request.user):
             query = {"environment": environment} if environment else None
             return redirect(reverse("deployments:git_setup", args=[provider], query=query))
-        messages.error(request, "Ask a Waggle owner to set up this provider’s OAuth client.")
+        messages.error(request, "Ask a BumbleCD owner to set up this provider’s OAuth client.")
         return _return_to_flow(environment)
     return _start(request, provider, environment)
 
@@ -191,7 +191,7 @@ def disconnect(request, pk):
         credential="", oauth_refresh_token="", oauth_expires_at=None, oauth_refresh_lease=None,
     )
     audit.record(request, "connection.oauth_disconnect", target=item)
-    messages.success(request, "Git account disconnected from Waggle.")
+    messages.success(request, "Git account disconnected from BumbleCD.")
     return redirect("deployments:integrations")
 
 

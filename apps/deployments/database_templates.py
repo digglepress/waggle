@@ -3,6 +3,15 @@
 from dataclasses import dataclass
 
 
+def managed_environment(env):
+    """Read old encrypted deployment snapshots without rewriting credentials or health checks."""
+    values = dict(env)
+    for suffix in ("DB_PASSWORD", "RPC_SECRET", "ADMIN_TOKEN"):
+        if "WAGGLE_" + suffix in env:
+            values.setdefault("BUMBLECD_" + suffix, env["WAGGLE_" + suffix])
+    return values
+
+
 @dataclass(frozen=True)
 class DatabaseTemplate:
     name: str
@@ -36,23 +45,23 @@ DATABASE_TEMPLATES = {
     ),
     "redis": DatabaseTemplate(
         "Redis", "redis:8", 6379, "/data", "In-memory store for caches, queues, and sessions.",
-        "WAGGLE_DB_PASSWORD", arguments=("redis-server", "--bind", "0.0.0.0", "--appendonly", "yes"),
-        healthcheck='REDISCLI_AUTH="$WAGGLE_DB_PASSWORD" redis-cli ping | grep -qx PONG',
+        "BUMBLECD_DB_PASSWORD", arguments=("redis-server", "--bind", "0.0.0.0", "--appendonly", "yes"),
+        healthcheck='REDISCLI_AUTH="$BUMBLECD_DB_PASSWORD" redis-cli ping | grep -qx PONG',
     ),
     "valkey": DatabaseTemplate(
         "Valkey", "valkey/valkey:8", 6379, "/data", "Redis-compatible in-memory store.",
-        "WAGGLE_DB_PASSWORD", arguments=("valkey-server", "--bind", "0.0.0.0", "--appendonly", "yes"),
-        healthcheck='VALKEYCLI_AUTH="$WAGGLE_DB_PASSWORD" valkey-cli ping | grep -qx PONG',
+        "BUMBLECD_DB_PASSWORD", arguments=("valkey-server", "--bind", "0.0.0.0", "--appendonly", "yes"),
+        healthcheck='VALKEYCLI_AUTH="$BUMBLECD_DB_PASSWORD" valkey-cli ping | grep -qx PONG',
     ),
     "keydb": DatabaseTemplate(
         "KeyDB", "eqalpha/keydb:latest", 6379, "/data", "Multithreaded Redis-compatible store.",
-        "WAGGLE_DB_PASSWORD",
+        "BUMBLECD_DB_PASSWORD",
         arguments=("keydb-server", "/etc/keydb/keydb.conf", "--bind", "0.0.0.0", "--appendonly", "yes"),
-        healthcheck='REDISCLI_AUTH="$WAGGLE_DB_PASSWORD" keydb-cli ping | grep -qx PONG',
+        healthcheck='REDISCLI_AUTH="$BUMBLECD_DB_PASSWORD" keydb-cli ping | grep -qx PONG',
     ),
     "dragonfly": DatabaseTemplate(
         "Dragonfly", "docker.dragonflydb.io/dragonflydb/dragonfly:latest", 6379, "/data",
-        "Redis-compatible in-memory store with disk snapshots.", "WAGGLE_DB_PASSWORD",
+        "Redis-compatible in-memory store with disk snapshots.", "BUMBLECD_DB_PASSWORD",
         arguments=("--dir=/data", "--snapshot_cron=*/5 * * * *", "--proactor_threads=1"),
     ),
     "mongodb": DatabaseTemplate(

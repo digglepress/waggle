@@ -48,7 +48,7 @@ def deletion_volumes(app):
 
 def _node_command(executor, script, node_id, names=()):
     return executor.run(
-        shlex.join(["bash", "-c", script, "waggle-volume-cleanup", node_id, *names]),
+        shlex.join(["bash", "-c", script, "bumblecd-volume-cleanup", node_id, *names]),
         check=False, timeout=15,
     )
 

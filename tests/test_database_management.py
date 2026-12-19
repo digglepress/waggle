@@ -18,7 +18,7 @@ class DatabaseBackupTests(TestCase):
         scope = Environment.objects.create(project=project, name="Staging", slug="staging")
         self.app = Application.objects.create(
             scope=scope, slug="postgres", image="postgres:17", database_engine="postgres",
-            environment={"POSTGRES_DB": "live", "POSTGRES_USER": "waggle", "POSTGRES_PASSWORD": "secret"},
+            environment={"POSTGRES_DB": "live", "POSTGRES_USER": "bumblecd", "POSTGRES_PASSWORD": "secret"},
             volumes=[{"name": "data", "target": "/var/lib/postgresql/data"}],
         )
         self.user = get_user_model().objects.create_superuser("operator")
@@ -43,7 +43,7 @@ class DatabaseBackupTests(TestCase):
         restore = DatabaseBackupRun(application=self.app, source=backup, target="recovered")
         network = snapshot(self.app)["network"]
         service = ServiceInfo("id", "postgres", self.app.image, "replicated", 1, 1,
-                              labels={"waggle.environment-network": network})
+                              labels={"bumblecd.environment-network": network})
         with TemporaryDirectory() as directory, self.settings(DATA_DIR=Path(directory)), (
             patch("apps.deployments.database_backups.owned_service", return_value=service)
         ), patch("apps.deployments.database_backups.client") as client:
@@ -53,10 +53,10 @@ class DatabaseBackupTests(TestCase):
             client.side_effect = dump
             execute(backup)
             self.assertEqual(client.call_args.kwargs["network"], network)
-            service.labels["waggle.environment-network"] = "other"
+            service.labels["bumblecd.environment-network"] = "other"
             with self.assertRaisesRegex(BackupError, "network"):
                 execute(backup)
-            service.labels["waggle.environment-network"] = network
+            service.labels["bumblecd.environment-network"] = network
             client.side_effect = None
             client.reset_mock()
             execute(restore)

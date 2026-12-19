@@ -12,7 +12,7 @@ from apps.deployments.scheduling import PolicyError, check_revision, lock_scope,
 from apps.deployments.services import snapshot
 from apps.deployments.tasks import deploy_application
 
-logger = logging.getLogger("waggle.deployments")
+logger = logging.getLogger("bumblecd.deployments")
 
 
 class DeploymentConflict(RuntimeError):

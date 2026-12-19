@@ -22,7 +22,7 @@ def docker(*args):
     return subprocess.check_output(["docker", *args], timeout=120, stderr=subprocess.PIPE)
 
 
-@skipUnless(os.environ.get("WAGGLE_TEST_K3S") == "1", "Opt in to the disposable K3s API test")
+@skipUnless(os.environ.get("BUMBLECD_TEST_K3S") == "1", "Opt in to the disposable K3s API test")
 class KubernetesLiveTests(SimpleTestCase):
     def test_create_and_update(self):
         name = "wg-api-" + uuid4().hex[:10]
@@ -34,7 +34,7 @@ class KubernetesLiveTests(SimpleTestCase):
                 "--name",
                 name,
                 "--label",
-                "io.waggle.lab=" + name,
+                "io.bumblecd.lab=" + name,
                 "-p",
                 "127.0.0.1::6443",
                 "--memory",
@@ -53,7 +53,7 @@ class KubernetesLiveTests(SimpleTestCase):
         self.addCleanup(docker, "stop", "-t", "10", server)
 
         def kubectl(*args):
-            return docker("exec", server, "kubectl", "-n", "waggle", *args)
+            return docker("exec", server, "kubectl", "-n", "bumblecd", *args)
 
         for _ in range(45):
             time.sleep(1)
@@ -65,8 +65,8 @@ class KubernetesLiveTests(SimpleTestCase):
         else:
             self.fail("K3s did not start")
         port = docker("port", server, "6443/tcp").decode().strip().split(":")[-1]
-        kubectl("create", "namespace", "waggle")
-        kubectl("create", "serviceaccount", "waggle")
+        kubectl("create", "namespace", "bumblecd")
+        kubectl("create", "serviceaccount", "bumblecd")
         kubectl(
             "create",
             "role",
@@ -75,19 +75,19 @@ class KubernetesLiveTests(SimpleTestCase):
             "--resource=secrets,services,deployments.apps",
         )
         kubectl(
-            "create", "rolebinding", "operator", "--role=operator", "--serviceaccount=waggle:waggle"
+            "create", "rolebinding", "operator", "--role=operator", "--serviceaccount=bumblecd:bumblecd"
         )
         root = Path(self.enterContext(TemporaryDirectory()))
         token = root / "token"
         ca = root / "ca.pem"
-        token.write_bytes(kubectl("create", "token", "waggle", "--duration=10m"))
+        token.write_bytes(kubectl("create", "token", "bumblecd", "--duration=10m"))
         ca.write_bytes(
             docker("exec", server, "cat", "/var/lib/rancher/k3s/server/tls/server-ca.crt")
         )
         self.enterContext(
             override_settings(
                 KUBE_API=f"https://127.0.0.1:{port}",
-                KUBE_NAMESPACE="waggle",
+                KUBE_NAMESPACE="bumblecd",
                 KUBE_TOKEN_FILE=token,
                 KUBE_CA_FILE=str(ca),
             )

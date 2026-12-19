@@ -15,7 +15,7 @@ from apps.deployments.services import DeploymentError, change_service_state, dep
 from config.huey import huey
 from orchestrator.errors import OrchestratorError
 
-logger = logging.getLogger("waggle.deployments")
+logger = logging.getLogger("bumblecd.deployments")
 
 
 @huey.task()

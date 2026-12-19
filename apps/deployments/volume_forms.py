@@ -23,7 +23,7 @@ class MountForm(StyledForm, forms.Form):
                              help_text="Use a named volume, host path, or temporary memory.")
     target = forms.CharField(label="Container path", max_length=300, help_text="Absolute path, such as /data.")
     name = forms.CharField(label="Volume name", max_length=36, required=False,
-                           help_text="Waggle prefixes this name with the service name.")
+                           help_text="BumbleCD prefixes this name with the service name.")
     driver = forms.CharField(label="Volume driver", max_length=100, required=False,
                              help_text="Leave blank to use Docker’s default driver.")
     source = forms.CharField(label="Host path", max_length=300, required=False,

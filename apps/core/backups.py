@@ -15,7 +15,7 @@ class BackupError(RuntimeError):
 
 
 def dump_database(destination: Path) -> None:
-    """Create an online backup using the configured Waggle database backend."""
+    """Create an online backup using the configured BumbleCD database backend."""
     db = connections["default"]
     if db.vendor == "postgresql":
         dump_postgres(db.settings_dict, destination)
@@ -28,16 +28,16 @@ def dump_database(destination: Path) -> None:
 def dump_postgres(config, destination: Path) -> None:
     keys = {"NAME": "dbname", "HOST": "host", "PORT": "port", "USER": "user"}
     params = {**config["OPTIONS"], **{key: config[field] for field, key in keys.items() if config[field]}}
-    with TemporaryDirectory(prefix="waggle-postgres-") as directory:
+    with TemporaryDirectory(prefix="bumblecd-postgres-") as directory:
         service = Path(directory) / "pg_service.conf"
-        service.write_text("[waggle_backup]\n" + "".join(f"{key}={value}\n" for key, value in params.items()),
+        service.write_text("[bumblecd_backup]\n" + "".join(f"{key}={value}\n" for key, value in params.items()),
                            encoding="utf-8")
         env = {**os.environ, "PGSERVICEFILE": str(service), "PGPASSWORD": config["PASSWORD"]}
         fd = os.open(destination, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
         try:
             with os.fdopen(fd, "wb") as output:
                 subprocess.run(
-                    ["pg_dump", "--format=custom", "--no-password", "--dbname=service=waggle_backup"],
+                    ["pg_dump", "--format=custom", "--no-password", "--dbname=service=bumblecd_backup"],
                     env=env, stdout=output, stderr=subprocess.DEVNULL, check=True,
                 )
         except BaseException:
@@ -62,7 +62,7 @@ def copy_database(source: Path, destination: Path, *, restore: bool = False) -> 
                     "SELECT name FROM sqlite_schema WHERE type = 'table'"
                 )}
                 if not {"auth_user", "django_migrations"}.issubset(tables):
-                    raise BackupError("The file is not a Waggle database.")
+                    raise BackupError("The file is not a BumbleCD database.")
                 if restore:
                     _discard_in_flight_jobs(copy, tables)
         except BaseException:

@@ -10,9 +10,9 @@ import { useUnsavedChanges } from '@/lib/hooks';
 import {
   ConfirmDialog, EmptyState, ErrorState, FilterChips, FormActions, FormFieldGrid, FormSection, LoadingState,
   MissingState, PageHeader, PaginationControls, ResourceRow, SearchField, Section, StatusBadge,
-  StickyActionBar, UnavailableState, WaggleAccordion, WaggleAlert, WaggleBox, WaggleButton, WaggleCard, WaggleCheckbox,
-  WaggleGroup, WaggleModal, WaggleNativeSelect, WagglePasswordInput, WaggleStack, WaggleText, WaggleTextarea,
-  WaggleTextInput,
+  StickyActionBar, UnavailableState, BumbleCDAccordion, BumbleCDAlert, BumbleCDBox, BumbleCDButton, BumbleCDCard, BumbleCDCheckbox,
+  BumbleCDGroup, BumbleCDModal, BumbleCDNativeSelect, BumbleCDPasswordInput, BumbleCDStack, BumbleCDText, BumbleCDTextarea,
+  BumbleCDTextInput,
 } from '@/ui';
 
 import { GitSourceSelect, useGitSource } from './GitSourceSelect';
@@ -157,28 +157,28 @@ function Control({ item, value, change }: {
   switch (item.kind) {
     case 'checkbox':
       return (
-        <WaggleBox pt={item.name === 'container_init' ? 0 : { base: 0, sm: CHECKBOX_FIELD_OFFSET }} className="wg-field-min-width">
-          <WaggleCheckbox {...props} checked={value === true} onChange={(event) => change(event.currentTarget.checked)} />
-        </WaggleBox>
+        <BumbleCDBox pt={item.name === 'container_init' ? 0 : { base: 0, sm: CHECKBOX_FIELD_OFFSET }} className="wg-field-min-width">
+          <BumbleCDCheckbox {...props} checked={value === true} onChange={(event) => change(event.currentTarget.checked)} />
+        </BumbleCDBox>
       );
     case 'select':
-      return <WaggleNativeSelect {...text} data={item.choices} />;
+      return <BumbleCDNativeSelect {...text} data={item.choices} />;
     case 'multiple':
       return (
-        <WaggleCheckbox.Group {...props} value={Array.isArray(value) ? value : []} onChange={change}>
-          <WaggleGroup mt="xs" gap="md">
+        <BumbleCDCheckbox.Group {...props} value={Array.isArray(value) ? value : []} onChange={change}>
+          <BumbleCDGroup mt="xs" gap="md">
             {item.choices.map((option) => (
-              <WaggleCheckbox key={option.value} value={option.value} label={option.label} />
+              <BumbleCDCheckbox key={option.value} value={option.value} label={option.label} />
             ))}
-          </WaggleGroup>
-        </WaggleCheckbox.Group>
+          </BumbleCDGroup>
+        </BumbleCDCheckbox.Group>
       );
     case 'textarea':
-      return <WaggleTextarea {...text} autosize minRows={3} autoComplete="off" spellCheck={false} styles={monoStyles} />;
+      return <BumbleCDTextarea {...text} autosize minRows={3} autoComplete="off" spellCheck={false} styles={monoStyles} />;
     case 'password':
-      return <WagglePasswordInput {...text} autoComplete="new-password" />;
+      return <BumbleCDPasswordInput {...text} autoComplete="new-password" />;
     default:
-      return <WaggleTextInput {...text} type={item.kind} styles={monoStyles} />;
+      return <BumbleCDTextInput {...text} type={item.kind} styles={monoStyles} />;
   }
 }
 
@@ -238,12 +238,12 @@ function EnvironmentEditor({ value, change, changeMeta }: {
   }
 
   return (
-    <WaggleStack gap="sm">
-      <WaggleGroup justify="space-between" align="center">
-        <WaggleText size="sm">Add runtime and build variables as individual entries.</WaggleText>
-        <WaggleButton variant="default" size="xs" leftSection={<Plus size={14} />} onClick={openAdd}>Add variable</WaggleButton>
-      </WaggleGroup>
-      {items.length === 0 ? <WaggleText size="sm">No environment variables configured.</WaggleText> : (
+    <BumbleCDStack gap="sm">
+      <BumbleCDGroup justify="space-between" align="center">
+        <BumbleCDText size="sm">Add runtime and build variables as individual entries.</BumbleCDText>
+        <BumbleCDButton variant="default" size="xs" leftSection={<Plus size={14} />} onClick={openAdd}>Add variable</BumbleCDButton>
+      </BumbleCDGroup>
+      {items.length === 0 ? <BumbleCDText size="sm">No environment variables configured.</BumbleCDText> : (
         <div className="wg-table-wrap">
           <table className="wg-table">
             <thead><tr><th>Key</th><th>Value</th><th>Scope</th><th aria-label="Actions" /></tr></thead>
@@ -251,36 +251,36 @@ function EnvironmentEditor({ value, change, changeMeta }: {
               <tr key={item.name}>
                 <td><code>{item.name}</code></td>
                 <td><code>{item.value}</code></td>
-                <td><WaggleText size="xs">{item.buildtime ? 'build' : ''}{item.buildtime && item.runtime ? ' · ' : ''}{item.runtime ? 'runtime' : ''}</WaggleText></td>
-                <td><WaggleGroup gap="xs" justify="flex-end" wrap="nowrap">
-                  <WaggleButton variant="default" size="xs" aria-label="Edit variable" onClick={() => openEdit(index)}><Pencil size={14} /></WaggleButton>
-                  <WaggleButton variant="default" size="xs" color="red" aria-label="Delete variable" onClick={() => updateItems(items.filter((_, row) => row !== index))}><Trash2 size={14} /></WaggleButton>
-                </WaggleGroup></td>
+                <td><BumbleCDText size="xs">{item.buildtime ? 'build' : ''}{item.buildtime && item.runtime ? ' · ' : ''}{item.runtime ? 'runtime' : ''}</BumbleCDText></td>
+                <td><BumbleCDGroup gap="xs" justify="flex-end" wrap="nowrap">
+                  <BumbleCDButton variant="default" size="xs" aria-label="Edit variable" onClick={() => openEdit(index)}><Pencil size={14} /></BumbleCDButton>
+                  <BumbleCDButton variant="default" size="xs" color="red" aria-label="Delete variable" onClick={() => updateItems(items.filter((_, row) => row !== index))}><Trash2 size={14} /></BumbleCDButton>
+                </BumbleCDGroup></td>
               </tr>
             ))}</tbody>
           </table>
         </div>
       )}
-      <WaggleModal size="lg" opened={modalOpen} onClose={() => setModalOpen(false)} title={editing === null ? 'New environment variable' : 'Edit environment variable'}>
-        <WaggleStack gap="md">
-          {formError && <WaggleAlert color="red">{formError}</WaggleAlert>}
-          <WaggleTextInput label="Name" description="Unique variable name, such as APP_MODE." required value={draft.name} placeholder="APP_MODE" onPaste={pasteMultiple} onChange={(event) => { const name = event.currentTarget.value; setDraft((current) => ({ ...current, name })); }} />
-          <WaggleTextInput label="Value" description="The value is encrypted before it is stored." required value={draft.value} placeholder="production" onPaste={pasteMultiple} onChange={(event) => { const value = event.currentTarget.value; setDraft((current) => ({ ...current, value })); }} />
+      <BumbleCDModal size="lg" opened={modalOpen} onClose={() => setModalOpen(false)} title={editing === null ? 'New environment variable' : 'Edit environment variable'}>
+        <BumbleCDStack gap="md">
+          {formError && <BumbleCDAlert color="red">{formError}</BumbleCDAlert>}
+          <BumbleCDTextInput label="Name" description="Unique variable name, such as APP_MODE." required value={draft.name} placeholder="APP_MODE" onPaste={pasteMultiple} onChange={(event) => { const name = event.currentTarget.value; setDraft((current) => ({ ...current, name })); }} />
+          <BumbleCDTextInput label="Value" description="The value is encrypted before it is stored." required value={draft.value} placeholder="production" onPaste={pasteMultiple} onChange={(event) => { const value = event.currentTarget.value; setDraft((current) => ({ ...current, value })); }} />
           <div className="wg-grid wg-grid-2">
-            <WaggleNativeSelect label="Value type" description="Use multiline for values that contain line breaks." value={draft.value_type} data={[{ value: 'single', label: 'Single line' }, { value: 'multiline', label: 'Multiline' }]} onChange={(event) => { const value_type = event.currentTarget.value as NewVariable['value_type']; setDraft((current) => ({ ...current, value_type })); }} />
-            <WaggleNativeSelect label="Interpolation" description="Choose whether $VARIABLE references are expanded." value={draft.interpolation} data={[{ value: 'interpolate', label: 'Interpolate $VARIABLES' }, { value: 'literal', label: 'Literal value' }]} onChange={(event) => { const interpolation = event.currentTarget.value as NewVariable['interpolation']; setDraft((current) => ({ ...current, interpolation })); }} />
+            <BumbleCDNativeSelect label="Value type" description="Use multiline for values that contain line breaks." value={draft.value_type} data={[{ value: 'single', label: 'Single line' }, { value: 'multiline', label: 'Multiline' }]} onChange={(event) => { const value_type = event.currentTarget.value as NewVariable['value_type']; setDraft((current) => ({ ...current, value_type })); }} />
+            <BumbleCDNativeSelect label="Interpolation" description="Choose whether $VARIABLE references are expanded." value={draft.interpolation} data={[{ value: 'interpolate', label: 'Interpolate $VARIABLES' }, { value: 'literal', label: 'Literal value' }]} onChange={(event) => { const interpolation = event.currentTarget.value as NewVariable['interpolation']; setDraft((current) => ({ ...current, interpolation })); }} />
           </div>
           <div className="wg-grid wg-grid-2">
-            <WaggleCheckbox label="Available during build" description="Expose this variable while the image is built." checked={draft.buildtime} onChange={(event) => { const buildtime = event.currentTarget.checked; setDraft((current) => ({ ...current, buildtime })); }} />
-            <WaggleCheckbox label="Available in the container" description="Expose this variable at runtime." checked={draft.runtime} onChange={(event) => { const runtime = event.currentTarget.checked; setDraft((current) => ({ ...current, runtime })); }} />
+            <BumbleCDCheckbox label="Available during build" description="Expose this variable while the image is built." checked={draft.buildtime} onChange={(event) => { const buildtime = event.currentTarget.checked; setDraft((current) => ({ ...current, buildtime })); }} />
+            <BumbleCDCheckbox label="Available in the container" description="Expose this variable at runtime." checked={draft.runtime} onChange={(event) => { const runtime = event.currentTarget.checked; setDraft((current) => ({ ...current, runtime })); }} />
           </div>
-          <WaggleGroup justify="flex-end">
-            <WaggleButton variant="default" onClick={() => setModalOpen(false)}>Cancel</WaggleButton>
-            <WaggleButton onClick={saveDraft}>{editing === null ? 'Add variable' : 'Save variable'}</WaggleButton>
-          </WaggleGroup>
-        </WaggleStack>
-      </WaggleModal>
-    </WaggleStack>
+          <BumbleCDGroup justify="flex-end">
+            <BumbleCDButton variant="default" onClick={() => setModalOpen(false)}>Cancel</BumbleCDButton>
+            <BumbleCDButton onClick={saveDraft}>{editing === null ? 'Add variable' : 'Save variable'}</BumbleCDButton>
+          </BumbleCDGroup>
+        </BumbleCDStack>
+      </BumbleCDModal>
+    </BumbleCDStack>
   );
 }
 
@@ -314,7 +314,7 @@ function ServiceSections({ section, initialMounts, renderField, children }: {
   function panel(title: string, content: ReactNode) {
     const id = sectionId(title);
     return (
-      <WaggleAccordion.Item
+      <BumbleCDAccordion.Item
         key={id}
         value={id}
         bg="var(--wg-surface)"
@@ -330,14 +330,14 @@ function ServiceSections({ section, initialMounts, renderField, children }: {
           }
         }}
       >
-        <WaggleAccordion.Control><span className="wg-card-title">{title}</span></WaggleAccordion.Control>
-        <WaggleAccordion.Panel>{content}</WaggleAccordion.Panel>
-      </WaggleAccordion.Item>
+        <BumbleCDAccordion.Control><span className="wg-card-title">{title}</span></BumbleCDAccordion.Control>
+        <BumbleCDAccordion.Panel>{content}</BumbleCDAccordion.Panel>
+      </BumbleCDAccordion.Item>
     );
   }
 
   return (
-    <WaggleAccordion
+    <BumbleCDAccordion
       multiple order={2} variant="separated" radius="xl" keepMountedMode="display-none"
       value={expanded} onChange={setExpanded} transitionDuration={0}
     >
@@ -345,18 +345,18 @@ function ServiceSections({ section, initialMounts, renderField, children }: {
         const items = names.map((name) => fields.get(name)).filter((item): item is Field => !!item);
         const grid = items.filter((item) => !fullWidthField(item));
         return panel(title, (
-          <WaggleStack gap="md">
+          <BumbleCDStack gap="md">
             {grid.length > 0 && (
               <FormFieldGrid cols={names.includes('repository') ? { base: 1, md: 3 } : undefined}>
                 {grid.map(renderField)}
               </FormFieldGrid>
             )}
             {items.filter(fullWidthField).map(renderField)}
-          </WaggleStack>
+          </BumbleCDStack>
         ));
       })}
       {children && panel('Volumes', children)}
-    </WaggleAccordion>
+    </BumbleCDAccordion>
   );
 }
 
@@ -403,22 +403,22 @@ function PanelSection({ section, accounts, submit, busy, mountFields, initialMou
       try { decoded = JSON.parse(raw); } catch { decoded = null; }
       const parsed = probesSchema.safeParse(decoded);
       return (
-        <WaggleStack key={item.name} gap="sm">
-          {item.errors[0] && <WaggleText size="sm" c="red" role="alert">{item.errors[0]}</WaggleText>}
+        <BumbleCDStack key={item.name} gap="sm">
+          {item.errors[0] && <BumbleCDText size="sm" c="red" role="alert">{item.errors[0]}</BumbleCDText>}
           <ProbeEditor value={parsed.data ?? {}} onChange={value => update('probes', JSON.stringify(value))} />
-        </WaggleStack>
+        </BumbleCDStack>
       );
     }
     if (item.name === 'variables') {
       return (
-        <WaggleStack key={item.name} gap="sm">
-          {item.errors[0] && <WaggleText size="sm" c="red" role="alert">{item.errors[0]}</WaggleText>}
+        <BumbleCDStack key={item.name} gap="sm">
+          {item.errors[0] && <BumbleCDText size="sm" c="red" role="alert">{item.errors[0]}</BumbleCDText>}
           <EnvironmentEditor
             value={String(fieldValue(item))}
             change={(value) => update('variables', value)}
             changeMeta={(value) => update('variables_items', value)}
           />
-        </WaggleStack>
+        </BumbleCDStack>
       );
     }
     if (item.name === 'git_branch' && !providerFields) return null;
@@ -464,10 +464,10 @@ function PanelSection({ section, accounts, submit, busy, mountFields, initialMou
   }
 
   const volumeEditor = mountFields && (
-    <WaggleStack gap="sm">
-      <WaggleGroup justify="space-between" align="center">
-        <WaggleText size="sm">Mount a named volume, a host path, or temporary memory.</WaggleText>
-        <WaggleButton
+    <BumbleCDStack gap="sm">
+      <BumbleCDGroup justify="space-between" align="center">
+        <BumbleCDText size="sm">Mount a named volume, a host path, or temporary memory.</BumbleCDText>
+        <BumbleCDButton
           variant="default"
           size="xs"
           disabled={mounts.length >= 16}
@@ -483,11 +483,11 @@ function PanelSection({ section, accounts, submit, busy, mountFields, initialMou
           }}
         >
           Add mount
-        </WaggleButton>
-      </WaggleGroup>
+        </BumbleCDButton>
+      </BumbleCDGroup>
       {mounts.map(({ key, items }, index) => (
-        <WaggleCard key={key}>
-          <WaggleStack gap="sm">
+        <BumbleCDCard key={key}>
+          <BumbleCDStack gap="sm">
             <FormFieldGrid>
               {visibleMountFields(items).map((item) => {
                 const errors = initialMounts?.[index]?.find((submitted) =>
@@ -497,7 +497,7 @@ function PanelSection({ section, accounts, submit, busy, mountFields, initialMou
               })}
             </FormFieldGrid>
             <div>
-              <WaggleButton
+              <BumbleCDButton
                 variant="default"
                 size="xs"
                 onClick={() => {
@@ -506,17 +506,17 @@ function PanelSection({ section, accounts, submit, busy, mountFields, initialMou
                 }}
               >
                 Remove mount
-              </WaggleButton>
+              </BumbleCDButton>
             </div>
-          </WaggleStack>
-        </WaggleCard>
+          </BumbleCDStack>
+        </BumbleCDCard>
       ))}
-    </WaggleStack>
+    </BumbleCDStack>
   );
   const submitButton = (
-    <WaggleButton type="submit" color={destructive ? 'red' : undefined} loading={busy} disabled={busy || formDisabled}>
+    <BumbleCDButton type="submit" color={destructive ? 'red' : undefined} loading={busy} disabled={busy || formDisabled}>
       {section.submit}
-    </WaggleButton>
+    </BumbleCDButton>
   );
 
   const form = (
@@ -548,8 +548,8 @@ function PanelSection({ section, accounts, submit, busy, mountFields, initialMou
         submit(data);
       }}
     >
-      <WaggleStack gap="md">
-        {section.errors.map((message) => <WaggleAlert key={message} color="red">{message}</WaggleAlert>)}
+      <BumbleCDStack gap="md">
+        {section.errors.map((message) => <BumbleCDAlert key={message} color="red">{message}</BumbleCDAlert>)}
         {grouped ? (
           <ServiceSections section={section} initialMounts={initialMounts} renderField={renderField}>
             {volumeEditor}
@@ -562,7 +562,7 @@ function PanelSection({ section, accounts, submit, busy, mountFields, initialMou
         ) : (
           <FormActions>{submitButton}</FormActions>
         )}
-      </WaggleStack>
+      </BumbleCDStack>
     </form>
   );
   return grouped ? form : <FormSection title={section.submit}>{form}</FormSection>;
@@ -582,12 +582,12 @@ function SecretBox({ value }: { value: string }) {
   }
 
   return (
-    <WaggleAlert color="yellow" title="One-time credential">
-      <WaggleStack gap="xs">
-        <WaggleText size="xs">Store this value now. Waggle will not display it again after you leave this page.</WaggleText>
-        <WaggleGroup align="end" wrap="wrap">
+    <BumbleCDAlert color="yellow" title="One-time credential">
+      <BumbleCDStack gap="xs">
+        <BumbleCDText size="xs">Store this value now. BumbleCD will not display it again after you leave this page.</BumbleCDText>
+        <BumbleCDGroup align="end" wrap="wrap">
           <div className="wg-secret-value">
-            <WaggleTextInput
+            <BumbleCDTextInput
               label="Copy this credential now"
               value={value}
               readOnly
@@ -595,17 +595,17 @@ function SecretBox({ value }: { value: string }) {
               styles={{ input: { fontFamily: 'var(--wg-font-mono)', fontSize: '12px' } }}
             />
           </div>
-          <WaggleButton
+          <BumbleCDButton
             variant="default"
             size="sm"
             leftSection={copied ? <Check size={14} strokeWidth={1.75} /> : <Copy size={14} strokeWidth={1.75} />}
             onClick={() => void copy()}
           >
             {copied ? 'Copied' : 'Copy'}
-          </WaggleButton>
-        </WaggleGroup>
-      </WaggleStack>
-    </WaggleAlert>
+          </BumbleCDButton>
+        </BumbleCDGroup>
+      </BumbleCDStack>
+    </BumbleCDAlert>
   );
 }
 
@@ -694,82 +694,82 @@ function TeamAccessPanel({ team, csrf, onChanged }: {
   }
 
   return (
-    <WaggleStack gap="lg">
+    <BumbleCDStack gap="lg">
       <Section title="Roles" hint="Create reusable permission sets. Owners always retain full access.">
-        <WaggleStack gap="sm">
+        <BumbleCDStack gap="sm">
           {team.roles.map((role) => (
-            <WaggleCard key={role.id}>
-              <WaggleStack gap="sm">
-                <WaggleGroup justify="space-between" align="center">
-                  <div><WaggleText fw={700}>{role.name}</WaggleText><WaggleText size="xs">{role.description || 'No description'} · {role.members ?? 0} member{role.members === 1 ? '' : 's'}</WaggleText></div>
+            <BumbleCDCard key={role.id}>
+              <BumbleCDStack gap="sm">
+                <BumbleCDGroup justify="space-between" align="center">
+                  <div><BumbleCDText fw={700}>{role.name}</BumbleCDText><BumbleCDText size="xs">{role.description || 'No description'} · {role.members ?? 0} member{role.members === 1 ? '' : 's'}</BumbleCDText></div>
                   {role.system && <StatusBadge state="ready" label="System" />}
-                </WaggleGroup>
-                {role.system ? <WaggleText size="sm">The Owner role has every permission and cannot be edited.</WaggleText> : (
+                </BumbleCDGroup>
+                {role.system ? <BumbleCDText size="sm">The Owner role has every permission and cannot be edited.</BumbleCDText> : (
                   <>
                     {Object.entries(groupedPermissions(team.permissions)).map(([group, permissions]) => (
-                      <WaggleStack key={group} gap="xs">
-                        <WaggleText size="xs" fw={700}>{group}</WaggleText>
-                        <WaggleGroup gap="md" wrap="wrap">
+                      <BumbleCDStack key={group} gap="xs">
+                        <BumbleCDText size="xs" fw={700}>{group}</BumbleCDText>
+                        <BumbleCDGroup gap="md" wrap="wrap">
                           {permissions.map((permission) => (
-                            <WaggleCheckbox key={permission.codename} label={permission.label}
+                            <BumbleCDCheckbox key={permission.codename} label={permission.label}
                               checked={(rolePermissions[role.id] ?? role.permissions).includes(permission.codename)}
                               onChange={() => toggleRolePermission(role, permission.codename)} />
                           ))}
-                        </WaggleGroup>
-                      </WaggleStack>
+                        </BumbleCDGroup>
+                      </BumbleCDStack>
                     ))}
-                    <WaggleButton size="xs" loading={busy === 'role-' + role.id} onClick={() => void saveRole(role)}>Save role permissions</WaggleButton>
+                    <BumbleCDButton size="xs" loading={busy === 'role-' + role.id} onClick={() => void saveRole(role)}>Save role permissions</BumbleCDButton>
                   </>
                 )}
-              </WaggleStack>
-            </WaggleCard>
+              </BumbleCDStack>
+            </BumbleCDCard>
           ))}
           <form onSubmit={(event) => void createRole(event)}>
-            <WaggleCard>
-              <WaggleStack gap="sm">
-                <WaggleText fw={700}>Create a role</WaggleText>
-                <WaggleGroup grow align="end">
-                  <WaggleTextInput label="Role name" value={roleName} onChange={(event) => setRoleName(event.currentTarget.value)} placeholder="Deploy operator" />
-                  <WaggleTextInput label="Description" value={roleDescription} onChange={(event) => setRoleDescription(event.currentTarget.value)} placeholder="Can deploy services" />
-                  <WaggleButton type="submit" loading={busy === 'create-role'}>Create role</WaggleButton>
-                </WaggleGroup>
-              </WaggleStack>
-            </WaggleCard>
+            <BumbleCDCard>
+              <BumbleCDStack gap="sm">
+                <BumbleCDText fw={700}>Create a role</BumbleCDText>
+                <BumbleCDGroup grow align="end">
+                  <BumbleCDTextInput label="Role name" value={roleName} onChange={(event) => setRoleName(event.currentTarget.value)} placeholder="Deploy operator" />
+                  <BumbleCDTextInput label="Description" value={roleDescription} onChange={(event) => setRoleDescription(event.currentTarget.value)} placeholder="Can deploy services" />
+                  <BumbleCDButton type="submit" loading={busy === 'create-role'}>Create role</BumbleCDButton>
+                </BumbleCDGroup>
+              </BumbleCDStack>
+            </BumbleCDCard>
           </form>
-        </WaggleStack>
+        </BumbleCDStack>
       </Section>
       <Section title="Member access" hint="Overrides apply to one member only, even when members share a role.">
-        <WaggleStack gap="sm">
+        <BumbleCDStack gap="sm">
           {team.members.map((member) => (
-            <WaggleCard key={member.id}>
-              <WaggleStack gap="sm">
-                <WaggleGroup justify="space-between" align="center">
-                  <div><WaggleText fw={700}>{member.username}</WaggleText><WaggleText size="xs">{member.email || 'No email'}{member.owner ? ' · Owner' : ''}</WaggleText></div>
-                  <WaggleNativeSelect label="Role" value={memberRoles[member.id] ?? ''} disabled={member.owner}
+            <BumbleCDCard key={member.id}>
+              <BumbleCDStack gap="sm">
+                <BumbleCDGroup justify="space-between" align="center">
+                  <div><BumbleCDText fw={700}>{member.username}</BumbleCDText><BumbleCDText size="xs">{member.email || 'No email'}{member.owner ? ' · Owner' : ''}</BumbleCDText></div>
+                  <BumbleCDNativeSelect label="Role" value={memberRoles[member.id] ?? ''} disabled={member.owner}
                     data={[{ value: '', label: 'No role' }, ...team.roles.map((role) => ({ value: String(role.id), label: role.name }))]}
                     onChange={(event) => { const role = event.currentTarget.value; setMemberRoles((all) => ({ ...all, [member.id]: role })); }} />
-                </WaggleGroup>
+                </BumbleCDGroup>
                 {!member.owner && Object.entries(groupedPermissions(team.permissions)).map(([group, permissions]) => (
-                  <WaggleStack key={group} gap="xs">
-                    <WaggleText size="xs" fw={700}>{group}</WaggleText>
-                    <WaggleGroup gap="sm" wrap="wrap">
+                  <BumbleCDStack key={group} gap="xs">
+                    <BumbleCDText size="xs" fw={700}>{group}</BumbleCDText>
+                    <BumbleCDGroup gap="sm" wrap="wrap">
                       {permissions.map((permission) => (
-                        <WaggleNativeSelect key={permission.codename} label={permission.label}
+                        <BumbleCDNativeSelect key={permission.codename} label={permission.label}
                           value={memberOverrides[member.id]?.[permission.codename] ?? 'inherit'}
                           data={[{ value: 'inherit', label: 'Inherit role' }, { value: 'allow', label: 'Allow' }, { value: 'deny', label: 'Deny' }]}
                           onChange={(event) => { const override = event.currentTarget.value; setMemberOverrides((all) => ({ ...all, [member.id]: { ...(all[member.id] ?? {}), [permission.codename]: override } })); }} />
                       ))}
-                    </WaggleGroup>
-                  </WaggleStack>
+                    </BumbleCDGroup>
+                  </BumbleCDStack>
                 ))}
-                {!member.owner && <WaggleButton size="xs" loading={busy === 'member-' + member.id} onClick={() => void saveMember(member)}>Save member access</WaggleButton>}
-              </WaggleStack>
-            </WaggleCard>
+                {!member.owner && <BumbleCDButton size="xs" loading={busy === 'member-' + member.id} onClick={() => void saveMember(member)}>Save member access</BumbleCDButton>}
+              </BumbleCDStack>
+            </BumbleCDCard>
           ))}
-        </WaggleStack>
+        </BumbleCDStack>
       </Section>
-      {error && <WaggleAlert color="red">{error}</WaggleAlert>}
-    </WaggleStack>
+      {error && <BumbleCDAlert color="red">{error}</BumbleCDAlert>}
+    </BumbleCDStack>
   );
 }
 
@@ -851,7 +851,7 @@ export function ManagementPanel({ bootstrap }: { bootstrap: Bootstrap }) {
   function actionButton(item: z.infer<typeof action>) {
     const danger = isDestructiveAction(item.label);
     return (
-      <WaggleButton
+      <BumbleCDButton
         key={item.label}
         disabled={busy}
         variant="default"
@@ -860,7 +860,7 @@ export function ManagementPanel({ bootstrap }: { bootstrap: Bootstrap }) {
         onClick={() => setPending(item)}
       >
         {item.label}
-      </WaggleButton>
+      </BumbleCDButton>
     );
   }
 
@@ -877,16 +877,16 @@ export function ManagementPanel({ bootstrap }: { bootstrap: Bootstrap }) {
   const showFilter = (data?.rows.length ?? 0) > 6 || isAudit;
 
   return (
-    <WaggleStack gap="lg">
+    <BumbleCDStack gap="lg">
       <PageHeader
         eyebrow={panelEyebrow(base)}
         title={data?.title ?? 'Management'}
         actions={data?.links.length ? (
-          <WaggleGroup>
+          <BumbleCDGroup>
             {data.links.slice(0, 3).map((item) => (
-              <WaggleButton key={item.href} component={Link} to={item.href} variant="default">{item.label}</WaggleButton>
+              <BumbleCDButton key={item.href} component={Link} to={item.href} variant="default">{item.label}</BumbleCDButton>
             ))}
-          </WaggleGroup>
+          </BumbleCDGroup>
         ) : undefined}
       />
 
@@ -897,21 +897,21 @@ export function ManagementPanel({ bootstrap }: { bootstrap: Bootstrap }) {
             ? <UnavailableState />
             : <ErrorState title="This management page could not load" description={problem} onRetry={reload} />
       )}
-      {problem && data && <WaggleAlert color="red">{problem}</WaggleAlert>}
+      {problem && data && <BumbleCDAlert color="red">{problem}</BumbleCDAlert>}
       {!data && !problem && <LoadingState label="Loading management page" rows={3} />}
 
       {data?.note && (
-        <WaggleAlert color={isDelete ? 'red' : 'blue'}>
+        <BumbleCDAlert color={isDelete ? 'red' : 'blue'}>
           {data.note}
-        </WaggleAlert>
+        </BumbleCDAlert>
       )}
       {data?.secret && <SecretBox value={data.secret} />}
 
       {(data?.action || data?.secondary_action) && (
-        <WaggleGroup>
+        <BumbleCDGroup>
           {data?.action && actionButton(data.action)}
           {data?.secondary_action && actionButton(data.secondary_action)}
-        </WaggleGroup>
+        </BumbleCDGroup>
       )}
 
       {data && data.rows.length === 0 && data.sections.length === 0 && !data.note && !data.secret && (
@@ -941,7 +941,7 @@ export function ManagementPanel({ bootstrap }: { bootstrap: Bootstrap }) {
       {data?.delete_domain && (
         <section className="wg-card wg-card--danger">
           <h2 className="wg-card-title">Danger zone</h2>
-          <WaggleText size="sm">Deleting this domain removes its edge proxy route on the next reconciliation.</WaggleText>
+          <BumbleCDText size="sm">Deleting this domain removes its edge proxy route on the next reconciliation.</BumbleCDText>
           <div>{actionButton({ label: 'Delete domain', fields: { action: 'delete' } })}</div>
         </section>
       )}
@@ -976,9 +976,9 @@ export function ManagementPanel({ bootstrap }: { bootstrap: Bootstrap }) {
               title="No matching entries"
               description="No entries match the current filter."
               actions={
-                <WaggleButton variant="default" onClick={() => { setFilter(''); setAuditCat('all'); }}>
+                <BumbleCDButton variant="default" onClick={() => { setFilter(''); setAuditCat('all'); }}>
                   Clear filter
-                </WaggleButton>
+                </BumbleCDButton>
               }
             />
           ) : isAudit ? (
@@ -1024,7 +1024,7 @@ export function ManagementPanel({ bootstrap }: { bootstrap: Bootstrap }) {
                       <td><span className="wg-list-title">{row.title}</span></td>
                       <td><StatusBadge state={row.detail === 'Owner' ? 'ready' : 'active'} label={row.detail} /></td>
                       <td className="wg-numeric">
-                        {row.actions && <WaggleGroup gap="xs" justify="flex-end">{row.actions.map(actionButton)}</WaggleGroup>}
+                        {row.actions && <BumbleCDGroup gap="xs" justify="flex-end">{row.actions.map(actionButton)}</BumbleCDGroup>}
                       </td>
                     </tr>
                   ))}
@@ -1039,7 +1039,7 @@ export function ManagementPanel({ bootstrap }: { bootstrap: Bootstrap }) {
                   title={row.title}
                   href={row.href}
                   detail={row.detail}
-                  trailing={row.actions && <WaggleGroup gap="xs">{row.actions.map(actionButton)}</WaggleGroup>}
+                  trailing={row.actions && <BumbleCDGroup gap="xs">{row.actions.map(actionButton)}</BumbleCDGroup>}
                 />
               ))}
             </div>
@@ -1077,6 +1077,6 @@ export function ManagementPanel({ bootstrap }: { bootstrap: Bootstrap }) {
           busy={busy}
         />
       )}
-    </WaggleStack>
+    </BumbleCDStack>
   );
 }

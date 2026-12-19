@@ -16,14 +16,8 @@ test "$(docker info --format '{{.Swarm.NodeID}}')" = "$node"
 test "$(docker info --format '{{.CgroupDriver}} {{.CgroupVersion}}')" = 'systemd 2' ||
     { echo 'Node memory limits require Docker with the systemd cgroup v2 driver.' >&2; exit 1; }
 
-slice=wagglecontainers.slice
-unit="/etc/systemd/system/$slice"
+slice=bumblecdcontainers.slice
 daemon=/etc/docker/daemon.json
-
-if [ ! -f "$unit" ]; then
-    printf '[Unit]\nDescription=Memory limit for Docker containers\n\n[Slice]\nMemoryAccounting=yes\n' >"$unit"
-    systemctl daemon-reload
-fi
 
 parent=
 if [ -f "$daemon" ]; then
@@ -32,6 +26,12 @@ if [ -f "$daemon" ]; then
     else
         parent="$(python3 -c 'import json, sys; print(json.load(sys.stdin).get("cgroup-parent", ""))' <"$daemon")"
     fi
+fi
+if [ "$parent" = wagglecontainers.slice ]; then slice="$parent"; fi
+unit="/etc/systemd/system/$slice"
+if [ ! -f "$unit" ]; then
+    printf '[Unit]\nDescription=Memory limit for Docker containers\n\n[Slice]\nMemoryAccounting=yes\n' >"$unit"
+    systemctl daemon-reload
 fi
 if [ "$parent" != "$slice" ]; then
     if [ -n "$parent" ]; then
@@ -43,7 +43,7 @@ if [ "$parent" != "$slice" ]; then
         echo 'Drain this node and stop any remaining Docker containers before enabling its first memory limit.' >&2
         exit 1
     fi
-    work="$(mktemp -d /etc/docker/.waggle-memory.XXXXXX)"
+    work="$(mktemp -d /etc/docker/.bumblecd-memory.XXXXXX)"
     trap 'rm -f -- "$work/previous" "$work/next"; rmdir "$work"' EXIT
     if [ -f "$daemon" ]; then cp -p "$daemon" "$work/previous"; fi
     if [ ! -f "$work/previous" ]; then

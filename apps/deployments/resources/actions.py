@@ -120,7 +120,7 @@ def actions(app, user):
         add("inspect", "Buckets", "Bucket details", "bucket")
         add("create_bucket", "Buckets", "Create bucket", "bucket", "add_bucket")
         add("delete_bucket", "Buckets", "Delete empty bucket", "bucket", "delete_bucket", True)
-        add("backup", "Buckets", "Use for Waggle backups", "bucket", "accounts")
+        add("backup", "Buckets", "Use for BumbleCD backups", "bucket", "accounts")
         add("objects", "Object browser", "Browse", "bucket prefix", "download")
         add("upload", "Object browser", "Upload", "bucket prefix file", "upload")
         for op in ("start", "part", "finish", "cancel"):

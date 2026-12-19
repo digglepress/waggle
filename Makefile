@@ -1,4 +1,4 @@
-# Waggle Makefile
+# BumbleCD Makefile
 # ===============
 # Django control plane + Huey worker for Docker Swarm.
 # Run `make` or `make help` to list every target.
@@ -18,9 +18,9 @@ export DJANGO_SETTINGS_MODULE
 TEST_APP ?= tests
 LINT_PATHS ?= apps config orchestrator provisioning tests manage.py
 ARGS ?=
-IMAGE ?= waggle:dev
+IMAGE ?= bumblecd:dev
 COMPOSE ?= docker compose -f deploy/docker-compose.yml
-BACKUP_FILE ?= backup/waggle-$(shell date +%Y%m%d-%H%M%S).sqlite3
+BACKUP_FILE ?= backup/bumblecd-$(shell date +%Y%m%d-%H%M%S).sqlite3
 RESTORE_FROM ?=
 RESTORE_DIR ?=
 
@@ -64,7 +64,7 @@ run: ## Start the Django development server on 127.0.0.1:8000
 	$(MANAGE) runserver
 
 run-inline: ## Start Django with Huey tasks running inline (no worker process)
-	WAGGLE_HUEY_IMMEDIATE=1 $(MANAGE) runserver
+	BUMBLECD_HUEY_IMMEDIATE=1 $(MANAGE) runserver
 
 worker: ## Start the Huey consumer (bootstrap and deployment tasks)
 	$(HUEY_CONSUMER) config.worker.huey -w 2 -k thread
@@ -84,7 +84,7 @@ collectstatic: ## Collect static files for production
 sync-cluster: ## Reconcile servers in the database with the Docker Swarm
 	$(MANAGE) sync_cluster
 
-adopt-workers: ## Adopt existing Swarm worker nodes into Waggle
+adopt-workers: ## Adopt existing Swarm worker nodes into BumbleCD
 	$(MANAGE) adopt_workers
 
 # ==============================================================================
@@ -94,7 +94,7 @@ adopt-workers: ## Adopt existing Swarm worker nodes into Waggle
 migrate: ## Apply database migrations
 	$(MANAGE) migrate
 
-migrations: ## Generate new migrations for Waggle apps
+migrations: ## Generate new migrations for BumbleCD apps
 	$(MANAGE) makemigrations
 
 check-migrations: ## Fail if model changes have no committed migration
@@ -103,7 +103,7 @@ check-migrations: ## Fail if model changes have no committed migration
 superuser: ## Create a Django superuser interactively
 	$(MANAGE) createsuperuser
 
-create-admin: ## Create the Waggle admin with a generated one-time password
+create-admin: ## Create the BumbleCD admin with a generated one-time password
 	$(MANAGE) create_admin --generate
 
 create-api-token: ## Issue/list/revoke API tokens: make create-api-token ARGS="--name ci --scope deploy"
@@ -145,7 +145,7 @@ audit: ## Audit pinned runtime dependencies (requires pip-audit)
 	$(PYTHON) -m pip_audit --requirement requirements.lock
 
 check-prod: ## Verify production settings reject an insecure configuration
-	@if env -u WAGGLE_SECRET_KEY -u WAGGLE_ALLOWED_HOSTS \
+	@if env -u BUMBLECD_SECRET_KEY -u BUMBLECD_ALLOWED_HOSTS \
 		DJANGO_SETTINGS_MODULE=config.settings.prod $(MANAGE) check >/dev/null 2>&1; then \
 		echo "error: prod settings accepted an insecure configuration" >&2; \
 		exit 1; \
@@ -153,8 +153,8 @@ check-prod: ## Verify production settings reject an insecure configuration
 	@echo "prod settings fail closed without a secret key and allowed hosts."
 
 check-deploy: ## Run Django deployment checks with production settings
-	WAGGLE_SECRET_KEY="$${WAGGLE_SECRET_KEY:-make-only-secret-key-that-is-at-least-32-chars}" \
-	WAGGLE_ALLOWED_HOSTS="$${WAGGLE_ALLOWED_HOSTS:-waggle.example.org}" \
+	BUMBLECD_SECRET_KEY="$${BUMBLECD_SECRET_KEY:-make-only-secret-key-that-is-at-least-32-chars}" \
+	BUMBLECD_ALLOWED_HOSTS="$${BUMBLECD_ALLOWED_HOSTS:-bumblecd.example.org}" \
 	DJANGO_SETTINGS_MODULE=config.settings.prod $(MANAGE) check --deploy
 
 test: ## Run the test suite (override with TEST_APP=path.to.tests)
@@ -167,7 +167,7 @@ ci: lint scripts-check check check-prod check-deploy check-migrations test ## Ru
 # Docker image and deployment
 # ==============================================================================
 
-image: ## Build the Waggle container image (override with IMAGE=repo:tag)
+image: ## Build the BumbleCD container image (override with IMAGE=repo:tag)
 	docker build -f deploy/Dockerfile -t $(IMAGE) .
 
 up: ## Start the control plane with docker compose (needs deploy/.env)

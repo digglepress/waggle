@@ -13,7 +13,7 @@ from apps.core.models import DeploymentPolicy
 from apps.core.orchestration import get_orchestrator
 from apps.deployments import shared
 from apps.deployments.build_logs import run_build
-from apps.deployments.database_templates import DATABASE_TEMPLATES
+from apps.deployments.database_templates import DATABASE_TEMPLATES, managed_environment
 from apps.deployments.docker_settings import relative_path
 from apps.deployments.domains import (
     DomainError,
@@ -92,7 +92,7 @@ def build_image(deployment, connection=None):
     name = f"{destination}/{service_name(deployment.application)}"
     context = f"{source['repository']}#{source['revision']}"
     log_path = deployment_log_path(deployment.pk)
-    with tempfile.TemporaryDirectory(prefix="waggle-build-") as temp:
+    with tempfile.TemporaryDirectory(prefix="bumblecd-build-") as temp:
         metadata = Path(temp) / "metadata.json"
         command = [
             "docker", "buildx", "build", "--progress=plain", "--push",
@@ -123,7 +123,7 @@ def build_image(deployment, connection=None):
         else:
             for index, git_source in enumerate(git_sources):
                 if git_source.credential:
-                    key = "WAGGLE_GIT_AUTH_TOKEN" if index == 0 else f"WAGGLE_GIT_AUTH_TOKEN_{index}"
+                    key = "BUMBLECD_GIT_AUTH_TOKEN" if index == 0 else f"BUMBLECD_GIT_AUTH_TOKEN_{index}"
                     if build_env is None:
                         build_env = dict(os.environ)
                     build_env[key] = git_source.credential
@@ -174,20 +174,22 @@ def make_spec(deployment, image, registry_auth=None):
         raise DeploymentError("Retain the original service data volume.")
     arguments = values.get("container_command") or None
     mounts = tuple(_service_mount(name, volume) for volume in values.get("volumes", []))
+    environment = values["environment"]
     if database:
+        environment = managed_environment(environment)
         if not database_storage_valid(name, database.data_path, mounts):
             raise DeploymentError("The database requires its original writable data volume.")
-        password = values["environment"].get(database.password_key)
+        password = environment.get(database.password_key)
         if not password:
             raise DeploymentError("Set the database authentication password before deploying.")
         if database.arguments:
             arguments = (*database.arguments, "--requirepass", password)
     network = values.get("network", settings.PROXY_NETWORK)
-    labels = {"waggle.managed": "true", "waggle.app-id": str(app.pk)}
+    labels = {"bumblecd.managed": "true", "bumblecd.app-id": str(app.pk)}
     if network != settings.PROXY_NETWORK:
-        labels["waggle.environment-network"] = network
+        labels["bumblecd.environment-network"] = network
     if deployment.pk:
-        labels["waggle.deployment-id"] = str(deployment.pk)
+        labels["bumblecd.deployment-id"] = str(deployment.pk)
     domains = [] if database else requested_domains(values)
     if domains:
         options = values.get("domain_options", {})
@@ -206,10 +208,10 @@ def make_spec(deployment, image, registry_auth=None):
         labels.update({
             "traefik.enable": "true",
             "traefik.swarm.network": network,
-            "waggle.domains": ",".join(domains),
+            "bumblecd.domains": ",".join(domains),
         })
         if options:
-            labels["waggle.domain-options"] = json.dumps(options, sort_keys=True)
+            labels["bumblecd.domain-options"] = json.dumps(options, sort_keys=True)
         for index, ((port, path), hosts) in enumerate(routes.items()):
             route_name = f"{name}-{index}" if index else name
             router = f"traefik.http.routers.{route_name}"
@@ -237,7 +239,7 @@ def make_spec(deployment, image, registry_auth=None):
     health = None if controlled else values.get("healthcheck")
     spec = ServiceSpec(
         global_mode=values.get("global_mode", False),
-        name=name, image=image, replicas=1 if managed else values["replicas"], env=values["environment"],
+        name=name, image=image, replicas=1 if managed else values["replicas"], env=environment,
         command=values.get("container_entrypoint") or None,
         args=arguments,
         working_dir=values.get("container_workdir") or None,
@@ -245,7 +247,10 @@ def make_spec(deployment, image, registry_auth=None):
         init=values.get("container_init", False),
         labels=labels, networks=(network,),
         network_aliases={network: (discovery_alias(app.slug),)} if network != settings.PROXY_NETWORK else {},
-        container_labels={"waggle.managed": "true"},
+        container_labels={
+            "bumblecd.managed": "true",
+            **({"waggle.managed": "true"} if settings.INSTALLATION_NAMESPACE == "waggle" else {}),
+        },
         secrets=(),
         resources=Resources(
             cpus=cpu / 1000 if cpu else None, memory_mb=values.get("memory_mb"),
@@ -327,11 +332,11 @@ def deploy(deployment, *, resolved_image=None, on_converge=None, on_progress=Non
         except DomainError as exc:
             raise DeploymentError(str(exc)) from exc
     if not edge_available(orchestrator, spec):
-        raise DeploymentError("Refresh the Waggle worker and Traefik edge to enable per-replica traffic checks.")
+        raise DeploymentError("Refresh the BumbleCD worker and Traefik edge to enable per-replica traffic checks.")
     existing = owned_service(orchestrator, deployment.application)
     if create_only and existing:
         raise DeploymentError("The service reappeared while recovering.")
-    if network := spec.labels.get("waggle.environment-network"):
+    if network := spec.labels.get("bumblecd.environment-network"):
         orchestrator.ensure_environment_network(network, routed=bool(domains))
     else:
         orchestrator.ensure_network(settings.PROXY_NETWORK)
@@ -344,7 +349,7 @@ def deploy(deployment, *, resolved_image=None, on_converge=None, on_progress=Non
     if deployment.application.template_key == "garage":
         secret = spec.secrets[0].name
         if not orchestrator.has_secret(secret):
-            orchestrator.create_secret(secret, garage_config(values["environment"]).encode(), labels={"waggle.app-id":str(deployment.application_id)})
+            orchestrator.create_secret(secret, garage_config(values["environment"]).encode(), labels={"bumblecd.app-id":str(deployment.application_id)})
     if existing:
         if (existing.mode == "global") != spec.global_mode:
             raise DeploymentError("Swarm cannot change workload mode in place.")
@@ -443,7 +448,7 @@ def _build_destination(source, registry):
         raise DeploymentError("Choose a build registry in this service’s configuration before deploying.")
     try:
         host = registry_host(host)
-        if image_host(f"{host}/waggle") != host:
+        if image_host(f"{host}/bumblecd") != host:
             raise ValueError("Use a fully qualified registry hostname or include a port.")
         namespace = ""
         if registry:
@@ -499,13 +504,13 @@ def _deployment_connection(deployment):
 
 def owned_service(orchestrator, app):
     service = orchestrator.get_service(service_name(app))
-    if service and service.labels.get("waggle.app-id") != str(app.pk):
+    if service and service.labels.get("bumblecd.app-id") != str(app.pk):
         raise OrchestratorError("A service with this name exists and is not owned by this app.")
     return service
 
 
 def _applied_job(app, labels):
-    pk = labels.get("waggle.deployment-id", "")
+    pk = labels.get("bumblecd.deployment-id", "")
     if pk.isdecimal() and len(pk) <= 18:
         return app.deployments.filter(pk=pk, state=Deployment.State.SUBMITTED).first()
     return None

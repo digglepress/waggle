@@ -143,7 +143,7 @@ def prepare(engine, row, name):
         auth = services._built_image_auth(values, image)
     spec = services.make_spec(job, image, auth)
     shared.ensure_files(engine, values)
-    labels = {"waggle.preview": str(row.pk), "traefik.enable": "false"}
+    labels = {"bumblecd.preview": str(row.pk), "traefik.enable": "false"}
     engine.create_service(replace(spec, name=name, network_aliases={}, labels=labels))
     job.image = image
     job.save(update_fields=["image"])
@@ -156,7 +156,7 @@ def finish(engine, row, name, message):
             # Let the edge consume the route withdrawal before removing the backend.
             time.sleep(3)
     preview = engine.get_service(name)
-    if preview and preview.labels.get("waggle.preview") == str(row.pk):
+    if preview and preview.labels.get("bumblecd.preview") == str(row.pk):
         engine.remove_service(preview.id)
     promoted = Deployment.objects.filter(pk=row.candidate_id, state="submitted").exists()
     with transaction.atomic():
@@ -193,7 +193,7 @@ def evaluate(row, engine, name):
     stable = services.owned_service(engine, app)
     if (
         not stable
-        or stable.labels.get("waggle.deployment-id") != str(row.baseline_id)
+        or stable.labels.get("bumblecd.deployment-id") != str(row.baseline_id)
         or not stable.is_converged
         or not stable.replicas_running
     ):
@@ -204,7 +204,7 @@ def evaluate(row, engine, name):
         prepare(engine, row, name)
         Rollout.objects.filter(pk=row.pk, state="pending").update(state="checking")
         return
-    if not candidate or candidate.labels.get("waggle.preview") != str(row.pk):
+    if not candidate or candidate.labels.get("bumblecd.preview") != str(row.pk):
         raise PolicyError("Candidate missing or ownership changed.")
     values = job.spec
     checks = values.get("probes") or probes.validate_probes(

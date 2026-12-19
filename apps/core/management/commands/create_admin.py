@@ -1,40 +1,40 @@
-"""Create or update the Waggle administrator.
+"""Create or update the BumbleCD administrator.
 
 Used by ``deploy/install.sh`` so a fresh install has a way in without an
 interactive TTY. Safe to run repeatedly:
 
-    WAGGLE_ADMIN_USER=admin WAGGLE_ADMIN_PASSWORD=... python manage.py create_admin
+    BUMBLECD_ADMIN_USER=admin BUMBLECD_ADMIN_PASSWORD=... python manage.py create_admin
 """
 
 from __future__ import annotations
 
-import os
 import secrets
 
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
 
 from apps.core.access import ensure_owner_access
+from config.environment import setting
 
 
 class Command(BaseCommand):
-    help = "Create or update the admin user from WAGGLE_ADMIN_* environment variables."
+    help = "Create or update the admin user from BUMBLECD_ADMIN_* environment variables."
 
     def add_arguments(self, parser):
         parser.add_argument(
             "--username",
-            default=os.environ.get("WAGGLE_ADMIN_USER", "admin"),
-            help="Defaults to WAGGLE_ADMIN_USER or 'admin'.",
+            default=setting("BUMBLECD_ADMIN_USER", "admin"),
+            help="Defaults to BUMBLECD_ADMIN_USER or 'admin'.",
         )
         parser.add_argument(
             "--password",
-            default=os.environ.get("WAGGLE_ADMIN_PASSWORD"),
-            help="Defaults to WAGGLE_ADMIN_PASSWORD. Required.",
+            default=setting("BUMBLECD_ADMIN_PASSWORD"),
+            help="Defaults to BUMBLECD_ADMIN_PASSWORD. Required.",
         )
         parser.add_argument(
             "--email",
-            default=os.environ.get("WAGGLE_ADMIN_EMAIL", ""),
-            help="Defaults to WAGGLE_ADMIN_EMAIL.",
+            default=setting("BUMBLECD_ADMIN_EMAIL", ""),
+            help="Defaults to BUMBLECD_ADMIN_EMAIL.",
         )
         parser.add_argument(
             "--generate", action="store_true",
@@ -54,7 +54,7 @@ class Command(BaseCommand):
 
         if not password:
             raise CommandError(
-                "No password given. Set WAGGLE_ADMIN_PASSWORD or pass --password."
+                "No password given. Set BUMBLECD_ADMIN_PASSWORD or pass --password."
             )
         if len(password) < 8:
             raise CommandError("The admin password must be at least 8 characters.")

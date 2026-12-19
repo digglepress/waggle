@@ -30,9 +30,9 @@ class MetricsTests(TestCase):
         Server.objects.create(name="some-private-node", address="192.0.2.1", status="ready")
         response = self.client.get(reverse("core:metrics"),
                                    headers={"Authorization": "Bearer metrics-test-token"})
-        self.assertContains(response, "waggle_applications 1")
-        self.assertContains(response, 'waggle_deployments{state="queued"} 1')
-        self.assertContains(response, 'waggle_servers{state="ready"} 1')
+        self.assertContains(response, "bumblecd_applications 1")
+        self.assertContains(response, 'bumblecd_deployments{state="queued"} 1')
+        self.assertContains(response, 'bumblecd_servers{state="ready"} 1')
         self.assertNotContains(response, "some-private-")
         self.assertIn("no-store", response["Cache-Control"])
 

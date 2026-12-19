@@ -15,15 +15,15 @@ compose() { docker compose --env-file .env -f docker-compose.yml "$@"; }
 
 exec 9>>.env.upgrade.lock
 flock -n 9
-grep -Fqx '# Managed Caddy configuration for the Waggle control plane and deployed services.' /etc/caddy/Caddyfile
-[[ "$(read_env WAGGLE_CADDY_EDGE)" = 1 ]]
+grep -Fqx '# Managed Caddy configuration for the BumbleCD control plane and deployed services.' /etc/caddy/Caddyfile
+[[ "$(read_env BUMBLECD_CADDY_EDGE)" = 1 ]]
 
-port="$(read_env WAGGLE_HTTP_PORT)"
+port="$(read_env BUMBLECD_HTTP_PORT)"
 port="${port##*:}"
 [[ "$port" =~ ^[0-9]{1,5}$ ]] && (( 10#$port >= 1 && 10#$port <= 65535 ))
-public_ip="$(read_env WAGGLE_PUBLIC_IP)"
+public_ip="$(read_env BUMBLECD_PUBLIC_IP)"
 [[ "$public_ip" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || public_ip=""
-ssl_redirect="$(read_env WAGGLE_SSL_REDIRECT)"
+ssl_redirect="$(read_env BUMBLECD_SSL_REDIRECT)"
 [[ "$ssl_redirect" =~ ^[01]$ ]] || ssl_redirect=1
 host_ip=127.0.0.1
 if [ "$public" = 1 ]; then
@@ -36,11 +36,11 @@ work="$(mktemp -d)"
 trap 'rm -f -- "$work/env" "$work/caddy" "$work/env.next" "$work/caddy.next"; rmdir "$work"' EXIT
 cp -p .env "$work/env"
 cp -p /etc/caddy/Caddyfile "$work/caddy"
-awk '!/^WAGGLE_(DOMAIN|PUBLIC|ALLOWED_HOSTS|CSRF_TRUSTED_ORIGINS|HTTP_PORT|WEB_MEMORY|SSL_REDIRECT)=/' .env >"$work/env.next"
-printf '%s\n' "WAGGLE_DOMAIN=$domain" "WAGGLE_PUBLIC=$public" "WAGGLE_ALLOWED_HOSTS=$allowed" \
-    "WAGGLE_CSRF_TRUSTED_ORIGINS=https://$domain" "WAGGLE_HTTP_PORT=$host_ip:$port" \
-    "WAGGLE_WEB_MEMORY=${memory}m" "WAGGLE_SSL_REDIRECT=$ssl_redirect" >>"$work/env.next"
-sed -e "s/waggle\.example\.org/$domain/g" -e "s/127\.0\.0\.1:8000/127.0.0.1:$port/g" \
+awk '!/^BUMBLECD_(DOMAIN|PUBLIC|ALLOWED_HOSTS|CSRF_TRUSTED_ORIGINS|HTTP_PORT|WEB_MEMORY|SSL_REDIRECT)=/' .env >"$work/env.next"
+printf '%s\n' "BUMBLECD_DOMAIN=$domain" "BUMBLECD_PUBLIC=$public" "BUMBLECD_ALLOWED_HOSTS=$allowed" \
+    "BUMBLECD_CSRF_TRUSTED_ORIGINS=https://$domain" "BUMBLECD_HTTP_PORT=$host_ip:$port" \
+    "BUMBLECD_WEB_MEMORY=${memory}m" "BUMBLECD_SSL_REDIRECT=$ssl_redirect" >>"$work/env.next"
+sed -e "s/bumblecd\.example\.org/$domain/g" -e "s/127\.0\.0\.1:8000/127.0.0.1:$port/g" \
     Caddyfile.example >"$work/caddy.next"
 caddy validate --config "$work/caddy.next" --adapter caddyfile
 

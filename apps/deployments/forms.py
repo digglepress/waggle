@@ -48,7 +48,7 @@ HEALTH_LABELS = {
 }
 HEALTH_HELP = {"healthcheck": "Container shell command. Exit code 0 means healthy."}
 HEALTH_HELP.update({
-    "health_interval": "How often Waggle runs the health check, in seconds.",
+    "health_interval": "How often BumbleCD runs the health check, in seconds.",
     "health_timeout": "Time allowed for each check to finish.",
     "health_start_period": "Grace period after startup before health failures count.",
     "health_retries": "Failures in a row before marking a replica unhealthy.",
@@ -205,7 +205,7 @@ class BackupStorageForm(StyledForm, forms.ModelForm):
         }
         help_texts = {
             "endpoint": "Leave blank for Amazon S3, or enter an S3-compatible endpoint URL.",
-            "bucket": "The bucket where Waggle writes backup archives.",
+            "bucket": "The bucket where BumbleCD writes backup archives.",
             "region": "S3 region, such as us-east-1.",
             "prefix": "Optional folder-like prefix for backup object keys.",
             "access_key_id": "The access key used only for this backup destination.",
@@ -292,7 +292,7 @@ class ApplicationForm(StyledForm, HealthcheckFields, forms.ModelForm):
             "image": "Image reference such as nginx:1.27 or ghcr.io/org/api:latest.",
             "repository": "HTTPS Git URL ending in .git.",
             "revision": "Use HEAD for the latest commit or a 40-character SHA.",
-            "git_branch": "Branch to build. Waggle resolves it to the latest commit.",
+            "git_branch": "Branch to build. BumbleCD resolves it to the latest commit.",
             "build_registry": "Registry for the built image.",
             "port": "Container port that receives routed traffic.",
             "replicas": "Number of identical container replicas to keep running.",

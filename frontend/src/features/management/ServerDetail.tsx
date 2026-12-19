@@ -7,8 +7,8 @@ import { useResource } from '@/lib/api/client';
 import type { Bootstrap } from '@/lib/api/contracts';
 import {
   ConfirmDialog, ConsoleView, ErrorState, Fact, KeyValue, LoadingState, PageHeader,
-  PhaseStepper, Section, StatusBadge, WaggleAlert, WaggleButton, WaggleCard, WaggleGroup,
-  WaggleStack, WaggleText, WaggleTextInput, type PhaseStep,
+  PhaseStepper, Section, StatusBadge, BumbleCDAlert, BumbleCDButton, BumbleCDCard, BumbleCDGroup,
+  BumbleCDStack, BumbleCDText, BumbleCDTextInput, type PhaseStep,
 } from '@/ui';
 
 const schema = z.object({
@@ -54,20 +54,20 @@ export function ServerDetail({ bootstrap }: { bootstrap: Bootstrap }) {
     return (
       <form method="post" action={base + 'action/'}>
         <input type="hidden" name="csrfmiddlewaretoken" value={bootstrap.csrf} />
-        <WaggleButton type="submit" name="action" value={value} variant="default">
+        <BumbleCDButton type="submit" name="action" value={value} variant="default">
           {title}
-        </WaggleButton>
+        </BumbleCDButton>
       </form>
     );
   }
 
   return (
-    <WaggleStack gap="lg">
+    <BumbleCDStack gap="lg">
       <PageHeader
         eyebrow="Infrastructure / Server"
         title={data?.name ?? 'Server'}
         description={data?.address}
-        actions={<WaggleButton component={Link} to="/servers/" variant="default">All servers</WaggleButton>}
+        actions={<BumbleCDButton component={Link} to="/servers/" variant="default">All servers</BumbleCDButton>}
         meta={data && (
           <>
             <StatusBadge state={data.status} />
@@ -77,7 +77,7 @@ export function ServerDetail({ bootstrap }: { bootstrap: Bootstrap }) {
         )}
       />
 
-      {(data?.error || (error && data)) && <WaggleAlert color="red">{data?.error || error?.message}</WaggleAlert>}
+      {(data?.error || (error && data)) && <BumbleCDAlert color="red">{data?.error || error?.message}</BumbleCDAlert>}
       {!data && !error && <LoadingState label="Loading server" rows={2} />}
       {error && !data && (
         <ErrorState
@@ -91,7 +91,7 @@ export function ServerDetail({ bootstrap }: { bootstrap: Bootstrap }) {
         <>
           <div className="wg-sidebar-grid">
             <Section title="Host details">
-              <WaggleCard>
+              <BumbleCDCard>
                 <KeyValue columns={2}>
                   <Fact label="Hostname"><code>{data.address}</code></Fact>
                   <Fact label="Swarm role">{data.role}</Fact>
@@ -100,28 +100,28 @@ export function ServerDetail({ bootstrap }: { bootstrap: Bootstrap }) {
                     <span className="wg-mono">{data.memory_limit ? `${data.memory_limit} MiB` : 'Not limited'}</span>
                   </Fact>
                 </KeyValue>
-                <WaggleGroup>
+                <BumbleCDGroup>
                   {action('refresh', 'Refresh from Swarm')}
                   {data.can_bootstrap && !data.busy && action('bootstrap', 'Run bootstrap')}
                   {data.status === 'ready' && data.availability === 'active' && action('drain', 'Drain')}
                   {data.availability === 'drain' && action('activate', 'Activate')}
-                </WaggleGroup>
+                </BumbleCDGroup>
                 {bootstrap.owner && data.has_node && (
                   <form method="post" action={base + 'memory/'} className="wg-detail-limit-form">
                     <input type="hidden" name="csrfmiddlewaretoken" value={bootstrap.csrf} />
-                    <WaggleGroup align="end">
-                      <WaggleTextInput
+                    <BumbleCDGroup align="end">
+                      <BumbleCDTextInput
                         name="limit"
                         label="Docker memory limit (MiB)"
                         type="number"
                         min={128}
                         defaultValue={data.memory_limit ?? undefined}
                       />
-                      <WaggleButton type="submit" variant="default">Save limit</WaggleButton>
-                    </WaggleGroup>
+                      <BumbleCDButton type="submit" variant="default">Save limit</BumbleCDButton>
+                    </BumbleCDGroup>
                   </form>
                 )}
-              </WaggleCard>
+              </BumbleCDCard>
             </Section>
 
             {data.can_label && data.has_node && <NodeLabels key={bootstrap.id} path={'servers/' + bootstrap.id + '/labels/'} csrf={bootstrap.csrf} />}
@@ -130,13 +130,13 @@ export function ServerDetail({ bootstrap }: { bootstrap: Bootstrap }) {
               <Section title="Removal">
                 <section className="wg-card wg-card--danger">
                   <h3 className="wg-card-title">Danger zone</h3>
-                  <WaggleText size="sm">
+                  <BumbleCDText size="sm">
                     Removing {data.name} detaches it from Swarm membership and discards its bootstrap log.
-                  </WaggleText>
+                  </BumbleCDText>
                   <div>
-                    <WaggleButton variant="default" color="red" onClick={() => setRemove(true)}>
+                    <BumbleCDButton variant="default" color="red" onClick={() => setRemove(true)}>
                       Remove server
-                    </WaggleButton>
+                    </BumbleCDButton>
                   </div>
                 </section>
               </Section>
@@ -184,6 +184,6 @@ export function ServerDetail({ bootstrap }: { bootstrap: Bootstrap }) {
         }
         confirmLabel="Remove server"
       />
-    </WaggleStack>
+    </BumbleCDStack>
   );
 }

@@ -6,8 +6,8 @@ import { z } from 'zod';
 import { request, useResource } from '@/lib/api/client';
 import type { Bootstrap } from '@/lib/api/contracts';
 import {
-  ConsoleView, EmptyState, ErrorState, LoadingState, PageHeader, ResourceRow, WaggleAlert,
-  WaggleButton, WaggleCard, WaggleGroup, WaggleNativeSelect, WaggleStack, WaggleTextInput,
+  ConsoleView, EmptyState, ErrorState, LoadingState, PageHeader, ResourceRow, BumbleCDAlert,
+  BumbleCDButton, BumbleCDCard, BumbleCDGroup, BumbleCDNativeSelect, BumbleCDStack, BumbleCDTextInput,
 } from '@/ui';
 
 const access = z.object({
@@ -74,7 +74,7 @@ export function ContainerAccess({ bootstrap }: { bootstrap: Bootstrap }) {
   }
 
   const replicaSelect = data && (
-    <WaggleNativeSelect
+    <BumbleCDNativeSelect
       label="Replica"
       value={task}
       disabled={busy}
@@ -92,15 +92,15 @@ export function ContainerAccess({ bootstrap }: { bootstrap: Bootstrap }) {
   );
 
   return (
-    <WaggleStack gap="lg">
+    <BumbleCDStack gap="lg">
       <PageHeader
         eyebrow="Service / Container"
         title={files ? 'Container files' : 'Terminal'}
         subtitle={data?.name}
-        actions={<WaggleButton component={Link} to={'/apps/' + bootstrap.id + '/'} variant="default">Service overview</WaggleButton>}
+        actions={<BumbleCDButton component={Link} to={'/apps/' + bootstrap.id + '/'} variant="default">Service overview</BumbleCDButton>}
       />
 
-      {(problem || data?.error) && <WaggleAlert color="red">{problem || data?.error}</WaggleAlert>}
+      {(problem || data?.error) && <BumbleCDAlert color="red">{problem || data?.error}</BumbleCDAlert>}
       {error && (
         <ErrorState title="Container access could not load" description={error.message} onRetry={reload} />
       )}
@@ -116,10 +116,10 @@ export function ContainerAccess({ bootstrap }: { bootstrap: Bootstrap }) {
       )}
 
       {!!data?.replicas.length && !files && (
-        <WaggleStack gap="md">
-          <WaggleCard>
+        <BumbleCDStack gap="md">
+          <BumbleCDCard>
             <div className="wg-replica-select">{replicaSelect}</div>
-          </WaggleCard>
+          </BumbleCDCard>
 
           <ConsoleView
             title="Interactive shell"
@@ -154,7 +154,7 @@ export function ContainerAccess({ bootstrap }: { bootstrap: Bootstrap }) {
                   autoComplete="off"
                   spellCheck={false}
                 />
-                <WaggleButton
+                <BumbleCDButton
                   type="submit"
                   size="xs"
                   loading={busy}
@@ -162,21 +162,21 @@ export function ContainerAccess({ bootstrap }: { bootstrap: Bootstrap }) {
                   leftSection={<Play size={12} strokeWidth={1.75} />}
                 >
                   Run command
-                </WaggleButton>
+                </BumbleCDButton>
               </form>
             }
           />
-        </WaggleStack>
+        </BumbleCDStack>
       )}
 
       {!!data?.replicas.length && files && (
-        <WaggleStack gap="md">
-          <WaggleCard>
+        <BumbleCDStack gap="md">
+          <BumbleCDCard>
             <form onSubmit={(event) => { event.preventDefault(); void submit(); }}>
-              <WaggleGroup align="end" wrap="wrap">
+              <BumbleCDGroup align="end" wrap="wrap">
                 <div className="wg-terminal-replica">{replicaSelect}</div>
                 <div className="wg-terminal-path">
-                  <WaggleTextInput
+                  <BumbleCDTextInput
                     label="Container path"
                     value={value}
                     maxLength={1024}
@@ -186,23 +186,23 @@ export function ContainerAccess({ bootstrap }: { bootstrap: Bootstrap }) {
                     styles={{ input: { fontFamily: 'var(--wg-font-mono)', fontSize: '12px' } }}
                   />
                 </div>
-                <WaggleButton type="submit" loading={busy} disabled={busy}>Browse</WaggleButton>
+                <BumbleCDButton type="submit" loading={busy} disabled={busy}>Browse</BumbleCDButton>
                 {listingData && listingData.path !== '/' && (
-                  <WaggleButton
+                  <BumbleCDButton
                     variant="default"
                     disabled={busy}
                     leftSection={<ArrowUp size={14} strokeWidth={1.75} />}
                     onClick={() => void submit(listingData.parent)}
                   >
                     Parent folder
-                  </WaggleButton>
+                  </BumbleCDButton>
                 )}
-              </WaggleGroup>
+              </BumbleCDGroup>
             </form>
-          </WaggleCard>
+          </BumbleCDCard>
 
           {listingData?.truncated && (
-            <WaggleAlert color="yellow">This directory listing was truncated at the maximum entry limit.</WaggleAlert>
+            <BumbleCDAlert color="yellow">This directory listing was truncated at the maximum entry limit.</BumbleCDAlert>
           )}
 
           <div className="wg-explorer-grid">
@@ -228,7 +228,7 @@ export function ContainerAccess({ bootstrap }: { bootstrap: Bootstrap }) {
                       monoTitle
                       detail={entry.kind}
                       trailing={['directory', 'file'].includes(entry.kind) ? (
-                        <WaggleButton
+                        <BumbleCDButton
                           variant="default"
                           size="xs"
                           disabled={busy}
@@ -238,7 +238,7 @@ export function ContainerAccess({ bootstrap }: { bootstrap: Bootstrap }) {
                           onClick={() => void submit(entry.path, entry.kind === 'file' ? 'preview' : 'list')}
                         >
                           {entry.kind === 'file' ? 'Preview' : 'Open'}
-                        </WaggleButton>
+                        </BumbleCDButton>
                       ) : undefined}
                     />
                   ))}
@@ -267,8 +267,8 @@ export function ContainerAccess({ bootstrap }: { bootstrap: Bootstrap }) {
               )}
             </div>
           </div>
-        </WaggleStack>
+        </BumbleCDStack>
       )}
-    </WaggleStack>
+    </BumbleCDStack>
   );
 }

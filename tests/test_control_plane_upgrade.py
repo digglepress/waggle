@@ -77,12 +77,12 @@ class ControlPlaneUpgradeTests(TestCase):
 
     def test_react_panel_exposes_editable_dashboard_settings_from_host_status(self):
         self.client.force_login(self.owner)
-        (self.bridge / "status" / "settings").write_text("waggle.example.org 1 512m\n")
+        (self.bridge / "status" / "settings").write_text("bumblecd.example.org 1 512m\n")
         response = self.client.get("/api/ui/v1/panels/upgrade/")
         self.assertEqual(response.status_code, 200)
         settings = response.json()["sections"][0]
         values = {field["name"]: field for field in settings["fields"]}
-        self.assertEqual(values["domain"]["value"], "waggle.example.org")
+        self.assertEqual(values["domain"]["value"], "bumblecd.example.org")
         self.assertTrue(values["public"]["value"])
         self.assertEqual(values["web_memory"]["value"], "512")
         self.assertFalse(any(field["disabled"] for field in settings["fields"]))
@@ -104,7 +104,7 @@ class ControlPlaneUpgradeTests(TestCase):
 
     def test_owner_can_queue_settings_but_cannot_inject_shell_arguments(self):
         self.client.force_login(self.owner)
-        (self.bridge / "status" / "settings").write_text("waggle.example.org 0 384m\n")
+        (self.bridge / "status" / "settings").write_text("bumblecd.example.org 0 384m\n")
         panel_url = "/api/ui/v1/panels/upgrade/"
         form = {"action": "settings", "domain": "new.example.org", "public": "on", "web_memory": "512"}
         response = self.client.post(panel_url, {**form, "domain": "new.example.org; echo test"}, content_type="application/json")
@@ -134,12 +134,12 @@ class ReleaseDiscoveryTests(TestCase):
         cache.delete("control-plane-release")
         self.addCleanup(cache.delete, "control-plane-release")
         digest = "sha256:" + "a" * 64
-        for image in (f"ghcr.io/other/waggle@{digest}", f"ghcr.io/digglepress/waggle@{digest}"):
+        for image in (f"ghcr.io/other/bumblecd@{digest}", f"ghcr.io/digglepress/bumblecd@{digest}"):
             cache.delete("control-plane-release")
             with patch.object(upgrades, "urlopen") as request:
                 metadata = request.return_value.__enter__.return_value
                 metadata.read.return_value = (
-                    f"WAGGLE_VERSION=v1.0.2\nWAGGLE_IMAGE={image}\nWAGGLE_IMAGE_DIGEST={digest}\n"
+                    f"BUMBLECD_VERSION=v1.0.2\nBUMBLECD_IMAGE={image}\nBUMBLECD_IMAGE_DIGEST={digest}\n"
                 ).encode()
                 expected = "v1.0.2" if "/digglepress/" in image else ""
                 self.assertEqual(upgrades.latest_release(), expected)

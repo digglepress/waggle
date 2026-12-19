@@ -1,11 +1,11 @@
 [Unit]
-Description=Daily Waggle backup
+Description=Daily BumbleCD backup
 
 [Timer]
 OnCalendar=*-*-* 03:15:00
 RandomizedDelaySec=20m
 Persistent=true
-Unit=waggle-backup.service
+Unit=bumblecd-backup.service
 
 [Install]
 WantedBy=timers.target

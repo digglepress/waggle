@@ -42,7 +42,7 @@ const ManagementPanel = lazy(() => import('@/features/management/Panel').then((m
 export async function loadPage({ request }: Pick<LoaderFunctionArgs, 'request'>) {
   const response = await fetch(request.url, {
     credentials: 'same-origin',
-    headers: { Accept: 'application/vnd.waggle.page+json' },
+    headers: { Accept: 'application/vnd.bumblecd.page+json' },
     signal: request.signal,
   });
   if (response.redirected) return redirectDocument(response.url);

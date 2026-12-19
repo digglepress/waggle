@@ -8,8 +8,8 @@ import { integrationsPath } from '@/lib/routes';
 import type { Bootstrap } from '@/lib/api/contracts';
 import {
   ConfirmDialog, ErrorState, FormActions, FormSection, LoadingState, PageHeader,
-  ResourceRow, Section, StatusBadge, WaggleAlert, WaggleButton, WaggleGroup, WagglePasswordInput,
-  WaggleStack, WaggleTextInput,
+  ResourceRow, Section, StatusBadge, BumbleCDAlert, BumbleCDButton, BumbleCDGroup, BumbleCDPasswordInput,
+  BumbleCDStack, BumbleCDTextInput,
 } from '@/ui';
 
 import { StorageConnections } from './BackupStorage';
@@ -57,12 +57,12 @@ export function Integrations({ bootstrap }: { bootstrap: Bootstrap }) {
   }, [location.hash]);
 
   return (
-    <WaggleStack ref={panels} className="wg-integrations" gap="xl">
+    <BumbleCDStack ref={panels} className="wg-integrations" gap="xl">
       <PageHeader eyebrow="Operate" title="Integrations" />
       {manage && <GitConnections bootstrap={bootstrap} />}
       {manage && <Registries />}
       {bootstrap.integrationPermissions.includes('backups.view') && <StorageConnections bootstrap={bootstrap} />}
-    </WaggleStack>
+    </BumbleCDStack>
   );
 }
 
@@ -112,18 +112,18 @@ function GitConnections({ bootstrap }: { bootstrap: Bootstrap }) {
       title="Git integrations"
       hint="Connect a Git account to deploy from its repositories."
       actions={data?.environment && (
-        <WaggleButton component={Link} to={'/apps/environments/' + data.environment + '/new/git/'} variant="default">
+        <BumbleCDButton component={Link} to={'/apps/environments/' + data.environment + '/new/git/'} variant="default">
           Back to service setup
-        </WaggleButton>
+        </BumbleCDButton>
       )}
     >
-      {(error && data) && <WaggleAlert color="red">{error.message}</WaggleAlert>}
+      {(error && data) && <BumbleCDAlert color="red">{error.message}</BumbleCDAlert>}
       {!data && !error && <LoadingState label="Loading Git integrations" rows={2} />}
       {error && !data && (
         <ErrorState title="Git integrations could not load" description={error.message} onRetry={reload} />
       )}
 
-      {problem && <WaggleAlert color="red" role="alert">{problem}</WaggleAlert>}
+      {problem && <BumbleCDAlert color="red" role="alert">{problem}</BumbleCDAlert>}
       {data && (
         <>
           <div className="wg-rows-panel">
@@ -133,29 +133,29 @@ function GitConnections({ bootstrap }: { bootstrap: Bootstrap }) {
                 title={provider.name}
                 detail={provider.enabled ? 'OAuth configured and ready to connect.' : 'OAuth client settings are required before connecting.'}
                 trailing={
-                  <WaggleGroup gap="xs">
+                  <BumbleCDGroup gap="xs">
                     <StatusBadge
                       state={provider.enabled ? 'ready' : 'pending'}
                       label={provider.enabled ? 'Ready' : 'OAuth setup required'}
                     />
                     {bootstrap.owner && (
-                      <WaggleButton
+                      <BumbleCDButton
                         component={Link}
                         to={'/apps/git-integrations/' + provider.id + '/setup/' + query}
                         variant="default"
                         size="xs"
                       >
                         OAuth client settings
-                      </WaggleButton>
+                      </BumbleCDButton>
                     )}
                     {provider.enabled && (
                       <form method="post" onSubmit={authorize} action={'/apps/connections/git/' + provider.id + '/connect/'}>
                         <input type="hidden" name="csrfmiddlewaretoken" value={bootstrap.csrf} />
                         <input type="hidden" name="environment" value={data.environment} />
-                        <WaggleButton type="submit" disabled={pending} size="xs">Add {provider.name}</WaggleButton>
+                        <BumbleCDButton type="submit" disabled={pending} size="xs">Add {provider.name}</BumbleCDButton>
                       </form>
                     )}
-                  </WaggleGroup>
+                  </BumbleCDGroup>
                 }
               />
             ))}
@@ -170,12 +170,12 @@ function GitConnections({ bootstrap }: { bootstrap: Bootstrap }) {
                     title={account.name}
                     detail={account.oauth_provider}
                     trailing={
-                      <WaggleGroup gap="xs">
+                      <BumbleCDGroup gap="xs">
                         <StatusBadge state="active" label="Connected" />
-                        <WaggleButton variant="default" size="xs" onClick={() => setDisconnect(account)}>
+                        <BumbleCDButton variant="default" size="xs" onClick={() => setDisconnect(account)}>
                           Disconnect
-                        </WaggleButton>
-                      </WaggleGroup>
+                        </BumbleCDButton>
+                      </BumbleCDGroup>
                     }
                   />
                 ))}
@@ -218,9 +218,9 @@ function Registries() {
       id="registries"
       title="Container registries"
       hint="Pull private images and push builds to a registry."
-      actions={<WaggleButton component={Link} to="/apps/connections/new/registry/">Add registry</WaggleButton>}
+      actions={<BumbleCDButton component={Link} to="/apps/connections/new/registry/">Add registry</BumbleCDButton>}
     >
-      {(error && data) && <WaggleAlert color="red">{error.message}</WaggleAlert>}
+      {(error && data) && <BumbleCDAlert color="red">{error.message}</BumbleCDAlert>}
       {!data && !error && <LoadingState label="Loading registries" rows={2} />}
       {error && !data && (
         <ErrorState title="Registries could not load" description={error.message} onRetry={reload} />
@@ -235,12 +235,12 @@ function Registries() {
               title={item.name}
               detail={item.host + (item.registry_namespace ? ' / ' + item.registry_namespace : '')}
               trailing={
-                <WaggleGroup gap="xs">
+                <BumbleCDGroup gap="xs">
                   <StatusBadge state="ready" label={item.username ? 'Authenticated' : 'Public'} />
-                  <WaggleButton component={Link} to={'/apps/connections/' + item.id + '/edit/'} variant="default" size="xs">
+                  <BumbleCDButton component={Link} to={'/apps/connections/' + item.id + '/edit/'} variant="default" size="xs">
                     Edit
-                  </WaggleButton>
-                </WaggleGroup>
+                  </BumbleCDButton>
+                </BumbleCDGroup>
               }
             />
           ))}
@@ -293,13 +293,13 @@ export function RegistryForm({ bootstrap }: { bootstrap: Bootstrap }) {
   }
 
   return (
-    <WaggleStack gap="lg">
+    <BumbleCDStack gap="lg">
       <PageHeader
         eyebrow="Operate / Images"
         title={editing ? 'Edit registry' : 'Add registry'}
-        actions={<WaggleButton component={Link} to={registryList} variant="default">Integrations</WaggleButton>}
+        actions={<BumbleCDButton component={Link} to={registryList} variant="default">Integrations</BumbleCDButton>}
       />
-      {(problem || error) && <WaggleAlert color="red">{problem || error?.message}</WaggleAlert>}
+      {(problem || error) && <BumbleCDAlert color="red">{problem || error?.message}</BumbleCDAlert>}
       {editing && !initial && !error && <LoadingState label="Loading registry" rows={2} />}
       {editing && !initial && error && (
         <ErrorState title="Registry could not load" description={error.message} onRetry={reload} />
@@ -311,26 +311,26 @@ export function RegistryForm({ bootstrap }: { bootstrap: Bootstrap }) {
             onChange={() => setDirty(true)}
             onSubmit={(event) => { event.preventDefault(); void save(event.currentTarget); }}
           >
-            <WaggleStack gap="sm">
-              <WaggleTextInput name="name" label="Name" required defaultValue={initial?.name} />
-              <WaggleTextInput name="host" label="Registry host" required defaultValue={initial?.host} disabled={editing} />
-              <WaggleTextInput name="registry_namespace" label="Image namespace" defaultValue={initial?.registry_namespace} />
-              <WaggleTextInput name="username" label="Username" defaultValue={initial?.username} />
-              <WagglePasswordInput
+            <BumbleCDStack gap="sm">
+              <BumbleCDTextInput name="name" label="Name" required defaultValue={initial?.name} />
+              <BumbleCDTextInput name="host" label="Registry host" required defaultValue={initial?.host} disabled={editing} />
+              <BumbleCDTextInput name="registry_namespace" label="Image namespace" defaultValue={initial?.registry_namespace} />
+              <BumbleCDTextInput name="username" label="Username" defaultValue={initial?.username} />
+              <BumbleCDPasswordInput
                 name="credential"
                 label="Password or access token"
                 autoComplete="new-password"
                 description={editing ? 'Leave blank to keep the current credential.' : 'Leave both credentials blank for a public registry.'}
               />
               <FormActions>
-                <WaggleButton type="submit" loading={busy} disabled={busy}>Save registry</WaggleButton>
+                <BumbleCDButton type="submit" loading={busy} disabled={busy}>Save registry</BumbleCDButton>
                 {editing && (
-                  <WaggleButton variant="default" color="red" onClick={() => setConfirmRemove(true)}>
+                  <BumbleCDButton variant="default" color="red" onClick={() => setConfirmRemove(true)}>
                     Remove registry
-                  </WaggleButton>
+                  </BumbleCDButton>
                 )}
               </FormActions>
-            </WaggleStack>
+            </BumbleCDStack>
           </form>
         </FormSection>
       )}
@@ -351,7 +351,7 @@ export function RegistryForm({ bootstrap }: { bootstrap: Bootstrap }) {
         }
         confirmLabel="Remove registry"
       />
-    </WaggleStack>
+    </BumbleCDStack>
   );
 }
 
@@ -367,18 +367,18 @@ export function OAuthSetup({ bootstrap }: { bootstrap: Bootstrap }) {
   useUnsavedChanges(dirty && !pending);
 
   return (
-    <WaggleStack gap="lg">
+    <BumbleCDStack gap="lg">
       <PageHeader
         eyebrow="Operate / Source control"
         title={data ? data.name + ' OAuth settings' : 'OAuth settings'}
-        actions={<WaggleButton component={Link} to={integrationsPath + location.search + '#git'} variant="default">Integrations</WaggleButton>}
+        actions={<BumbleCDButton component={Link} to={integrationsPath + location.search + '#git'} variant="default">Integrations</BumbleCDButton>}
       />
-      {(error && data) && <WaggleAlert color="red">{error.message}</WaggleAlert>}
+      {(error && data) && <BumbleCDAlert color="red">{error.message}</BumbleCDAlert>}
       {!data && !error && <LoadingState label="Loading OAuth settings" rows={2} />}
       {error && !data && (
         <ErrorState title="OAuth settings could not load" description={error.message} onRetry={reload} />
       )}
-      {problem && <WaggleAlert role="alert" color="red">{problem}</WaggleAlert>}
+      {problem && <BumbleCDAlert role="alert" color="red">{problem}</BumbleCDAlert>}
       {data && (
         <FormSection title="OAuth application credentials" description="Register the callback URL below in your Git provider settings.">
           <form
@@ -388,18 +388,18 @@ export function OAuthSetup({ bootstrap }: { bootstrap: Bootstrap }) {
             onChange={() => setDirty(true)}
             onSubmit={authorize}
           >
-            <WaggleStack gap="sm">
+            <BumbleCDStack gap="sm">
               <input type="hidden" name="csrfmiddlewaretoken" value={bootstrap.csrf} />
-              <WaggleTextInput label="Callback URL" value={data.redirect_uri} readOnly styles={{ input: { fontFamily: 'var(--wg-font-mono)' } }} />
-              <WaggleTextInput name="client_id" label="Client ID" defaultValue={data.client_id} required maxLength={255} />
-              <WagglePasswordInput name="client_secret" label="Client secret" required maxLength={4096} autoComplete="new-password" />
+              <BumbleCDTextInput label="Callback URL" value={data.redirect_uri} readOnly styles={{ input: { fontFamily: 'var(--wg-font-mono)' } }} />
+              <BumbleCDTextInput name="client_id" label="Client ID" defaultValue={data.client_id} required maxLength={255} />
+              <BumbleCDPasswordInput name="client_secret" label="Client secret" required maxLength={4096} autoComplete="new-password" />
               <FormActions>
-                <WaggleButton type="submit" loading={pending}>Save and connect</WaggleButton>
+                <BumbleCDButton type="submit" loading={pending}>Save and connect</BumbleCDButton>
               </FormActions>
-            </WaggleStack>
+            </BumbleCDStack>
           </form>
         </FormSection>
       )}
-    </WaggleStack>
+    </BumbleCDStack>
   );
 }

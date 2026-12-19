@@ -52,7 +52,7 @@ def setup_available() -> bool:
 @never_cache
 @require_http_methods(["GET", "POST"])
 def initial_setup(request):
-    """Create the very first superuser when WAGGLE_WEB_SETUP=1 and no users exist."""
+    """Create the very first superuser when BUMBLECD_WEB_SETUP=1 and no users exist."""
     if User.objects.exists():
         return redirect("login")
     if not settings.WEB_SETUP:

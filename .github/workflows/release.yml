@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 env:
-  IMAGE: ghcr.io/${{ github.repository_owner }}/waggle
+  IMAGE: ghcr.io/${{ github.repository_owner }}/bumblecd
 
 jobs:
   verify:
@@ -71,7 +71,7 @@ jobs:
             type=semver,pattern={{major}}.{{minor}}
             type=semver,pattern={{major}}
           labels: |
-            org.opencontainers.image.title=Waggle
+            org.opencontainers.image.title=BumbleCD
             org.opencontainers.image.licenses=Apache-2.0
 
       - name: Build and push
@@ -85,7 +85,7 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
-            WAGGLE_VERSION=${{ github.ref_name }}
+            BUMBLECD_VERSION=${{ github.ref_name }}
           sbom: true
           provenance: mode=max
           cache-from: type=gha
@@ -119,16 +119,16 @@ jobs:
           cosign_id="https://github.com/${REPOSITORY}/.github/workflows/release.yml@refs/tags/${VERSION}"
           cosign_issuer="https://token.actions.githubusercontent.com"
 
-          cat > waggle-release.env <<EOF
-          WAGGLE_VERSION=${VERSION}
-          WAGGLE_IMAGE=${image_lc}@${DIGEST}
-          WAGGLE_IMAGE_DIGEST=${DIGEST}
-          WAGGLE_COSIGN_IDENTITY=${cosign_id}
-          WAGGLE_COSIGN_ISSUER=${cosign_issuer}
+          cat > bumblecd-release.env <<EOF
+          BUMBLECD_VERSION=${VERSION}
+          BUMBLECD_IMAGE=${image_lc}@${DIGEST}
+          BUMBLECD_IMAGE_DIGEST=${DIGEST}
+          BUMBLECD_COSIGN_IDENTITY=${cosign_id}
+          BUMBLECD_COSIGN_ISSUER=${cosign_issuer}
           EOF
-          sha256sum waggle-release.env > waggle-release.env.sha256
+          sha256sum bumblecd-release.env > bumblecd-release.env.sha256
 
-          tar -czf waggle-deploy.tar.gz \
+          tar -czf bumblecd-deploy.tar.gz \
             deploy/docker-compose.yml \
             deploy/ha.yml \
             deploy/.env.example \
@@ -149,10 +149,10 @@ jobs:
             deploy/registry.yml \
             deploy/docker-auth.yml \
             deploy/prometheus-alerts.yml \
-            deploy/waggle-backup.service \
-            deploy/waggle-backup.timer
-          sha256sum waggle-deploy.tar.gz > waggle-deploy.tar.gz.sha256
-          bundle_sha="$(awk '{print $1}' waggle-deploy.tar.gz.sha256)"
+            deploy/bumblecd-backup.service \
+            deploy/bumblecd-backup.timer
+          sha256sum bumblecd-deploy.tar.gz > bumblecd-deploy.tar.gz.sha256
+          bundle_sha="$(awk '{print $1}' bumblecd-deploy.tar.gz.sha256)"
 
           cp deploy/install.sh install.sh
           sha256sum install.sh > install.sh.sha256
@@ -160,14 +160,14 @@ jobs:
           cat > versions.json <<EOF
           {
             "stable": {
-              "waggle": {
+              "bumblecd": {
                 "version": "${VERSION#v}",
                 "tag": "${VERSION}",
                 "image": "${image_lc}@${DIGEST}",
                 "digest": "${DIGEST}",
                 "cosign_identity": "${cosign_id}",
                 "cosign_issuer": "${cosign_issuer}",
-                "deploy_bundle": "waggle-deploy.tar.gz",
+                "deploy_bundle": "bumblecd-deploy.tar.gz",
                 "deploy_bundle_sha256": "${bundle_sha}"
               }
             }
@@ -175,7 +175,7 @@ jobs:
           EOF
 
           {
-            echo "## Waggle ${VERSION}"
+            echo "## BumbleCD ${VERSION}"
             echo
             echo "### One-click install (Linux Swarm manager)"
             echo
@@ -206,7 +206,7 @@ jobs:
             install.sh
             install.sh.sha256
             versions.json
-            waggle-deploy.tar.gz
-            waggle-deploy.tar.gz.sha256
-            waggle-release.env
-            waggle-release.env.sha256
+            bumblecd-deploy.tar.gz
+            bumblecd-deploy.tar.gz.sha256
+            bumblecd-release.env
+            bumblecd-release.env.sha256

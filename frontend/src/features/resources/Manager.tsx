@@ -4,8 +4,8 @@ import { z } from 'zod';
 import { request, useResource } from '@/lib/api/client';
 import type { Bootstrap } from '@/lib/api/contracts';
 import {
-  ErrorState, LoadingState, PageHeader, WaggleAlert, WaggleButton, WaggleCard, WaggleCheckbox, WaggleGroup,
-  WaggleScrollArea, WaggleSimpleGrid, WaggleStack, WaggleTable, WaggleText, WaggleTextInput,
+  ErrorState, LoadingState, PageHeader, BumbleCDAlert, BumbleCDButton, BumbleCDCard, BumbleCDCheckbox, BumbleCDGroup,
+  BumbleCDScrollArea, BumbleCDSimpleGrid, BumbleCDStack, BumbleCDTable, BumbleCDText, BumbleCDTextInput,
 } from '@/ui';
 import { Field } from './Fields';
 
@@ -117,8 +117,8 @@ function Console({ base, bootstrap, data, reload }: { base: string; bootstrap: B
   function rowActions(row: Row) {
     const controls: React.ReactNode[] = [];
     function link(op: string, label: string, fields: Fields, load = false) {
-      if (allowed(op)) controls.push(<WaggleButton key={op} variant="subtle" size="compact-xs" disabled={busy}
-        onClick={() => load ? visit(op, fields) : change(op, fields)}>{label}</WaggleButton>);
+      if (allowed(op)) controls.push(<BumbleCDButton key={op} variant="subtle" size="compact-xs" disabled={busy}
+        onClick={() => load ? visit(op, fields) : change(op, fields)}>{label}</BumbleCDButton>);
     }
     if (selected === 'databases') {
       link(manager === 'mongodb' ? 'collections' : 'tables', 'Explore', { database: display(row.name), table: '', schema: '' }, true);
@@ -139,7 +139,7 @@ function Console({ base, bootstrap, data, reload }: { base: string; bootstrap: B
       const bucket = display(row.bucket);
       link('objects', 'Browse', { bucket, prefix: '' }, true);
       link('inspect', 'Inspect', { bucket }, true);
-      link('backup', 'Use for Waggle backups', { bucket });
+      link('backup', 'Use for BumbleCD backups', { bucket });
     } else if (selected === 'objects') {
       const key = display(row.key);
       if (row.type === 'Folder') link('objects', 'Open folder', { bucket: values.bucket ?? '', prefix: key }, true);
@@ -151,38 +151,38 @@ function Console({ base, bootstrap, data, reload }: { base: string; bootstrap: B
     } else if (selected === 'keys' && manager === 'storage') {
       link('permissions', 'Permissions', { access_key: display(row.access_key) });
     }
-    return <WaggleGroup wrap="nowrap" gap="xs">{controls}</WaggleGroup>;
+    return <BumbleCDGroup wrap="nowrap" gap="xs">{controls}</BumbleCDGroup>;
   }
   const crumbs = (values.prefix ?? '').split('/').filter(Boolean);
-  return <WaggleStack gap="lg">
-    <PageHeader eyebrow={data.engine + ' / Manage'} title={name} actions={<WaggleGroup>
-      {manager === 'sql' && <WaggleButton component={Link} to={root + 'backups/?database=' + encodeURIComponent(values.database ?? '')} variant="default">Backups</WaggleButton>}
-      {manager === 'storage' && <WaggleButton component={Link} to={root + 'domains/'} variant="default">Domains</WaggleButton>}
-      <WaggleButton component={Link} to={root + 'edit/'} variant="default">Settings</WaggleButton>
-    </WaggleGroup>} />
-    {data.outdated && <WaggleAlert color="yellow">The installed configuration differs from the current template.</WaggleAlert>}
-    <WaggleGroup gap="xs">
-      {groups.map(group => <WaggleButton key={group} disabled={busy} variant={action?.group === group ? 'filled' : 'default'}
-        onClick={() => change(actions.find(a => a.group === group)!.name)}>{group}</WaggleButton>)}
-      {data.owner && <WaggleButton disabled={busy} variant={selected === 'members' ? 'filled' : 'default'} onClick={() => change('members')}>Member access</WaggleButton>}
-    </WaggleGroup>
-    <WaggleCard withBorder>
-      <WaggleStack>
+  return <BumbleCDStack gap="lg">
+    <PageHeader eyebrow={data.engine + ' / Manage'} title={name} actions={<BumbleCDGroup>
+      {manager === 'sql' && <BumbleCDButton component={Link} to={root + 'backups/?database=' + encodeURIComponent(values.database ?? '')} variant="default">Backups</BumbleCDButton>}
+      {manager === 'storage' && <BumbleCDButton component={Link} to={root + 'domains/'} variant="default">Domains</BumbleCDButton>}
+      <BumbleCDButton component={Link} to={root + 'edit/'} variant="default">Settings</BumbleCDButton>
+    </BumbleCDGroup>} />
+    {data.outdated && <BumbleCDAlert color="yellow">The installed configuration differs from the current template.</BumbleCDAlert>}
+    <BumbleCDGroup gap="xs">
+      {groups.map(group => <BumbleCDButton key={group} disabled={busy} variant={action?.group === group ? 'filled' : 'default'}
+        onClick={() => change(actions.find(a => a.group === group)!.name)}>{group}</BumbleCDButton>)}
+      {data.owner && <BumbleCDButton disabled={busy} variant={selected === 'members' ? 'filled' : 'default'} onClick={() => change('members')}>Member access</BumbleCDButton>}
+    </BumbleCDGroup>
+    <BumbleCDCard withBorder>
+      <BumbleCDStack>
         {action && allowed('databases') && ['Databases', 'Records', 'Documents'].includes(action.group) && (
           <DatabaseTree path={path} csrf={csrf} mongo={manager === 'mongodb'} browse={allowed('rows')} open={visit} />
         )}
         {action && <>
-          <WaggleGroup gap="xs">{actions.filter(a => a.group === action.group).map(a =>
-            <WaggleButton key={a.name} size="xs" variant={a.name === selected ? 'light' : 'subtle'} disabled={busy} onClick={() => change(a.name)}>{a.title}</WaggleButton>)}</WaggleGroup>
-          {selected === 'objects' && values.bucket && <WaggleGroup gap="xs">
-            {[values.bucket, ...crumbs].map((part, i) => <WaggleButton key={i} size="compact-xs" variant="subtle"
-              onClick={() => visit('objects', { bucket: values.bucket ?? '', prefix: i ? crumbs.slice(0, i).join('/') + '/' : '' })}>{part} /</WaggleButton>)}
-          </WaggleGroup>}
-          <WaggleSimpleGrid cols={{ base: 1, sm: 2, lg: 3 }}>
+          <BumbleCDGroup gap="xs">{actions.filter(a => a.group === action.group).map(a =>
+            <BumbleCDButton key={a.name} size="xs" variant={a.name === selected ? 'light' : 'subtle'} disabled={busy} onClick={() => change(a.name)}>{a.title}</BumbleCDButton>)}</BumbleCDGroup>
+          {selected === 'objects' && values.bucket && <BumbleCDGroup gap="xs">
+            {[values.bucket, ...crumbs].map((part, i) => <BumbleCDButton key={i} size="compact-xs" variant="subtle"
+              onClick={() => visit('objects', { bucket: values.bucket ?? '', prefix: i ? crumbs.slice(0, i).join('/') + '/' : '' })}>{part} /</BumbleCDButton>)}
+          </BumbleCDGroup>}
+          <BumbleCDSimpleGrid cols={{ base: 1, sm: 2, lg: 3 }}>
             {action.fields.filter(k => k !== 'file').map(k => <Field key={k} manager={manager} engine={data.engine} kind={values.kind ?? 'string'} field={k}
               value={values[k] ?? ''} update={value => { setValues({ ...values, [k]: value, confirm: '' }); setProblem(''); setResult({}); }} />)}
-          </WaggleSimpleGrid>
-          {action.confirm && <WaggleTextInput label={'Type ' + name + ' to confirm'} value={values.confirm ?? ''}
+          </BumbleCDSimpleGrid>
+          {action.confirm && <BumbleCDTextInput label={'Type ' + name + ' to confirm'} value={values.confirm ?? ''}
             onChange={e => setValues({ ...values, confirm: e.currentTarget.value })} />}
           {selected === 'upload' ? <Transfer path={path} csrf={csrf} bucket={values.bucket ?? ''} prefix={values.prefix ?? ''}
             done={() => allowed('objects') ? visit('objects', values) : setResult({ message: 'Upload complete.' })} />
@@ -191,35 +191,35 @@ function Console({ base, bootstrap, data, reload }: { base: string; bootstrap: B
               <input type="hidden" name="action" value="download" />
               <input type="hidden" name="bucket" value={values.bucket ?? ''} />
               <input type="hidden" name="key" value={values.key ?? ''} />
-              <WaggleButton type="submit">Download</WaggleButton>
-            </form> : <WaggleGroup>
-              <WaggleButton loading={busy} color={action.confirm ? 'red' : undefined}
+              <BumbleCDButton type="submit">Download</BumbleCDButton>
+            </form> : <BumbleCDGroup>
+              <BumbleCDButton loading={busy} color={action.confirm ? 'red' : undefined}
                 disabled={action.confirm && name !== values.confirm} onClick={() => void execute(selected, values)}>
                 {selected === 'overview' ? 'Check health and statistics' : action.title}
-              </WaggleButton>
-            </WaggleGroup>}
+              </BumbleCDButton>
+            </BumbleCDGroup>}
         </>}
         {selected === 'members' && data.owner && <>
-          <WaggleText size="sm">Members also need the matching role permissions. Owners always have access.</WaggleText>
-          {data.members.map(user => <WaggleCheckbox key={user.id} label={user.username} checked={assigned.includes(user.id)}
+          <BumbleCDText size="sm">Members also need the matching role permissions. Owners always have access.</BumbleCDText>
+          {data.members.map(user => <BumbleCDCheckbox key={user.id} label={user.username} checked={assigned.includes(user.id)}
             onChange={e => setAssigned(e.currentTarget.checked ? [...assigned, user.id] : assigned.filter(id => id !== user.id))} />)}
-          <WaggleGroup><WaggleButton loading={busy} onClick={() => void execute('members', {})}>Save assignments</WaggleButton></WaggleGroup>
+          <BumbleCDGroup><BumbleCDButton loading={busy} onClick={() => void execute('members', {})}>Save assignments</BumbleCDButton></BumbleCDGroup>
         </>}
-        {!action && !data.owner && <WaggleText>No management operations are available for this account.</WaggleText>}
-        {problem && <WaggleAlert color="red">{problem}</WaggleAlert>}
-        {result.message && <WaggleAlert color="green">{result.message}</WaggleAlert>}
+        {!action && !data.owner && <BumbleCDText>No management operations are available for this account.</BumbleCDText>}
+        {problem && <BumbleCDAlert color="red">{problem}</BumbleCDAlert>}
+        {result.message && <BumbleCDAlert color="green">{result.message}</BumbleCDAlert>}
         {result.text !== undefined && <pre>{result.text}</pre>}
-        {result.rows && (result.rows.length ? <WaggleScrollArea>
-          <WaggleTable withRowBorders highlightOnHover>
-            <WaggleTable.Thead><WaggleTable.Tr>{columns.map(col => <WaggleTable.Th key={col}>{col}</WaggleTable.Th>)}<WaggleTable.Th /></WaggleTable.Tr></WaggleTable.Thead>
-            <WaggleTable.Tbody>{result.rows.map((row, i) => <WaggleTable.Tr key={i}>
-              {columns.map(col => <WaggleTable.Td key={col} style={{ maxWidth: 480, overflowWrap: 'anywhere' }}>{display(row[col])}</WaggleTable.Td>)}
-              <WaggleTable.Td>{rowActions(row)}</WaggleTable.Td>
-            </WaggleTable.Tr>)}</WaggleTable.Tbody>
-          </WaggleTable>
-        </WaggleScrollArea> : <WaggleText size="sm">No matching entries on this page.</WaggleText>)}
-        {result.next && <WaggleGroup><WaggleButton variant="default" onClick={() => void execute(selected, values, result.next)}>Next page</WaggleButton></WaggleGroup>}
-      </WaggleStack>
-    </WaggleCard>
-  </WaggleStack>;
+        {result.rows && (result.rows.length ? <BumbleCDScrollArea>
+          <BumbleCDTable withRowBorders highlightOnHover>
+            <BumbleCDTable.Thead><BumbleCDTable.Tr>{columns.map(col => <BumbleCDTable.Th key={col}>{col}</BumbleCDTable.Th>)}<BumbleCDTable.Th /></BumbleCDTable.Tr></BumbleCDTable.Thead>
+            <BumbleCDTable.Tbody>{result.rows.map((row, i) => <BumbleCDTable.Tr key={i}>
+              {columns.map(col => <BumbleCDTable.Td key={col} style={{ maxWidth: 480, overflowWrap: 'anywhere' }}>{display(row[col])}</BumbleCDTable.Td>)}
+              <BumbleCDTable.Td>{rowActions(row)}</BumbleCDTable.Td>
+            </BumbleCDTable.Tr>)}</BumbleCDTable.Tbody>
+          </BumbleCDTable>
+        </BumbleCDScrollArea> : <BumbleCDText size="sm">No matching entries on this page.</BumbleCDText>)}
+        {result.next && <BumbleCDGroup><BumbleCDButton variant="default" onClick={() => void execute(selected, values, result.next)}>Next page</BumbleCDButton></BumbleCDGroup>}
+      </BumbleCDStack>
+    </BumbleCDCard>
+  </BumbleCDStack>;
 }

@@ -110,7 +110,7 @@ def provision(node, driver):
         plugin,
         *flags,
         "--label",
-        "waggle.volume=" + source,
+        "bumblecd.volume=" + source,
         source,
     )
     return source
@@ -118,7 +118,8 @@ def provision(node, driver):
 
 def verify_volume(node, name):
     verify(node)
-    label = docker(node, "volume", "inspect", "--format", '{{index .Labels "waggle.volume"}}', name)
+    lookup = '{{or (index .Labels "bumblecd.volume") (index .Labels "waggle.volume")}}'
+    label = docker(node, "volume", "inspect", "--format", lookup, name)
     if label.decode().strip() != name:
         raise PolicyError("Volume ownership could not be verified.")
 

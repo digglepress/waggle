@@ -487,7 +487,7 @@ def _domain_page(request, app, form, domain_id):
         active = sorted(service_hostnames(service.labels)) if service else []
         active_tls = (settings.CADDY_EDGE or service_tls_enabled(service.labels)) if service else False
         if service:
-            active_options = service.labels.get("waggle.domain-options", "{}")
+            active_options = service.labels.get("bumblecd.domain-options", "{}")
     except OrchestratorError:
         active = None
     configured = list(app.domains.all())

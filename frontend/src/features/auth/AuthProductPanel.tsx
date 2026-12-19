@@ -1,6 +1,6 @@
 import { Database, Globe2, Moon, Server, Sun } from 'lucide-react';
 
-import { WaggleText } from '@/ui';
+import { BumbleCDText } from '@/ui';
 
 export function AuthProductPanel({
   scheme,
@@ -30,7 +30,7 @@ export function AuthProductPanel({
           </div>
         </div>
 
-        <div className="wg-auth-product-preview" aria-label="Waggle workspace preview">
+        <div className="wg-auth-product-preview" aria-label="BumbleCD workspace preview">
           <div className="wg-auth-preview-bar"><span>Workspace</span><span className="wg-auth-preview-muted">Control plane</span></div>
           <div className="wg-auth-preview-row">
             <span className="wg-auth-preview-icon"><Server size={15} aria-hidden="true" /></span>
@@ -47,7 +47,7 @@ export function AuthProductPanel({
         </div>
 
         <h3>One place for service operations</h3>
-        <WaggleText>Keep deployments, domains, logs, and backups close to the work.</WaggleText>
+        <BumbleCDText>Keep deployments, domains, logs, and backups close to the work.</BumbleCDText>
         <div className="wg-auth-product-dots" aria-hidden="true"><span className="is-active" /><span /><span /></div>
       </div>
     </aside>

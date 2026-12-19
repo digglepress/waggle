@@ -7,10 +7,10 @@ const test = require('node:test');
 const { verifyFlow } = require('./git-flow.cjs');
 
 function fixture(source, target, event = 'pull_request') {
-  const repo = { owner: 'example', repo: 'waggle' };
+  const repo = { owner: 'example', repo: 'bumblecd' };
   const pr = {
-    base: { ref: target, repo: { full_name: 'example/waggle' } },
-    head: { ref: source, sha: 'source-commit', repo: { full_name: 'example/waggle' } },
+    base: { ref: target, repo: { full_name: 'example/bumblecd' } },
+    head: { ref: source, sha: 'source-commit', repo: { full_name: 'example/bumblecd' } },
     merged_at: event === 'pull_request' ? null : '2026-01-01T00:00:00Z',
     merge_commit_sha: 'merge-commit',
   };
@@ -79,10 +79,10 @@ for (const event of ['pull_request', 'push']) {
 }
 
 test('feature history excludes promotion commits even when the branch name is valid', async t => {
-  const cwd = mkdtempSync(join(tmpdir(), 'waggle-flow-'));
+  const cwd = mkdtempSync(join(tmpdir(), 'bumblecd-flow-'));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   const git = (...args) => execFileSync('git', [
-    '-c', 'user.name=Waggle tests', '-c', 'user.email=ci@example.org', ...args,
+    '-c', 'user.name=BumbleCD tests', '-c', 'user.email=ci@example.org', ...args,
   ], { cwd, encoding: 'utf8', input: '' }).trim();
   git('init', '--bare', '--quiet');
   const tree = git('mktree');
@@ -119,7 +119,7 @@ test('feature history excludes promotion commits even when the branch name is va
 test('a fork cannot impersonate a promotion branch', async () => {
   for (const [source, target] of [['development', 'testing'], ['testing', 'main']]) {
     const { pr, run } = fixture(source, target);
-    pr.head.repo.full_name = 'another/waggle';
+    pr.head.repo.full_name = 'another/bumblecd';
     await assert.rejects(run(), /Only this repository/);
   }
 });

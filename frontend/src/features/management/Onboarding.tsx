@@ -6,8 +6,8 @@ import { request, useResource } from '@/lib/api/client';
 import { useUnsavedChanges } from '@/lib/hooks';
 import type { Bootstrap } from '@/lib/api/contracts';
 import {
-  ErrorState, FormActions, FormSection, LoadingState, PageHeader, WaggleAlert, WaggleButton,
-  WaggleNativeSelect, WaggleStack, WaggleTextarea, WaggleTextInput,
+  ErrorState, FormActions, FormSection, LoadingState, PageHeader, BumbleCDAlert, BumbleCDButton,
+  BumbleCDNativeSelect, BumbleCDStack, BumbleCDTextarea, BumbleCDTextInput,
 } from '@/ui';
 
 const options = z.object({
@@ -62,41 +62,41 @@ export function Onboarding({ bootstrap }: { bootstrap: Bootstrap }) {
       <PageHeader
         eyebrow="Infrastructure / Servers"
         title="Add server"
-        description="Join a host to the Waggle Swarm over SSH and verify its Docker engine."
-        actions={<WaggleButton component={Link} to="/servers/" variant="default">All servers</WaggleButton>}
+        description="Join a host to the BumbleCD Swarm over SSH and verify its Docker engine."
+        actions={<BumbleCDButton component={Link} to="/servers/" variant="default">All servers</BumbleCDButton>}
       />
 
-      {((error && data) || problem) && <WaggleAlert color="red" title="Could not add server">{problem || error?.message}</WaggleAlert>}
+      {((error && data) || problem) && <BumbleCDAlert color="red" title="Could not add server">{problem || error?.message}</BumbleCDAlert>}
       {!data && !error && <LoadingState label="Loading server options" rows={2} />}
       {error && !data && (
         <ErrorState title="Server options could not load" description={error.message} onRetry={reload} />
       )}
 
       {data?.keys.length === 0 && (
-        <WaggleAlert color="yellow" title="SSH key required">
+        <BumbleCDAlert color="yellow" title="SSH key required">
           Add an SSH private key before registering a remote host.
           <div className="wg-alert-action">
-            <WaggleButton component={Link} to="/keys/add/" variant="default" size="xs">Add SSH key</WaggleButton>
+            <BumbleCDButton component={Link} to="/keys/add/" variant="default" size="xs">Add SSH key</BumbleCDButton>
           </div>
-        </WaggleAlert>
+        </BumbleCDAlert>
       )}
 
       {!!data?.keys.length && (
-        <FormSection title="SSH connection and Swarm role" description="Waggle connects once to install Docker if needed and join the Swarm.">
+        <FormSection title="SSH connection and Swarm role" description="BumbleCD connects once to install Docker if needed and join the Swarm.">
           <form
             className="wg-form"
             onChange={() => setDirty(true)}
             onSubmit={(event) => { event.preventDefault(); void save(event.currentTarget); }}
           >
-            <WaggleStack gap="sm">
-              <WaggleTextInput name="name" label="Server name" maxLength={64} required />
-              <WaggleTextInput name="address" label="Hostname or IP address" required />
+            <BumbleCDStack gap="sm">
+              <BumbleCDTextInput name="name" label="Server name" maxLength={64} required />
+              <BumbleCDTextInput name="address" label="Hostname or IP address" required />
               <div className="wg-grid wg-grid-2">
-                <WaggleTextInput name="ssh_port" label="SSH port" type="number" min={1} max={65535} defaultValue="22" required />
-                <WaggleTextInput name="ssh_user" label="SSH username" defaultValue="root" required />
+                <BumbleCDTextInput name="ssh_port" label="SSH port" type="number" min={1} max={65535} defaultValue="22" required />
+                <BumbleCDTextInput name="ssh_user" label="SSH username" defaultValue="root" required />
               </div>
               <div className="wg-grid wg-grid-2">
-                <WaggleNativeSelect
+                <BumbleCDNativeSelect
                   name="ssh_key"
                   label="SSH key"
                   required
@@ -105,7 +105,7 @@ export function Onboarding({ bootstrap }: { bootstrap: Bootstrap }) {
                     ...data.keys.map((key) => ({ value: String(key.id), label: key.name })),
                   ]}
                 />
-                <WaggleNativeSelect
+                <BumbleCDNativeSelect
                   name="role"
                   label="Swarm role"
                   defaultValue="worker"
@@ -113,13 +113,13 @@ export function Onboarding({ bootstrap }: { bootstrap: Bootstrap }) {
                   data={data.roles.map(([value, label]) => ({ value, label }))}
                 />
               </div>
-              <WaggleTextInput name="advertise_addr" label="Advertise address" description="Optional Swarm advertise IP if the host has multiple interfaces." />
-              <WaggleTextarea name="labels" label="Node labels" description="Optional JSON object with string values." />
+              <BumbleCDTextInput name="advertise_addr" label="Advertise address" description="Optional Swarm advertise IP if the host has multiple interfaces." />
+              <BumbleCDTextarea name="labels" label="Node labels" description="Optional JSON object with string values." />
               <FormActions>
-                <WaggleButton type="submit" loading={busy} disabled={busy}>Add server</WaggleButton>
-                <WaggleButton component={Link} to="/servers/" variant="default">Cancel</WaggleButton>
+                <BumbleCDButton type="submit" loading={busy} disabled={busy}>Add server</BumbleCDButton>
+                <BumbleCDButton component={Link} to="/servers/" variant="default">Cancel</BumbleCDButton>
               </FormActions>
-            </WaggleStack>
+            </BumbleCDStack>
           </form>
         </FormSection>
       )}

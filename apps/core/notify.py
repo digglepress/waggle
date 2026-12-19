@@ -1,6 +1,6 @@
 """Best-effort outbound notifications for deployment events.
 
-Waggle has no Redis or Celery, so delivery is a single short HTTP POST from the
+BumbleCD has no Redis or Celery, so delivery is a single short HTTP POST from the
 Huey worker. A failure is logged and never changes the deployment result.
 """
 
@@ -12,14 +12,14 @@ from urllib.request import Request, urlopen
 
 from django.conf import settings
 
-logger = logging.getLogger("waggle.notify")
+logger = logging.getLogger("bumblecd.notify")
 
 
 def _post(url: str, payload: dict) -> None:
     request = Request(
         url,
         data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json", "User-Agent": "waggle-notify"},
+        headers={"Content-Type": "application/json", "User-Agent": "bumblecd-notify"},
         method="POST",
     )
     with urlopen(request, timeout=5) as response:  # noqa: S310 - operator-configured HTTPS URL
@@ -35,7 +35,7 @@ def deployment_finished(job) -> None:
     if state not in {"failed", "submitted"}:
         return
     app = job.application
-    heading = f"Waggle deployment {'failed' if state == 'failed' else 'deployed'}: {app.slug}"
+    heading = f"BumbleCD deployment {'failed' if state == 'failed' else 'deployed'}: {app.slug}"
     lines = [heading, f"Project: {app.scope.project.name} / {app.scope.name}"]
     if job.image:
         lines.append(f"Image: {job.image}")
@@ -52,6 +52,6 @@ def recovery_failed(app, message):
     url = getattr(settings, "NOTIFY_WEBHOOK_URL", "")
     if url:
         try:
-            _post(url, {"text": f"Waggle · {app.scope.project.name} / {app.scope.name} / {app.slug}\n{message}"})
+            _post(url, {"text": f"BumbleCD · {app.scope.project.name} / {app.scope.name} / {app.slug}\n{message}"})
         except Exception:
             logger.warning("Could not deliver recovery notification for service %s", app.pk)

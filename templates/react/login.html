@@ -4,19 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#EEF3FB" id="meta-theme-color">
-  <meta name="description" content="Sign in to the Waggle self-hosted Docker Swarm control plane.">
-  <meta property="og:title" content="Sign in · Waggle">
-  <meta property="og:description" content="Sign in to the Waggle self-hosted Docker Swarm control plane.">
+  <meta name="description" content="Sign in to the BumbleCD self-hosted Docker Swarm control plane.">
+  <meta property="og:title" content="Sign in · BumbleCD">
+  <meta property="og:description" content="Sign in to the BumbleCD self-hosted Docker Swarm control plane.">
   <meta property="og:type" content="website">
-  <title>Sign in · Waggle</title>
+  <title>Sign in · BumbleCD</title>
   <script src="{% static 'js/theme.js' %}"></script>
   {% for style in styles %}<link rel="stylesheet" href="{{ style }}">{% endfor %}
-  <link rel="icon" type="image/png" sizes="512x512" href="{% static 'waggle.png' %}">
+  <link rel="icon" type="image/png" sizes="512x512" href="{% static 'bumblecd.png' %}">
   <script type="module" src="{{ entry }}"></script>
 </head>
 <body>
-  {{ bootstrap|json_script:"waggle-bootstrap" }}
-  <div id="waggle-root"><p role="status">Loading Waggle sign-in.</p></div>
-  <noscript>Enable JavaScript to sign in to Waggle.</noscript>
+  {{ bootstrap|json_script:"bumblecd-bootstrap" }}
+  <div id="bumblecd-root"><p role="status">Loading BumbleCD sign-in.</p></div>
+  <noscript>Enable JavaScript to sign in to BumbleCD.</noscript>
 </body>
 </html>

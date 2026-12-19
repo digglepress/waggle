@@ -7,10 +7,10 @@ import { randomBytes } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium, expect } from '@playwright/test';
 
-const name = process.env.WAGGLE_LAB_NAME || 'waggle-qa';
+const name = process.env.BUMBLECD_LAB_NAME || 'bumblecd-qa';
 assert.match(name, /^[a-z][a-z0-9-]{0,31}$/);
 const manager = name + '-manager';
-const port = Number(process.env.WAGGLE_LAB_PORT || 8088);
+const port = Number(process.env.BUMBLECD_LAB_PORT || 8088);
 const baseURL = 'http://127.0.0.1:' + port;
 const docker = (...args) => execFileSync('docker', args, { encoding: 'utf8', timeout: 60000, stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const engine = (...args) => docker('exec', manager, 'docker', ...args);
@@ -18,7 +18,7 @@ const endpoint = process.env.DOCKER_HOST || docker('context', 'inspect', '--form
 assert.match(endpoint, /^(unix|npipe):/);
 for (const node of [manager, name + '-worker-1', name + '-worker-2']) {
   const info = JSON.parse(docker('inspect', node))[0];
-  assert.equal(info.Config.Labels['io.waggle.lab'], name);
+  assert.equal(info.Config.Labels['io.bumblecd.lab'], name);
   assert.equal(info.Config.Image, 'docker:28.5.2-dind');
 }
 assert.equal(docker('port', manager, '8000/tcp'), '127.0.0.1:' + port);
@@ -59,25 +59,25 @@ await cacheImage('postgres:17', [manager, workers[1]]);
 await cacheImage('traefik:v3.6', [manager]);
 // Refresh only the disposable ingress from an older lab fixture.
 const ingress = engine('ps', '--filter', 'name=^/qa-ingress$', '-q');
-if (ingress && (engine('inspect', '--format', '{{index .Config.Labels "waggle.environment-access"}}', ingress) !== 'edge' ||
-    !engine('inspect', '--format', '{{json .Config.Cmd}}', ingress).includes('--metrics.prometheus.entrypoint=wagglemetrics'))) {
+if (ingress && (engine('inspect', '--format', '{{index .Config.Labels "bumblecd.environment-access"}}', ingress) !== 'edge' ||
+    !engine('inspect', '--format', '{{json .Config.Cmd}}', ingress).includes('--metrics.prometheus.entrypoint=bumblecdmetrics'))) {
   assert.equal(engine('inspect', '--format', '{{.Config.Image}}', ingress), 'traefik:v3.6');
   engine('stop', ingress);
 }
 if (!engine('ps', '--filter', 'name=^/qa-ingress$', '-q')) {
   await withManagerActive(async () => {
     await delay(3000);
-    engine('run', '--rm', '-d', '--name', 'qa-ingress', '--label', 'waggle.environment-access=edge', '--network', 'paas_proxy',
-      '-p', '127.0.0.1:8880:80', '-v', '/var/run/docker.sock:/var/run/docker.sock:ro', '-v', 'waggle-routes:/etc/traefik/dynamic:ro',
+    engine('run', '--rm', '-d', '--name', 'qa-ingress', '--label', 'bumblecd.environment-access=edge', '--network', 'paas_proxy',
+      '-p', '127.0.0.1:8880:80', '-v', '/var/run/docker.sock:/var/run/docker.sock:ro', '-v', 'bumblecd-routes:/etc/traefik/dynamic:ro',
       'traefik:v3.6', '--providers.file.directory=/etc/traefik/dynamic',
-      '--entrypoints.wagglemetrics.address=127.0.0.1:9100', '--metrics.prometheus.entrypoint=wagglemetrics',
+      '--entrypoints.bumblecdmetrics.address=127.0.0.1:9100', '--metrics.prometheus.entrypoint=bumblecdmetrics',
       '--providers.swarm.endpoint=unix:///var/run/docker.sock', '--providers.swarm.exposedbydefault=false',
       '--providers.swarm.refreshSeconds=2s', '--entrypoints.web.address=:80');
   });
 }
 
 const run = randomBytes(4).toString('hex');
-const browser = await chromium.launch({ channel: process.env.WAGGLE_BROWSER_CHANNEL });
+const browser = await chromium.launch({ channel: process.env.BUMBLECD_BROWSER_CHANNEL });
 const page = await browser.newPage({ baseURL, viewport: { width: 1600, height: 1000 } });
 const errors = [];
 page.on('pageerror', error => errors.push(error.message));
@@ -171,7 +171,7 @@ async function storageBackup(env, id, sql, provider) {
   assert.equal(source.destination, dest.name);
   // Force the restore to fetch the object, keeping the test's original archive.
   const web = engine('ps', '-q', '--filter', 'label=com.docker.compose.service=web');
-  const file = '/var/lib/waggle/database-backups/' + id + '-' + source.id + '.dump';
+  const file = '/var/lib/bumblecd/database-backups/' + id + '-' + source.id + '.dump';
   engine('exec', web, 'mv', file, file + '.local');
   const target = 'restore_' + provider;
   await backup(id, 'restore', { target, source: source.id });
@@ -205,7 +205,7 @@ async function replicaFailure(env, registry, otherNetwork) {
   const service = 'services/' + id + '/';
   await lifecycle(id, 'deploy');
   try {
-    const nodes = engine('service', 'ps', 'waggle-service-' + id + '-heal-' + run,
+    const nodes = engine('service', 'ps', 'bumblecd-service-' + id + '-heal-' + run,
       '--filter', 'desired-state=running', '--format', '{{.Node}}').split(/\r?\n/);
     assert.deepEqual(nodes.sort(), [...workers].sort());
     if (otherNetwork) {
@@ -237,7 +237,7 @@ async function replicaFailure(env, registry, otherNetwork) {
 
 async function recovery(id, host) {
   const service = 'services/' + id + '/';
-  const swarmName = 'waggle-service-' + id + '-web-' + run;
+  const swarmName = 'bumblecd-service-' + id + '-web-' + run;
   const label = 'traefik.http.routers.' + swarmName + '.rule';
   const rule = () => JSON.parse(engine('service', 'inspect', swarmName))[0].Spec.Labels[label];
   const original = rule();
@@ -263,7 +263,7 @@ async function recovery(id, host) {
   });
   // whoami lets us change the HTTP health status of one specific replica.
   const targets = () => Object.values(JSON.parse(engine('exec', worker, 'cat',
-    '/run/waggle-routes/service-' + id + '.yml')).http.services)[0].loadBalancer.servers.map(s => s.url);
+    '/run/bumblecd-routes/service-' + id + '.yml')).http.services)[0].loadBalancer.servers.map(s => s.url);
   const [first, second] = targets();
   assert.ok(first && second);
   const setHealth = code => engine('exec', worker, 'python', '-c',
@@ -294,7 +294,7 @@ async function stackDeployment(id, environment) {
   const [healthy, broken] = batch.instances;
   await waitForDeployment(healthy.service, healthy.job);
   await route(hostname);
-  const volume = (pk, slug) => engine('service', 'inspect', 'waggle-service-' + pk + '-' + slug,
+  const volume = (pk, slug) => engine('service', 'inspect', 'bumblecd-service-' + pk + '-' + slug,
     '--format', '{{(index .Spec.TaskTemplate.ContainerSpec.Mounts 0).Source}}');
   assert.notEqual(volume(id, 'web-' + run), volume(healthy.service, healthy.slug));
   const partial = await until('one failed deployment, one healthy service', async () => {
@@ -310,7 +310,7 @@ async function stackDeployment(id, environment) {
 async function database(env, providers = ['garage', 'silo']) {
   const node = engine('node', 'inspect', name + '-worker-2', '--format', '{{.ID}}');
   const created = await api('panels/environments/' + env + '/databases/postgres/', {
-    slug: 'pg-' + run, node, username: 'waggle', database: 'waggle',
+    slug: 'pg-' + run, node, username: 'bumblecd', database: 'bumblecd',
   });
   const id = created.url.split('/')[2];
   const copies = await stackBatch(id, ['first', 'second'].map(prefix => ({
@@ -334,11 +334,11 @@ async function database(env, providers = ['garage', 'silo']) {
   assert.ok(files.entries.some(item => item.name === 'etc'));
   const preview = await api(service + 'files/', { action: 'preview', path: '/etc/hosts', task });
   assert.match(preview.text, /localhost/);
-  const sql = (database, query) => terminal('psql -U waggle -d ' + database + ' -Atc "' + query + '"');
-  await sql('waggle', 'CREATE TABLE probe (id int PRIMARY KEY); INSERT INTO probe VALUES (42)');
+  const sql = (database, query) => terminal('psql -U bumblecd -d ' + database + ' -Atc "' + query + '"');
+  await sql('bumblecd', 'CREATE TABLE probe (id int PRIMARY KEY); INSERT INTO probe VALUES (42)');
   const metadata = await api(service + 'manage/');
   assert.equal(metadata.manager, 'sql');
-  const query = (action, input = {}) => api(service + 'manage/sql/', { action, database: 'waggle', table: 'probe', ...input });
+  const query = (action, input = {}) => api(service + 'manage/sql/', { action, database: 'bumblecd', table: 'probe', ...input });
   const sample = await query('rows');
   assert.deepEqual(sample.primary, ['id']);
   assert.equal(sample.rows[0].id, 42);
@@ -350,10 +350,10 @@ async function database(env, providers = ['garage', 'silo']) {
   const source = await backup(id, 'backup');
   assert.ok(source.size > 0);
   assert.equal((await page.request.get(source.download)).status(), 200);
-  await sql('waggle', 'INSERT INTO probe VALUES (7)');
+  await sql('bumblecd', 'INSERT INTO probe VALUES (7)');
   await backup(id, 'restore', { target: 'recovered', source: source.id });
   assert.equal(await sql('recovered', 'SELECT sum(id) FROM probe'), '42');
-  assert.equal(await sql('waggle', 'SELECT sum(id) FROM probe'), '49');
+  assert.equal(await sql('bumblecd', 'SELECT sum(id) FROM probe'), '49');
   await page.goto('/apps/' + id + '/backups/');
   await expect(page.getByRole('heading', { level: 1 })).toContainText(/backup/i);
   console.log('OK restored data, original unchanged, files and terminal');
@@ -369,7 +369,7 @@ async function jobsTest(env, registry) {
     'mounts-TOTAL_FORMS': '0', 'mounts-INITIAL_FORMS': '0',
   });
   const id = created.url.split('/')[2];
-  const service = 'waggle-service-' + id + '-' + slug;
+  const service = 'bumblecd-service-' + id + '-' + slug;
   const path = 'services/' + id + '/jobs/';
   const submit = (name, command, schedule = '') =>
     api(path, { action: 'create', name, command, schedule, timeout: 120 });
@@ -389,7 +389,7 @@ async function jobsTest(env, registry) {
     assert.equal((await wait(failed, 'failed')).exit_code, 17);
     const slow = await start(await submit('slow', 'sleep 90'));
     await wait(slow, 'running');
-    const active = engine('service', 'ls', '--filter', 'name=waggle-job-', '-q');
+    const active = engine('service', 'ls', '--filter', 'name=bumblecd-job-', '-q');
     const { Mode, TaskTemplate, Labels } = JSON.parse(engine('service', 'inspect', active))[0].Spec;
     assert.equal(Mode.ReplicatedJob.TotalCompletions, 1);
     assert.equal(Mode.ReplicatedJob.MaxConcurrent, 1);
@@ -403,7 +403,7 @@ async function jobsTest(env, registry) {
     await api(path, { action: 'pause', revision: 1, id: cron.id });
     await wait(scheduled.id, 'succeeded');
     assert.equal(engine('service', 'ps', '-q', service), task);
-    assert.equal(engine('service', 'ls', '--filter', 'name=waggle-job-', '-q'), '');
+    assert.equal(engine('service', 'ls', '--filter', 'name=bumblecd-job-', '-q'), '');
     console.log('OK completed jobs removed, original service task unchanged');
   } finally {
     await lifecycle(id, 'stop');
@@ -466,7 +466,7 @@ async function operationsTest(env, registry) {
     if (v.state === 'failed') throw new Error('Storage task failed');
     return v.state === 'available' && v;
   });
-  const sources = () => engine('volume', 'ls', '--filter', 'label=waggle.volume', '-q').split('\n').filter(Boolean);
+  const sources = () => engine('volume', 'ls', '--filter', 'label=bumblecd.volume', '-q').split('\n').filter(Boolean);
   const previous = new Set(sources());
   await operations({ section: 'volumes', action: 'create', name, node, driver: 'local' });
   let disk = await waitVolume();
@@ -487,7 +487,7 @@ async function operationsTest(env, registry) {
   assert.equal(engine('run', '--rm', '--network', 'none', '-v', clones[0] + ':/data:ro',
     'alpine:3.22', 'cat', '/data/proof'), run);
   console.log('OK snapshot restored original file to independent volume');
-  const yaml = ['apiVersion: waggle.io/v1', 'kind: Stack', 'metadata:', '  name: ' + name,
+  const yaml = ['apiVersion: bumblecd.io/v1', 'kind: Stack', 'metadata:', '  name: ' + name,
     'services:', '  web:', '    image: traefik/whoami:v1.11', '    registry: ' + registry.id,
     '    port: 80', '    health: {readiness: {path: /}}', '    domains: [' + host + ']', '  queue:', '    image: alpine:3.22',
     '    registry: ' + registry.id, '    command: [sleep, "600"]'].join('\n');
@@ -533,7 +533,7 @@ async function operationsTest(env, registry) {
     return current.finished;
   });
   await route(host);
-  const live = JSON.parse(engine('service', 'inspect', 'waggle-service-' + service + '-web'))[0];
+  const live = JSON.parse(engine('service', 'inspect', 'bumblecd-service-' + service + '-web'))[0];
   assert.ok(live.Spec.TaskTemplate.ContainerSpec.Secrets.some(s => s.File.Name === '/run/secrets/test'));
   const global = await api('panels/environments/' + env + '/new/registry/', {
     slug: 'global-' + run, connection: String(registry.id), image: 'alpine:3.22',
@@ -542,7 +542,7 @@ async function operationsTest(env, registry) {
   });
   const id = global.url.split('/')[2];
   await lifecycle(id, 'deploy');
-  const globalName = 'waggle-service-' + id + '-global-' + run;
+  const globalName = 'bumblecd-service-' + id + '-global-' + run;
   assert.equal(engine('service', 'ps', '-q', '--filter', 'desired-state=running', globalName).split('\n').length, 2);
   await lifecycle(id, 'stop');
   for (const job of deployments) await lifecycle(job.application_id, 'stop');
@@ -552,10 +552,10 @@ async function operationsTest(env, registry) {
 async function runLab() {
   await page.goto('/login/');
   await page.locator('[name=username]').fill('admin');
-  await page.locator('[name=password]').fill(docker('exec', manager, 'cat', '/var/lib/waggle-lab/admin-password'));
+  await page.locator('[name=password]').fill(docker('exec', manager, 'cat', '/var/lib/bumblecd-lab/admin-password'));
   await page.getByRole('button', { name: 'Sign in' }).click();
   await expect(page.getByRole('heading', { name: 'Dashboard', exact: true })).toBeVisible();
-  csrf = await page.evaluate(() => JSON.parse(document.getElementById('waggle-bootstrap').textContent).csrf);
+  csrf = await page.evaluate(() => JSON.parse(document.getElementById('bumblecd-bootstrap').textContent).csrf);
   const cluster = await api('cluster/');
   assert.equal(cluster.nodes.filter(node => node.state === 'ready').length, 3);
   const project = await api('projects/', { name: 'Lab ' + run });
@@ -609,7 +609,7 @@ async function runLab() {
   const { policy, services } = await api('environments/' + env + '/');
   assert.ok(policy.private);
   assert.equal(services[0].discovery, 'web-' + run);
-  const spec = JSON.parse(engine('service', 'inspect', 'waggle-service-' + id + '-web-' + run))[0].Spec.TaskTemplate;
+  const spec = JSON.parse(engine('service', 'inspect', 'bumblecd-service-' + id + '-web-' + run))[0].Spec.TaskTemplate;
   assert.equal(spec.Resources.Reservations.NanoCPUs, 25000000);
   assert.equal(spec.Resources.Reservations.MemoryBytes, 16 * 1024 ** 2);
   assert.ok(spec.Placement.Constraints.includes('node.labels.workload == web'));

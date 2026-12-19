@@ -6,10 +6,10 @@ import {
 
 import type { Bootstrap } from '@/lib/api/contracts';
 import { navigationFor, roleLabel } from '@/lib/routes';
-import { WaggleMark, WaggleWordmark } from './brand';
+import { BumbleCDMark, BumbleCDWordmark } from './brand';
 import type { ResourceTab } from './patterns';
 import { ResourceTabs } from './patterns';
-import { WaggleModal, WaggleTextInput } from './primitives';
+import { BumbleCDModal, BumbleCDTextInput } from './primitives';
 
 export type Crumb = { label: string; href: string | null };
 
@@ -113,7 +113,7 @@ function CommandPalette({
   }
 
   return (
-    <WaggleModal
+    <BumbleCDModal
       opened={opened}
       onClose={() => { setQuery(''); setSelected(0); onClose(); }}
       title="Jump to destination"
@@ -136,7 +136,7 @@ function CommandPalette({
       >
         <div className="wg-palette-search">
           <Search size={15} strokeWidth={1.75} aria-hidden="true" />
-          <WaggleTextInput
+          <BumbleCDTextInput
             aria-label="Filter destinations and commands"
             placeholder="Type a screen, route, or command…"
             value={query}
@@ -174,7 +174,7 @@ function CommandPalette({
           <span>Esc Close</span>
         </div>
       </div>
-    </WaggleModal>
+    </BumbleCDModal>
   );
 }
 
@@ -259,15 +259,15 @@ export function AppFrame({
 
       <aside
         ref={sidebar}
-        id="waggle-navigation"
+        id="bumblecd-navigation"
         className="wg-sidebar"
         data-open={navigationOpen}
         aria-label="Main navigation"
       >
         <div className="wg-brand-bar">
-          <Link className="wg-brand" to="/" aria-label="Waggle dashboard">
-            <WaggleMark size={22} />
-            <WaggleWordmark />
+          <Link className="wg-brand" to="/" aria-label="BumbleCD dashboard">
+            <BumbleCDMark size={22} />
+            <BumbleCDWordmark />
             <span className="wg-brand-version">v{bootstrap.version}</span>
           </Link>
           <button
@@ -361,7 +361,7 @@ export function AppFrame({
               className="wg-icon-button wg-burger"
               aria-label="Toggle navigation"
               aria-expanded={navigationOpen}
-              aria-controls="waggle-navigation"
+              aria-controls="bumblecd-navigation"
               onClick={onToggleNavigation}
             >
               {navigationOpen

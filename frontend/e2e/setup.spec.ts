@@ -6,7 +6,7 @@ test.use({ baseURL: 'http://127.0.0.1:8769' });
 test('fresh install requires a token, creates one Owner and closes setup', async ({ page }) => {
   await page.goto('/login/');
   await expect(page).toHaveURL(/\/setup\/$/);
-  await expect(page.locator('#waggle-bootstrap')).not.toContainText('test-install-token');
+  await expect(page.locator('#bumblecd-bootstrap')).not.toContainText('test-install-token');
   await page.locator('[name=token]').fill('test-install-token');
   await page.locator('[name=username]').fill('first-owner');
   await page.locator('[name=password]').fill('browser-first-owner-credential');

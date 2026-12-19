@@ -6,12 +6,14 @@ from dataclasses import replace
 
 from django.conf import settings
 
+from apps.deployments.database_templates import managed_environment
 from orchestrator.spec import FileRef
 
 from .catalog import STORES, TEMPLATES
 
 
 def garage_config(env):
+    env = managed_environment(env)
     # This file is delivered as a Swarm secret. Its credentials never enter a Docker config.
     return f"""metadata_dir = "/var/lib/garage/meta"
 data_dir = "/var/lib/garage/data"
@@ -19,13 +21,13 @@ db_engine = "sqlite"
 replication_factor = 1
 rpc_bind_addr = "127.0.0.1:3901"
 rpc_public_addr = "127.0.0.1:3901"
-rpc_secret = {json.dumps(env["WAGGLE_RPC_SECRET"])}
+rpc_secret = {json.dumps(env["BUMBLECD_RPC_SECRET"])}
 [s3_api]
 s3_region = "garage"
 api_bind_addr = "[::]:3900"
 [admin]
 api_bind_addr = "[::]:3903"
-admin_token = {json.dumps(env["WAGGLE_ADMIN_TOKEN"])}
+admin_token = {json.dumps(env["BUMBLECD_ADMIN_TOKEN"])}
 """
 
 
@@ -37,14 +39,14 @@ def runtime_spec(app, spec, values):
             spec,
             secrets=(FileRef(name, "/etc/garage.toml", mode=0o400),),
             args=("/garage", "server", "--single-node", "--default-access-key"),
-            env={k: v for k, v in spec.env.items() if not k.startswith("WAGGLE_")},
+            env={k: v for k, v in spec.env.items() if not k.startswith(("BUMBLECD_", "WAGGLE_"))},
         )
     if app.template_key == "silo":
         return replace(spec, args=("server", "/data", "--console-address", ":9001"))
     if app.database_engine in ("valkey", "redis", "keydb") and values.get("persistent_acl"):
         # The daemon needs write permission to rename its ACL file on SAVE.
         user = "valkey" if app.engine == "valkey" else "redis"
-        password = hashlib.sha256(spec.env["WAGGLE_DB_PASSWORD"].encode()).hexdigest()
+        password = hashlib.sha256(spec.env["BUMBLECD_DB_PASSWORD"].encode()).hexdigest()
         script = f"""set -eu
 if [ ! -s /data/users.acl ]; then
   umask 077

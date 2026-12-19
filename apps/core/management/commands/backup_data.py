@@ -7,7 +7,7 @@ from apps.core.backups import BackupError, dump_database
 
 
 class Command(BaseCommand):
-    help = "Create an online backup of Waggle's database at a new file path."
+    help = "Create an online backup of BumbleCD's database at a new file path."
 
     def add_arguments(self, parser):
         parser.add_argument("destination", type=Path)
@@ -22,4 +22,4 @@ class Command(BaseCommand):
             ) from None
         except (BackupError, OSError) as exc:
             raise CommandError(f"Backup failed: {exc}") from exc
-        self.stdout.write(self.style.SUCCESS(f"Backed up Waggle to {destination}"))
+        self.stdout.write(self.style.SUCCESS(f"Backed up BumbleCD to {destination}"))

@@ -108,7 +108,7 @@ export function screenTitle(screen: Bootstrap['screen']) {
 }
 
 export function documentTitle(crumbs: { label: string }[]) {
-  return crumbs.length > 0 ? `${crumbs[crumbs.length - 1]!.label} · Waggle` : 'Waggle';
+  return crumbs.length > 0 ? `${crumbs[crumbs.length - 1]!.label} · BumbleCD` : 'BumbleCD';
 }
 
 export function catalogIcons() {

@@ -41,7 +41,7 @@ class ManifestLoader(yaml.SafeLoader):
 def parse(raw):
     try:
         if not isinstance(raw, str) or len(raw.encode()) > LIMIT:
-            raise PolicyError("Use a waggle.yaml of at most 64 KiB.")
+            raise PolicyError("Use a bumblecd.yaml of at most 64 KiB.")
         for token in yaml.scan(raw):
             if isinstance(
                 token, (yaml.tokens.AliasToken, yaml.tokens.AnchorToken, yaml.tokens.TagToken)
@@ -53,7 +53,7 @@ def parse(raw):
     if (
         not isinstance(doc, dict)
         or set(doc) != {"apiVersion", "kind", "metadata", "services"}
-        or doc["apiVersion"] != "waggle.io/v1"
+        or doc["apiVersion"] not in ("bumblecd.io/v1", "waggle.io/v1")
         or doc["kind"] != "Stack"
         or not isinstance(doc["metadata"], dict)
         or set(doc["metadata"]) != {"name"}
@@ -61,7 +61,7 @@ def parse(raw):
         or not isinstance(doc["services"], dict)
         or not 1 <= len(doc["services"]) <= 25
     ):
-        raise PolicyError("Expected waggle.io/v1 Stack with metadata.name and 1–25 services.")
+        raise PolicyError("Expected bumblecd.io/v1 Stack with metadata.name and 1–25 services.")
     return doc
 
 
@@ -334,9 +334,11 @@ def sync(pk):
             checkout(
                 root, fleet.repository, revision, [fleet.connection], timeout=45, submodules=False
             )
-            path = root / "waggle.yaml"
+            path = root / "bumblecd.yaml"
+            if not path.exists() and not path.is_symlink():
+                path = root / "waggle.yaml"
             if path.is_symlink() or not path.is_file() or path.stat().st_size > LIMIT:
-                raise PolicyError("Missing or invalid waggle.yaml.")
+                raise PolicyError("Missing or invalid bumblecd.yaml.")
             raw = path.read_text(encoding="utf-8")
         with transaction.atomic():
             current = Fleet.objects.select_for_update().get(pk=pk)
@@ -411,4 +413,4 @@ def change(data, user):
         fleet.message = "Waiting for Git sync"
         fleet.full_clean(exclude=["checked"])
         fleet.save()
-        return "Connected. The controller checks waggle.yaml every minute."
+        return "Connected. The controller checks bumblecd.yaml every minute."

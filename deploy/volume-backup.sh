@@ -7,8 +7,8 @@
 # Application tasks are not stopped; stop the service first for a fully
 # consistent application-level backup.
 #
-#   sudo ./deploy/volume-backup.sh backup  waggle-service-12-api-data /var/backups/waggle/volumes
-#   sudo ./deploy/volume-backup.sh restore waggle-service-12-api-data /var/backups/waggle/volumes/….tgz --yes
+#   sudo ./deploy/volume-backup.sh backup  bumblecd-service-12-api-data /var/backups/bumblecd/volumes
+#   sudo ./deploy/volume-backup.sh restore bumblecd-service-12-api-data /var/backups/bumblecd/volumes/….tgz --yes
 
 set -euo pipefail
 

@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-import os
 import shlex
 from collections.abc import Callable
 from pathlib import Path
+
+from config.environment import setting
 
 from .executor import Executor
 from .preflight import SWARM_PORTS
@@ -18,10 +19,10 @@ def ensure_firewall_ports(
     ports: tuple[str, ...] = SWARM_PORTS,
 ) -> str:
     script = (Path(__file__).resolve().parents[1] / "deploy" / "host-firewall.sh").read_text()
-    cidrs = os.environ.get("WAGGLE_SWARM_FIREWALL_CIDRS", "")
+    cidrs = setting("BUMBLECD_SWARM_FIREWALL_CIDRS", "")
     result = ex.run(
-        shlex.join(["env", f"WAGGLE_SWARM_FIREWALL_CIDRS={cidrs}",
-                    "sh", "-c", script, "waggle-firewall", "swarm", *ports]),
+        shlex.join(["env", f"BUMBLECD_SWARM_FIREWALL_CIDRS={cidrs}",
+                    "sh", "-c", script, "bumblecd-firewall", "swarm", *ports]),
         timeout=60,
     )
     output = result.stdout.strip().splitlines()

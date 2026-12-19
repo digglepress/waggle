@@ -4,11 +4,11 @@ import { ArrowRight } from 'lucide-react';
 import { z } from 'zod';
 
 import type { Bootstrap } from '@/lib/api/contracts';
-import { WaggleMark, WaggleWordmark } from '@/ui/brand';
+import { BumbleCDMark, BumbleCDWordmark } from '@/ui/brand';
 import { AuthProductPanel } from './AuthProductPanel';
 import {
-  WaggleAlert, WaggleButton, WagglePasswordInput, WaggleText,
-  WaggleTextInput,
+  BumbleCDAlert, BumbleCDButton, BumbleCDPasswordInput, BumbleCDText,
+  BumbleCDTextInput,
 } from '@/ui';
 
 const credentials = z.object({
@@ -56,28 +56,28 @@ export function SignIn({
       <div className="wg-auth-shell">
         <main id="auth-main" className="wg-auth-form-panel" tabIndex={-1}>
           <div className="wg-auth-brandbar">
-            <Link className="wg-auth-brand" to="/" aria-label="Waggle home">
-              <WaggleMark size={27} />
-              <WaggleWordmark compact />
+            <Link className="wg-auth-brand" to="/" aria-label="BumbleCD home">
+              <BumbleCDMark size={27} />
+              <BumbleCDWordmark compact />
             </Link>
             <span className="wg-auth-version">v{bootstrap.version}</span>
           </div>
 
           <div className="wg-auth-form-wrap">
             <h1 className="wg-auth-title">Welcome back</h1>
-            <WaggleText className="wg-auth-lede">
+            <BumbleCDText className="wg-auth-lede">
               Sign in to deploy services, inspect workloads, and manage your Swarm cluster.
-            </WaggleText>
+            </BumbleCDText>
 
             {showLoginError && (
-              <WaggleAlert color="red" role="alert">Username and password did not match.</WaggleAlert>
+              <BumbleCDAlert color="red" role="alert">Username and password did not match.</BumbleCDAlert>
             )}
 
             <form className="wg-auth-form" method="post" action={bootstrap.login} noValidate onSubmit={validateBeforeSubmit}>
               <input type="hidden" name="csrfmiddlewaretoken" value={bootstrap.csrf} />
               <input type="hidden" name="next" value={bootstrap.next} />
 
-              <WaggleTextInput
+              <BumbleCDTextInput
                 label="Username"
                 name="username"
                 autoComplete="username"
@@ -88,7 +88,7 @@ export function SignIn({
                 error={errors.username}
                 onChange={() => clearError('username')}
               />
-              <WagglePasswordInput
+              <BumbleCDPasswordInput
                 label="Password"
                 name="password"
                 autoComplete="current-password"
@@ -96,18 +96,18 @@ export function SignIn({
                 error={errors.password}
                 onChange={() => clearError('password')}
               />
-              <WaggleButton
+              <BumbleCDButton
                 type="submit"
                 fullWidth
                 className="wg-auth-submit"
                 rightSection={<ArrowRight size={16} aria-hidden="true" />}
               >
                 Sign in
-              </WaggleButton>
+              </BumbleCDButton>
             </form>
           </div>
 
-          <WaggleText className="wg-auth-foot">Self-hosted control plane · Apache-2.0</WaggleText>
+          <BumbleCDText className="wg-auth-foot">Self-hosted control plane · Apache-2.0</BumbleCDText>
         </main>
 
         <AuthProductPanel scheme={scheme} onToggleScheme={onToggleScheme} />

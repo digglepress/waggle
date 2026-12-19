@@ -3,7 +3,7 @@
 The key ring is derived from ``SECRET_KEYS`` (or ``SECRET_KEY``). New values are
 encrypted with the first key; every configured key can decrypt. To rotate:
 
-1. prepend a new random key to ``WAGGLE_SECRET_KEYS``;
+1. prepend a new random key to ``BUMBLECD_SECRET_KEYS``;
 2. keep the old key after it until every stored value has been rewritten;
 3. remove the old key.
 
@@ -45,5 +45,5 @@ def decrypt(token: str) -> str:
         return _cached_fernet(keys).decrypt(token.encode("ascii")).decode("utf-8")
     except InvalidToken as exc:
         raise ImproperlyConfigured(
-            "could not decrypt a stored value: no configured WAGGLE_SECRET_KEYS entry matches"
+            "could not decrypt a stored value: no configured BUMBLECD_SECRET_KEYS entry matches"
         ) from exc

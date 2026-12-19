@@ -20,6 +20,7 @@ Thumbs.db
 .idea/
 .vscode/
 frontend/node_modules/
+static/bumblecd-ui/
 static/waggle-ui/
 frontend/test-results/
 frontend/playwright-report/

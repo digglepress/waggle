@@ -17,7 +17,8 @@ from apps.deployments import git_oauth, git_views
 from apps.deployments.models import Application, Deployment, Environment, Project
 from apps.servers.models import Server
 
-PAGE_MEDIA_TYPE = "application/vnd.waggle.page+json"
+PAGE_MEDIA_TYPE = "application/vnd.bumblecd.page+json"
+PAGE_MEDIA_TYPES = (PAGE_MEDIA_TYPE, "application/vnd.waggle.page+json")
 
 PAGES = {
     "password_change": ("account", None),
@@ -104,14 +105,14 @@ PANEL_ROUTES = {
 
 def _react_assets():
     """Return the Vite entry assets shared by authenticated and auth shells."""
-    manifest_path = finders.find("waggle-ui/manifest.json")
+    manifest_path = finders.find("bumblecd-ui/manifest.json")
     if manifest_path is None:
         return None
     with open(manifest_path, encoding="utf-8") as source:
         entry = json.load(source)["src/main.tsx"]
     return {
-        "entry": settings.STATIC_URL + "waggle-ui/" + entry["file"],
-        "styles": [settings.STATIC_URL + "waggle-ui/" + path for path in entry.get("css", [])],
+        "entry": settings.STATIC_URL + "bumblecd-ui/" + entry["file"],
+        "styles": [settings.STATIC_URL + "bumblecd-ui/" + path for path in entry.get("css", [])],
     }
 
 
@@ -383,7 +384,7 @@ def _breadcrumbs(route, kwargs, screen):
         "project": "Project",
         "deployment": "Deployment",
     }
-    return [_crumb(labels.get(screen, "Waggle"))]
+    return [_crumb(labels.get(screen, "BumbleCD"))]
 
 
 def _resource_tabs(route, kwargs, user):
@@ -417,7 +418,7 @@ class ReactDashboardMiddleware:
             if route == "core:upgrade" and not has_permission(request.user, "control_plane.manage"):
                 raise PermissionDenied
             # The staff-only audit view redirects direct visits to sign-in.
-            if route == "core:audit" and not request.user.is_staff and request.headers.get("Accept") != PAGE_MEDIA_TYPE:
+            if route == "core:audit" and not request.user.is_staff and request.headers.get("Accept") not in PAGE_MEDIA_TYPES:
                 return None
             if route != "deployments:notifications" and not request.user.is_staff:
                 raise PermissionDenied
@@ -480,7 +481,7 @@ class ReactDashboardMiddleware:
         }
         # React Router requests only the session and resource metadata on navigation.
         # Both responses pass through the same access and object checks above.
-        if request.headers.get("Accept") == PAGE_MEDIA_TYPE:
+        if request.headers.get("Accept") in PAGE_MEDIA_TYPES:
             response = JsonResponse(bootstrap)
         else:
             response = render(request, "react/dashboard.html", {**assets, "bootstrap": bootstrap})

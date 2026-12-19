@@ -1,26 +1,26 @@
-# Managed Caddy configuration for the Waggle control plane and deployed services.
+# Managed Caddy configuration for the BumbleCD control plane and deployed services.
 #
 #   sudo cp deploy/Caddyfile.example /etc/caddy/Caddyfile
-#   sudo sed -i 's/waggle.example.org/your.host/' /etc/caddy/Caddyfile
-#   Set WAGGLE_CADDY_EDGE=1 and start deploy/edge-caddy.yml before reloading.
+#   sudo sed -i 's/bumblecd.example.org/your.host/' /etc/caddy/Caddyfile
+#   Set BUMBLECD_CADDY_EDGE=1 and start deploy/edge-caddy.yml before reloading.
 #
-# Caddy obtains and renews the certificate. Keep Waggle bound to localhost:
-#   WAGGLE_HTTP_PORT=127.0.0.1:8000
-#   WAGGLE_ALLOWED_HOSTS=your.host
-#   WAGGLE_CSRF_TRUSTED_ORIGINS=https://your.host
-#   WAGGLE_SECURE_COOKIES=1
+# Caddy obtains and renews the certificate. Keep BumbleCD bound to localhost:
+#   BUMBLECD_HTTP_PORT=127.0.0.1:8000
+#   BUMBLECD_ALLOWED_HOSTS=your.host
+#   BUMBLECD_CSRF_TRUSTED_ORIGINS=https://your.host
+#   BUMBLECD_SECURE_COOKIES=1
 
 {
 	servers {
 		strict_sni_host on
 	}
 	on_demand_tls {
-		ask http://127.0.0.1:8000/_waggle/edge/certificate
+		ask http://127.0.0.1:8000/_bumblecd/edge/certificate
 	}
 }
 
-waggle.example.org {
-	@internal path /_waggle/edge/certificate
+bumblecd.example.org {
+	@internal path /_bumblecd/edge/certificate /_waggle/edge/certificate
 	respond @internal 404
 
 	encode zstd gzip
@@ -34,7 +34,7 @@ waggle.example.org {
 	}
 
 	log {
-		output file /var/log/caddy/waggle-access.log {
+		output file /var/log/caddy/bumblecd-access.log {
 			roll_size 20MiB
 			roll_keep 5
 		}

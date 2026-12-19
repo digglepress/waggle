@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import paramiko
+from django.conf import settings
 
 from apps.deployments.services import owned_service
 from apps.servers.models import Server
@@ -155,11 +156,11 @@ def _run_local(args):
 def _run_ssh(options, args):
     if options.restricted:
         encoded = base64.b64encode(args[4].encode()).decode()
-        protocol = "waggle-probe" if len(args) == 6 else "waggle-terminal"
+        protocol = settings.INSTALLATION_NAMESPACE + ("-probe" if len(args) == 6 else "-terminal")
         command = shlex.join([protocol, *args[:4], encoded, *args[5:]])
     else:
         sudo = [] if options.user == "root" else ["sudo", "-n"]
-        command = shlex.join([*sudo, "sh", "-c", GUARD.read_text(), "waggle-terminal", *args])
+        command = shlex.join([*sudo, "sh", "-c", GUARD.read_text(), "bumblecd-terminal", *args])
 
     client = paramiko.SSHClient()
     client.set_missing_host_key_policy(PinnedHostKey(options.pin))

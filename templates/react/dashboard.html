@@ -4,15 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#04080F" id="meta-theme-color">
-  <title>Waggle</title>
+  <title>BumbleCD</title>
   <script src="{% static 'js/theme.js' %}"></script>
-  <link rel="icon" type="image/png" sizes="512x512" href="{% static 'waggle.png' %}">
+  <link rel="icon" type="image/png" sizes="512x512" href="{% static 'bumblecd.png' %}">
   {% for style in styles %}<link rel="stylesheet" href="{{ style }}">{% endfor %}
   <script type="module" src="{{ entry }}"></script>
 </head>
 <body>
-  {{ bootstrap|json_script:"waggle-bootstrap" }}
-  <div id="waggle-root"><p role="status">Loading Waggle. If this message persists, reload the page.</p></div>
-  <noscript>Enable JavaScript to use the Waggle dashboard.</noscript>
+  {{ bootstrap|json_script:"bumblecd-bootstrap" }}
+  <div id="bumblecd-root"><p role="status">Loading BumbleCD. If this message persists, reload the page.</p></div>
+  <noscript>Enable JavaScript to use the BumbleCD dashboard.</noscript>
 </body>
 </html>

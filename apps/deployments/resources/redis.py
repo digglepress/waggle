@@ -13,7 +13,7 @@ def run(t, op, d):
     with redis.Redis(
         host=t.host,
         port=t.port,
-        password=t.env["WAGGLE_DB_PASSWORD"],
+        password=t.env["BUMBLECD_DB_PASSWORD"],
         socket_connect_timeout=4,
         socket_timeout=5,
         decode_responses=True,

@@ -6,8 +6,8 @@ import {
 } from 'lucide-react';
 
 import {
-  WaggleAlert, WaggleAnchor, WaggleButton, WaggleCard, WaggleGroup, WaggleModal,
-  WaggleNativeSelect, WaggleProgress, WaggleSimpleGrid, WaggleSkeleton, WaggleStack, WaggleText, WaggleTextInput, WaggleTitle,
+  BumbleCDAlert, BumbleCDAnchor, BumbleCDButton, BumbleCDCard, BumbleCDGroup, BumbleCDModal,
+  BumbleCDNativeSelect, BumbleCDProgress, BumbleCDSimpleGrid, BumbleCDSkeleton, BumbleCDStack, BumbleCDText, BumbleCDTextInput, BumbleCDTitle,
 } from './primitives';
 
 /* ------------------------------- Headers ------------------------------- */
@@ -280,7 +280,7 @@ export function ProgressMeter({ value, max, label }: { value: number; max: numbe
       aria-valuenow={value}
       aria-label={label ?? `${value} of ${max}`}
     >
-      <WaggleProgress value={percent} color={tone === 'success' ? 'green' : tone === 'warning' ? 'yellow' : 'red'} size="xs" radius="xl" />
+      <BumbleCDProgress value={percent} color={tone === 'success' ? 'green' : tone === 'warning' ? 'yellow' : 'red'} size="xs" radius="xl" />
     </div>
   );
 }
@@ -453,12 +453,12 @@ export function EmptyState({ icon, title, description, actions, tone }: {
 export function LoadingState({ label = 'Loading', rows = 3 }: { label?: string; rows?: number }) {
   return (
     <div role="status" aria-live="polite" aria-label={label}>
-      <WaggleStack gap="sm">
-        <WaggleSkeleton height={44} radius="md" />
+      <BumbleCDStack gap="sm">
+        <BumbleCDSkeleton height={44} radius="md" />
         {Array.from({ length: rows }, (_, index) => (
-          <WaggleSkeleton key={index} height={54} radius="md" />
+          <BumbleCDSkeleton key={index} height={54} radius="md" />
         ))}
-      </WaggleStack>
+      </BumbleCDStack>
     </div>
   );
 }
@@ -473,10 +473,10 @@ export function ErrorState({ title = 'This page could not load', description, on
     <section className="wg-state" data-tone="danger" role="alert">
       <span className="wg-state-icon" aria-hidden="true"><AlertTriangle size={20} strokeWidth={1.75} /></span>
       <h2 className="wg-state-title">{title}</h2>
-      <p className="wg-state-description">{description ?? 'Waggle could not reach the control plane. Check your connection and try again.'}</p>
+      <p className="wg-state-description">{description ?? 'BumbleCD could not reach the control plane. Check your connection and try again.'}</p>
       {onRetry && (
         <div className="wg-state-actions">
-          <WaggleButton variant="default" onClick={onRetry} leftSection={<RefreshCw size={15} strokeWidth={1.75} />}>{retryLabel}</WaggleButton>
+          <BumbleCDButton variant="default" onClick={onRetry} leftSection={<RefreshCw size={15} strokeWidth={1.75} />}>{retryLabel}</BumbleCDButton>
         </div>
       )}
     </section>
@@ -489,7 +489,7 @@ export function MissingState({ description = 'The resource may have been deleted
       icon={<CircleSlash size={20} strokeWidth={1.75} />}
       title="Resource not found"
       description={description}
-      actions={<WaggleButton component={Link} to="/apps/">Back to projects</WaggleButton>}
+      actions={<BumbleCDButton component={Link} to="/apps/">Back to projects</BumbleCDButton>}
     />
   );
 }
@@ -500,7 +500,7 @@ export function UnavailableState({ description = 'Your account does not have per
       icon={<ShieldAlert size={20} strokeWidth={1.75} />}
       title="Access denied"
       description={description}
-      actions={<WaggleButton component={Link} to="/">Back to dashboard</WaggleButton>}
+      actions={<BumbleCDButton component={Link} to="/">Back to dashboard</BumbleCDButton>}
     />
   );
 }
@@ -511,12 +511,12 @@ export function PartialNotice({ title = 'Some data could not be loaded', childre
   onRetry?: () => void;
 }) {
   return (
-    <WaggleAlert color="yellow" title={title} icon={<AlertTriangle size={16} strokeWidth={1.75} />}>
-      <WaggleGroup justify="space-between" align="center">
-        <WaggleText size="sm">{children}</WaggleText>
-        {onRetry && <WaggleButton size="xs" variant="default" onClick={onRetry}>Retry</WaggleButton>}
-      </WaggleGroup>
-    </WaggleAlert>
+    <BumbleCDAlert color="yellow" title={title} icon={<AlertTriangle size={16} strokeWidth={1.75} />}>
+      <BumbleCDGroup justify="space-between" align="center">
+        <BumbleCDText size="sm">{children}</BumbleCDText>
+        {onRetry && <BumbleCDButton size="xs" variant="default" onClick={onRetry}>Retry</BumbleCDButton>}
+      </BumbleCDGroup>
+    </BumbleCDAlert>
   );
 }
 
@@ -531,7 +531,7 @@ export function SearchField({ value, onChange, label = 'Search', placeholder }: 
   return (
     <div className="wg-search" role="search">
       <Search size={15} strokeWidth={1.75} aria-hidden="true" />
-      <WaggleTextInput
+      <BumbleCDTextInput
         aria-label={label}
         placeholder={placeholder ?? label}
         value={value}
@@ -545,9 +545,9 @@ export function SearchField({ value, onChange, label = 'Search', placeholder }: 
 
 export function FormFieldGrid({ children, cols = { base: 1, sm: 2, lg: 3 } }: {
   children: ReactNode;
-  cols?: ComponentProps<typeof WaggleSimpleGrid>['cols'];
+  cols?: ComponentProps<typeof BumbleCDSimpleGrid>['cols'];
 }) {
-  return <WaggleSimpleGrid cols={cols}>{children}</WaggleSimpleGrid>;
+  return <BumbleCDSimpleGrid cols={cols}>{children}</BumbleCDSimpleGrid>;
 }
 
 export function FormActions({ children, hint }: { children: ReactNode; hint?: string }) {
@@ -608,35 +608,35 @@ export function ConfirmDialog({ opened, onClose, onConfirm, title, description, 
   tone?: 'danger' | 'brand';
 }) {
   return (
-    <WaggleDialogShell opened={opened} onClose={onClose} title={title}>
-      <WaggleStack gap="md">
+    <BumbleCDDialogShell opened={opened} onClose={onClose} title={title}>
+      <BumbleCDStack gap="md">
         <div className="wg-confirm-copy">{description}</div>
-        <WaggleGroup justify="flex-end" gap="sm">
-          <WaggleButton variant="default" onClick={onClose} disabled={busy}>Cancel</WaggleButton>
-          <WaggleButton
+        <BumbleCDGroup justify="flex-end" gap="sm">
+          <BumbleCDButton variant="default" onClick={onClose} disabled={busy}>Cancel</BumbleCDButton>
+          <BumbleCDButton
             color={tone === 'danger' ? 'red' : undefined}
             onClick={onConfirm}
             loading={busy}
             disabled={busy}
           >
             {confirmLabel}
-          </WaggleButton>
-        </WaggleGroup>
-      </WaggleStack>
-    </WaggleDialogShell>
+          </BumbleCDButton>
+        </BumbleCDGroup>
+      </BumbleCDStack>
+    </BumbleCDDialogShell>
   );
 }
 
-function WaggleDialogShell({ opened, onClose, title, children }: {
+function BumbleCDDialogShell({ opened, onClose, title, children }: {
   opened: boolean;
   onClose: () => void;
   title: string;
   children: ReactNode;
 }) {
   return (
-    <WaggleModal opened={opened} onClose={onClose} title={title}>
+    <BumbleCDModal opened={opened} onClose={onClose} title={title}>
       {children}
-    </WaggleModal>
+    </BumbleCDModal>
   );
 }
 
@@ -669,7 +669,7 @@ export function ResourceTabs({ items, label = 'Resource sections' }: {
   }, [active]);
   return (
     <nav ref={strip} className="wg-tabs" aria-label={label}>
-      <WaggleNativeSelect className="wg-tab-picker" aria-label={label} value={active ?? ''}
+      <BumbleCDNativeSelect className="wg-tab-picker" aria-label={label} value={active ?? ''}
         data={items.map(item => ({ value: item.href, label: item.label }))}
         onChange={event => void navigate(event.currentTarget.value)} />
       {items.map((item) => (
@@ -697,18 +697,18 @@ export function PaginationControls({ page, pages, onPage, buildHref }: {
       {buildHref ? (
         <>
           {page > 1
-            ? <WaggleButton component={Link} to={buildHref(prev)} variant="default" size="xs">Previous</WaggleButton>
-            : <WaggleButton variant="default" size="xs" disabled>Previous</WaggleButton>}
+            ? <BumbleCDButton component={Link} to={buildHref(prev)} variant="default" size="xs">Previous</BumbleCDButton>
+            : <BumbleCDButton variant="default" size="xs" disabled>Previous</BumbleCDButton>}
           <span className="wg-count">Page {page} of {pages}</span>
           {page < pages
-            ? <WaggleButton component={Link} to={buildHref(next)} variant="default" size="xs">Next</WaggleButton>
-            : <WaggleButton variant="default" size="xs" disabled>Next</WaggleButton>}
+            ? <BumbleCDButton component={Link} to={buildHref(next)} variant="default" size="xs">Next</BumbleCDButton>
+            : <BumbleCDButton variant="default" size="xs" disabled>Next</BumbleCDButton>}
         </>
       ) : (
         <>
-          <WaggleButton variant="default" size="xs" disabled={page <= 1} onClick={() => onPage?.(prev)}>Previous</WaggleButton>
+          <BumbleCDButton variant="default" size="xs" disabled={page <= 1} onClick={() => onPage?.(prev)}>Previous</BumbleCDButton>
           <span className="wg-count">Page {page} of {pages}</span>
-          <WaggleButton variant="default" size="xs" disabled={page >= pages} onClick={() => onPage?.(next)}>Next</WaggleButton>
+          <BumbleCDButton variant="default" size="xs" disabled={page >= pages} onClick={() => onPage?.(next)}>Next</BumbleCDButton>
         </>
       )}
     </nav>
@@ -736,4 +736,4 @@ export function InlineError({ children }: { children: ReactNode }) {
   return <p className="wg-inline-error" role="alert"><AlertTriangle size={14} strokeWidth={1.75} aria-hidden="true" />{children}</p>;
 }
 
-export { WaggleAnchor, WaggleCard, WaggleStack, WaggleTitle };
+export { BumbleCDAnchor, BumbleCDCard, BumbleCDStack, BumbleCDTitle };

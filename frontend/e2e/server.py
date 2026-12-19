@@ -81,13 +81,13 @@ def seed_metrics(scope, registry):
 
 
 def main():
-    with TemporaryDirectory(prefix="waggle-browser-") as directory:
+    with TemporaryDirectory(prefix="bumblecd-browser-") as directory:
         os.environ.update(
             DJANGO_SETTINGS_MODULE="config.settings.dev",
-            WAGGLE_DATA_DIR=directory,
-            WAGGLE_DATABASE_URL="",
-            WAGGLE_ORCHESTRATOR="orchestrator.fake:FakeOrchestrator",
-            WAGGLE_ALLOWED_HOSTS="127.0.0.1",
+            BUMBLECD_DATA_DIR=directory,
+            BUMBLECD_DATABASE_URL="",
+            BUMBLECD_ORCHESTRATOR="orchestrator.fake:FakeOrchestrator",
+            BUMBLECD_ALLOWED_HOSTS="127.0.0.1",
         )
         import django
 

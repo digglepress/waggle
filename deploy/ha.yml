@@ -1,18 +1,18 @@
 # Optional overlay for externally provisioned HA installations.
 # Run one Compose project per Swarm manager alongside edge-caddy.yml.
-# Provide WAGGLE_DATABASE_URL, WAGGLE_REDIS_URL and WAGGLE_SHARED_DATA=1 in .env.
+# Provide BUMBLECD_DATABASE_URL, BUMBLECD_REDIS_URL and BUMBLECD_SHARED_DATA=1 in .env.
 services:
   web:
     environment:
-      WAGGLE_HA: "1"
-      WAGGLE_SKIP_MIGRATE: "1"
+      BUMBLECD_HA: "1"
+      BUMBLECD_SKIP_MIGRATE: "1"
   worker:
     environment:
-      WAGGLE_HA: "1"
-      WAGGLE_READINESS_DIR: /var/lib/waggle/routes
-      WAGGLE_LOCAL_ROUTES_DIR: /run/waggle-routes
+      BUMBLECD_HA: "1"
+      BUMBLECD_READINESS_DIR: /var/lib/bumblecd/routes
+      BUMBLECD_LOCAL_ROUTES_DIR: /run/bumblecd-routes
 
 volumes:
-  waggle-data:
-    name: waggle-ha-data
+  bumblecd-data:
+    name: "${BUMBLECD_HA_VOLUME:-bumblecd-ha-data}"
     external: true

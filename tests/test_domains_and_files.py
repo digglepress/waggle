@@ -145,7 +145,7 @@ class DomainsAndFilesViewsTests(TestCase):
         from apps.deployments.services import service_name
 
         live = ServiceInfo("service-id", service_name(self.app), "nginx", "replicated", 1, 1, labels={
-            "waggle.app-id": str(self.app.pk), "waggle.domains": "live.example.org",
+            "bumblecd.app-id": str(self.app.pk), "bumblecd.domains": "live.example.org",
             "traefik.http.routers.api.tls": "true",
         })
         with patch("apps.deployments.ui_api.cluster_status", return_value=ClusterStatus(ok=True, services=[live])):
@@ -161,7 +161,7 @@ class DomainsAndFilesViewsTests(TestCase):
         self.app.domains.create(hostname="api.example.org")
         manager.list_services.return_value = [
             ServiceInfo("another", "previous-service", "nginx", "replicated", 1, 1, labels={
-                "waggle.app-id": "999",
+                "bumblecd.app-id": "999",
                 "traefik.http.routers.previous-service.rule": "Host(`api.example.org`)",
             }),
         ]
@@ -173,7 +173,7 @@ class DomainsAndFilesViewsTests(TestCase):
             manager = orchestrator.return_value
             manager.get_service.return_value = ServiceInfo(
                 "service-id", "api", "nginx", "replicated", 1, 1,
-                labels={"waggle.app-id": str(self.app.pk)},
+                labels={"bumblecd.app-id": str(self.app.pk)},
             )
             manager.previous_service_labels.return_value = {
                 "traefik.http.routers.api.rule": "Host(`old.example.org`)",

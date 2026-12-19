@@ -19,7 +19,7 @@ find "$1" -mindepth 1 -maxdepth 1 -exec sh -c '
     fi
     printf "%s\000%s\000" "$kind" "${item##*/}"
   done
-' waggle-file-entry {} +
+' bumblecd-file-entry {} +
 """
 
 PREVIEW_FILE = f"""
@@ -47,7 +47,7 @@ def file_command(action, path):
     script = {"list": LIST_DIRECTORY, "preview": PREVIEW_FILE}.get(action)
     if script is None:
         raise BrowserError("Unknown filesystem operation.")
-    return shlex.join(["/bin/sh", "-c", script, "waggle-files", str(path)])
+    return shlex.join(["/bin/sh", "-c", script, "bumblecd-files", str(path)])
 
 
 def parse_file_response(action, path, result):

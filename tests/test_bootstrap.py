@@ -26,7 +26,7 @@ def base_executor(
         .add("docker version", stdout="27.5.1\n")
         .add("docker info", stdout=swarm_state)
         .add("id -u", stdout="0\n")
-        .add("waggle-firewall swarm", stdout="iptables\n")
+        .add("bumblecd-firewall swarm", stdout="iptables\n")
         .add("docker swarm join", stdout="This node joined a swarm as a worker.\n")
     )
 
@@ -103,7 +103,7 @@ class BootstrapTests(SimpleTestCase):
         self.assertEqual(len(update), 1)
         labels = update[0][2]["labels"]
         self.assertEqual(labels["zone"], "eu")
-        self.assertEqual(labels["waggle.managed"], "true")
+        self.assertEqual(labels["bumblecd.managed"], "true")
         self.assertIn("==> Joining the swarm", self.lines)
 
     def test_manager_role_uses_manager_token(self):

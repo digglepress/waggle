@@ -5,8 +5,8 @@ import type { Bootstrap } from '@/lib/api/contracts';
 import { PendingForms } from '@/lib/hooks';
 import { documentTitle, screenTitle } from '@/lib/routes';
 import { useUiStore } from '@/stores/ui';
-import { WaggleTheme } from '@/theme/WaggleTheme';
-import { AppFrame, LoadingState, WaggleBox } from '@/ui';
+import { BumbleCDTheme } from '@/theme/BumbleCDTheme';
+import { AppFrame, LoadingState, BumbleCDBox } from '@/ui';
 
 export function App() {
   const [pending] = useState(() => new Set<symbol>());
@@ -19,14 +19,14 @@ export function App() {
   useEffect(() => {
     document.title = bootstrap.breadcrumbs.length
       ? documentTitle(bootstrap.breadcrumbs)
-      : screenTitle(bootstrap.screen) + ' · Waggle';
+      : screenTitle(bootstrap.screen) + ' · BumbleCD';
   }, [bootstrap]);
 
   return (
-    <WaggleTheme scheme={scheme}>
+    <BumbleCDTheme scheme={scheme}>
       <PendingForms.Provider value={pending}><Outlet /></PendingForms.Provider>
       <ScrollRestoration />
-    </WaggleTheme>
+    </BumbleCDTheme>
   );
 }
 
@@ -48,11 +48,11 @@ export function Workspace() {
       tabs={bootstrap.tabs}
       messages={bootstrap.messages}
     >
-      <WaggleBox key={pathname}>
+      <BumbleCDBox key={pathname}>
         <Suspense fallback={<LoadingState label="Loading page" />}>
           <Outlet />
         </Suspense>
-      </WaggleBox>
+      </BumbleCDBox>
     </AppFrame>
   );
 }

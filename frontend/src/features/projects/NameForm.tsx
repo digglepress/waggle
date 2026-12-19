@@ -6,7 +6,7 @@ import { request } from '@/lib/api/client';
 import type { Bootstrap } from '@/lib/api/contracts';
 import { useDraft, useUnsavedChanges } from '@/lib/hooks';
 import {
-  FormActions, FormSection, PageHeader, WaggleAlert, WaggleButton, WaggleTextInput,
+  FormActions, FormSection, PageHeader, BumbleCDAlert, BumbleCDButton, BumbleCDTextInput,
 } from '@/ui';
 
 const nameSchema = z.object({ name: z.string().trim().min(1, 'Enter a name.').max(80) });
@@ -24,7 +24,7 @@ function toSlugPreview(value: string) {
 export function NameForm({ bootstrap }: { bootstrap: Bootstrap }) {
   const navigate = useNavigate();
   const environment = bootstrap.screen === 'newEnvironment';
-  const [name, setName, clearDraft] = useDraft('waggle-draft:' + bootstrap.screen + ':' + (bootstrap.id ?? 'new'));
+  const [name, setName, clearDraft] = useDraft('bumblecd-draft:' + bootstrap.screen + ':' + (bootstrap.id ?? 'new'));
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   useUnsavedChanges(!busy && name.trim().length > 0);
@@ -62,11 +62,11 @@ export function NameForm({ bootstrap }: { bootstrap: Bootstrap }) {
 
       <FormSection
         title={environment ? 'Environment details' : 'Project details'}
-        description="Waggle generates a URL-safe slug from the name. You can change the display name later."
+        description="BumbleCD generates a URL-safe slug from the name. You can change the display name later."
       >
-        {error && <WaggleAlert color="red" title="Could not save">{error}</WaggleAlert>}
+        {error && <BumbleCDAlert color="red" title="Could not save">{error}</BumbleCDAlert>}
         <form className="wg-form wg-form-narrow" onSubmit={(event) => { event.preventDefault(); void save(); }}>
-          <WaggleTextInput
+          <BumbleCDTextInput
             label="Name"
             description={environment ? 'For example Staging or Production.' : 'For example Customer portal or Internal tools.'}
             required
@@ -84,16 +84,16 @@ export function NameForm({ bootstrap }: { bootstrap: Bootstrap }) {
             </div>
           )}
           <FormActions hint={name.trim() ? 'Draft saved for this browser session.' : undefined}>
-            <WaggleButton type="submit" loading={busy} disabled={busy}>
+            <BumbleCDButton type="submit" loading={busy} disabled={busy}>
               Create
-            </WaggleButton>
-            <WaggleButton
+            </BumbleCDButton>
+            <BumbleCDButton
               component={Link}
               to={environment ? '/apps/projects/' + bootstrap.id + '/' : '/apps/'}
               variant="default"
             >
               Cancel
-            </WaggleButton>
+            </BumbleCDButton>
           </FormActions>
         </form>
       </FormSection>

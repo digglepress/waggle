@@ -6,9 +6,9 @@ import { request, useResource } from '@/lib/api/client';
 import { useUnsavedChanges } from '@/lib/hooks';
 import type { Bootstrap } from '@/lib/api/contracts';
 import {
-  ErrorState, FormSection, LoadingState, PageHeader, StickyActionBar, WaggleAlert, WaggleButton,
-  WaggleCard, WaggleCheckbox, WaggleGroup, WaggleModal, WaggleNativeSelect, WaggleStack,
-  WaggleTable, WaggleTextarea, WaggleText, WaggleTextInput,
+  ErrorState, FormSection, LoadingState, PageHeader, StickyActionBar, BumbleCDAlert, BumbleCDButton,
+  BumbleCDCard, BumbleCDCheckbox, BumbleCDGroup, BumbleCDModal, BumbleCDNativeSelect, BumbleCDStack,
+  BumbleCDTable, BumbleCDTextarea, BumbleCDText, BumbleCDTextInput,
 } from '@/ui';
 
 const versioned = z.object({ name: z.string(), version: z.string() });
@@ -166,46 +166,46 @@ function VariablesForm({ data, path, csrf }: {
       title="Environment variables"
       description={`${items.length} variables · applied on next rollout`}
     >
-      <WaggleStack gap="md">
-        {error && <WaggleAlert color="red">{error}</WaggleAlert>}
-        {message && <WaggleAlert color="green">{message}</WaggleAlert>}
-        <WaggleGroup justify="space-between" align="center" wrap="wrap">
-          <WaggleText size="sm">Values stay masked, or switch to the editor for a .env-style view.</WaggleText>
-          <WaggleGroup gap="sm" wrap="nowrap">
-            <WaggleNativeSelect
+      <BumbleCDStack gap="md">
+        {error && <BumbleCDAlert color="red">{error}</BumbleCDAlert>}
+        {message && <BumbleCDAlert color="green">{message}</BumbleCDAlert>}
+        <BumbleCDGroup justify="space-between" align="center" wrap="wrap">
+          <BumbleCDText size="sm">Values stay masked, or switch to the editor for a .env-style view.</BumbleCDText>
+          <BumbleCDGroup gap="sm" wrap="nowrap">
+            <BumbleCDNativeSelect
               aria-label="Environment variable view"
               value={mode}
               data={[{ value: 'list', label: 'List view' }, { value: 'editor', label: '.env editor' }]}
               onChange={(event) => setMode(event.currentTarget.value as 'list' | 'editor')}
             />
-            {mode === 'list' && <WaggleButton leftSection={<Plus size={15} />} onClick={openAdd}>Add variable</WaggleButton>}
-          </WaggleGroup>
-        </WaggleGroup>
+            {mode === 'list' && <BumbleCDButton leftSection={<Plus size={15} />} onClick={openAdd}>Add variable</BumbleCDButton>}
+          </BumbleCDGroup>
+        </BumbleCDGroup>
         {mode === 'list' ? (
-          <WaggleStack gap="sm">
-            {items.length === 0 ? <WaggleText size="sm">No environment variables configured.</WaggleText> : (
+          <BumbleCDStack gap="sm">
+            {items.length === 0 ? <BumbleCDText size="sm">No environment variables configured.</BumbleCDText> : (
               <div className="wg-table-wrap">
-                <WaggleTable className="wg-table" striped highlightOnHover>
+                <BumbleCDTable className="wg-table" striped highlightOnHover>
                   <thead><tr><th>Key</th><th>Value</th><th>Scope</th><th aria-label="Actions" /></tr></thead>
                   <tbody>{items.map((item, index) => (
                     <tr key={item.name}>
                       <td><code>{item.name}</code></td>
                       <td><code>{visible[item.name] ? item.value : '•'.repeat(Math.min(24, Math.max(8, item.value.length)))}</code></td>
-                      <td><WaggleText size="xs">{item.buildtime ? 'build' : ''}{item.buildtime && item.runtime ? ' · ' : ''}{item.runtime ? 'runtime' : ''}</WaggleText></td>
-                      <td><WaggleGroup gap="xs" justify="flex-end" wrap="nowrap">
-                        <WaggleButton variant="default" size="xs" aria-label={visible[item.name] ? 'Hide value' : 'Show value'} onClick={() => setVisible((current) => ({ ...current, [item.name]: !current[item.name] }))}>{visible[item.name] ? <EyeOff size={15} /> : <Eye size={15} />}</WaggleButton>
-                        <WaggleButton variant="default" size="xs" aria-label="Copy value" onClick={() => void navigator.clipboard?.writeText(item.value)}><Copy size={15} /></WaggleButton>
-                        <WaggleButton variant="default" size="xs" aria-label="Edit variable" onClick={() => openEdit(index)}><Pencil size={15} /></WaggleButton>
-                        <WaggleButton variant="default" size="xs" color="red" aria-label="Delete variable" onClick={() => { setItems((current) => current.filter((_, row) => row !== index)); setDirty(true); }}><Trash2 size={15} /></WaggleButton>
-                      </WaggleGroup></td>
+                      <td><BumbleCDText size="xs">{item.buildtime ? 'build' : ''}{item.buildtime && item.runtime ? ' · ' : ''}{item.runtime ? 'runtime' : ''}</BumbleCDText></td>
+                      <td><BumbleCDGroup gap="xs" justify="flex-end" wrap="nowrap">
+                        <BumbleCDButton variant="default" size="xs" aria-label={visible[item.name] ? 'Hide value' : 'Show value'} onClick={() => setVisible((current) => ({ ...current, [item.name]: !current[item.name] }))}>{visible[item.name] ? <EyeOff size={15} /> : <Eye size={15} />}</BumbleCDButton>
+                        <BumbleCDButton variant="default" size="xs" aria-label="Copy value" onClick={() => void navigator.clipboard?.writeText(item.value)}><Copy size={15} /></BumbleCDButton>
+                        <BumbleCDButton variant="default" size="xs" aria-label="Edit variable" onClick={() => openEdit(index)}><Pencil size={15} /></BumbleCDButton>
+                        <BumbleCDButton variant="default" size="xs" color="red" aria-label="Delete variable" onClick={() => { setItems((current) => current.filter((_, row) => row !== index)); setDirty(true); }}><Trash2 size={15} /></BumbleCDButton>
+                      </BumbleCDGroup></td>
                     </tr>
                   ))}</tbody>
-                </WaggleTable>
+                </BumbleCDTable>
               </div>
             )}
-          </WaggleStack>
+          </BumbleCDStack>
         ) : (
-          <WaggleTextarea
+          <BumbleCDTextarea
             label=".env editor"
             description="Paste or edit one NAME=value entry per line. Pasting several entries into the add form creates separate variables."
             value={varsText}
@@ -219,28 +219,28 @@ function VariablesForm({ data, path, csrf }: {
           />
         )}
         <StickyActionBar dirty={dirty} hint="Unsaved variable changes">
-          <WaggleButton loading={busy} disabled={busy} onClick={() => void save(mode === 'list' ? { items } : { variables: varsText })}>Save variables</WaggleButton>
+          <BumbleCDButton loading={busy} disabled={busy} onClick={() => void save(mode === 'list' ? { items } : { variables: varsText })}>Save variables</BumbleCDButton>
         </StickyActionBar>
-      </WaggleStack>
-      <WaggleModal size="lg" opened={modalOpen} onClose={() => setModalOpen(false)} title={editing === null ? 'New environment variable' : 'Edit environment variable'}>
-        <WaggleStack gap="md">
-          {formError && <WaggleAlert color="red">{formError}</WaggleAlert>}
-          <WaggleTextInput label="Name" required value={draft.name} placeholder="APP_MODE" onPaste={pasteMultiple} onChange={(event) => setDraft({ ...draft, name: event.currentTarget.value })} />
-          <WaggleTextInput label="Value" required value={draft.value} placeholder="production" onPaste={pasteMultiple} onChange={(event) => setDraft({ ...draft, value: event.currentTarget.value })} />
+      </BumbleCDStack>
+      <BumbleCDModal size="lg" opened={modalOpen} onClose={() => setModalOpen(false)} title={editing === null ? 'New environment variable' : 'Edit environment variable'}>
+        <BumbleCDStack gap="md">
+          {formError && <BumbleCDAlert color="red">{formError}</BumbleCDAlert>}
+          <BumbleCDTextInput label="Name" required value={draft.name} placeholder="APP_MODE" onPaste={pasteMultiple} onChange={(event) => setDraft({ ...draft, name: event.currentTarget.value })} />
+          <BumbleCDTextInput label="Value" required value={draft.value} placeholder="production" onPaste={pasteMultiple} onChange={(event) => setDraft({ ...draft, value: event.currentTarget.value })} />
           <div className="wg-grid wg-grid-2">
-            <WaggleNativeSelect label="Value type" value={draft.value_type} data={[{ value: 'single', label: 'Single line' }, { value: 'multiline', label: 'Multiline' }]} onChange={(event) => setDraft({ ...draft, value_type: event.currentTarget.value as VariableItem['value_type'] })} />
-            <WaggleNativeSelect label="Interpolation" value={draft.interpolation} data={[{ value: 'interpolate', label: 'Interpolate $VARIABLES' }, { value: 'literal', label: 'Literal value' }]} onChange={(event) => setDraft({ ...draft, interpolation: event.currentTarget.value as VariableItem['interpolation'] })} />
+            <BumbleCDNativeSelect label="Value type" value={draft.value_type} data={[{ value: 'single', label: 'Single line' }, { value: 'multiline', label: 'Multiline' }]} onChange={(event) => setDraft({ ...draft, value_type: event.currentTarget.value as VariableItem['value_type'] })} />
+            <BumbleCDNativeSelect label="Interpolation" value={draft.interpolation} data={[{ value: 'interpolate', label: 'Interpolate $VARIABLES' }, { value: 'literal', label: 'Literal value' }]} onChange={(event) => setDraft({ ...draft, interpolation: event.currentTarget.value as VariableItem['interpolation'] })} />
           </div>
           <div className="wg-grid wg-grid-2">
-            <WaggleCheckbox label="Available during build" checked={draft.buildtime} onChange={(event) => setDraft({ ...draft, buildtime: event.currentTarget.checked })} />
-            <WaggleCheckbox label="Available in the container" checked={draft.runtime} onChange={(event) => setDraft({ ...draft, runtime: event.currentTarget.checked })} />
+            <BumbleCDCheckbox label="Available during build" checked={draft.buildtime} onChange={(event) => setDraft({ ...draft, buildtime: event.currentTarget.checked })} />
+            <BumbleCDCheckbox label="Available in the container" checked={draft.runtime} onChange={(event) => setDraft({ ...draft, runtime: event.currentTarget.checked })} />
           </div>
-          <WaggleGroup justify="flex-end">
-            <WaggleButton variant="default" onClick={() => setModalOpen(false)}>Cancel</WaggleButton>
-            <WaggleButton onClick={submitDraft}>{editing === null ? 'Add variable' : 'Save variable'}</WaggleButton>
-          </WaggleGroup>
-        </WaggleStack>
-      </WaggleModal>
+          <BumbleCDGroup justify="flex-end">
+            <BumbleCDButton variant="default" onClick={() => setModalOpen(false)}>Cancel</BumbleCDButton>
+            <BumbleCDButton onClick={submitDraft}>{editing === null ? 'Add variable' : 'Save variable'}</BumbleCDButton>
+          </BumbleCDGroup>
+        </BumbleCDStack>
+      </BumbleCDModal>
     </FormSection>
   );
 }
@@ -295,36 +295,36 @@ function VolumesForm({ data, path, csrf }: {
           if (parsed.success) void save({ mounts: parsed.data });
         }}
       >
-        <WaggleStack gap="md">
-          {error && <WaggleAlert color="red">{error}</WaggleAlert>}
-          {message && <WaggleAlert color="green">{message}</WaggleAlert>}
+        <BumbleCDStack gap="md">
+          {error && <BumbleCDAlert color="red">{error}</BumbleCDAlert>}
+          {message && <BumbleCDAlert color="green">{message}</BumbleCDAlert>}
           {removedTargets.length > 0 && (
-            <WaggleAlert color="yellow" title="Mounts staged for removal">
+            <BumbleCDAlert color="yellow" title="Mounts staged for removal">
               Detaching: {removedTargets.join(', ')}. Save volumes to apply; underlying data on disk is preserved.
-            </WaggleAlert>
+            </BumbleCDAlert>
           )}
 
           {rows.length === 0 && (
-            <WaggleText size="sm">No mounts configured. Add a named volume, host bind mount, or tmpfs below.</WaggleText>
+            <BumbleCDText size="sm">No mounts configured. Add a named volume, host bind mount, or tmpfs below.</BumbleCDText>
           )}
 
           {rows.map((row) => {
             const origin = row.type === 'volume' ? (row.name || 'unnamed') : row.type === 'bind' ? (row.source || 'host path') : `${row.size_mb ?? 'auto'} MiB tmpfs`;
             return (
-              <WaggleCard key={row.key}>
-                <WaggleStack gap="sm">
-                  <WaggleGroup justify="space-between" align="center" wrap="wrap">
+              <BumbleCDCard key={row.key}>
+                <BumbleCDStack gap="sm">
+                  <BumbleCDGroup justify="space-between" align="center" wrap="wrap">
                     <span className="wg-slug-preview">
                       <span className="wg-badge">{row.type.toUpperCase()}</span>
                       <code>{origin} → {row.target || '/path'}</code>
                       <span className="wg-badge">{row.read_only ? 'RO' : 'RW'}</span>
                     </span>
-                    <WaggleButton variant="default" size="xs" onClick={() => removeRow(row)}>
+                    <BumbleCDButton variant="default" size="xs" onClick={() => removeRow(row)}>
                       Remove mount
-                    </WaggleButton>
-                  </WaggleGroup>
+                    </BumbleCDButton>
+                  </BumbleCDGroup>
                   <div className="wg-grid wg-grid-2">
-                    <WaggleNativeSelect
+                    <BumbleCDNativeSelect
                       label="Mount type"
                       value={row.type}
                       data={[
@@ -334,7 +334,7 @@ function VolumesForm({ data, path, csrf }: {
                       ]}
                       onChange={(event) => update(row.key, { type: mount.shape.type.parse(event.currentTarget.value) })}
                     />
-                    <WaggleTextInput
+                    <BumbleCDTextInput
                       label="Container path"
                       value={row.target}
                       required
@@ -343,13 +343,13 @@ function VolumesForm({ data, path, csrf }: {
                   </div>
                   {row.type === 'volume' && (
                     <div className="wg-grid wg-grid-2">
-                      <WaggleTextInput
+                      <BumbleCDTextInput
                         label="Volume name"
                         required
                         value={row.name ?? ''}
                         onChange={(event) => update(row.key, { name: event.currentTarget.value })}
                       />
-                      <WaggleTextInput
+                      <BumbleCDTextInput
                         label="Volume driver"
                         value={row.driver ?? ''}
                         onChange={(event) => update(row.key, { driver: event.currentTarget.value })}
@@ -357,7 +357,7 @@ function VolumesForm({ data, path, csrf }: {
                     </div>
                   )}
                   {row.type === 'bind' && (
-                    <WaggleTextInput
+                    <BumbleCDTextInput
                       label="Host path"
                       required
                       value={row.source ?? ''}
@@ -365,7 +365,7 @@ function VolumesForm({ data, path, csrf }: {
                     />
                   )}
                   {row.type === 'tmpfs' && (
-                    <WaggleTextInput
+                    <BumbleCDTextInput
                       label="Size (MiB)"
                       type="number"
                       min={1}
@@ -373,18 +373,18 @@ function VolumesForm({ data, path, csrf }: {
                       onChange={(event) => update(row.key, { size_mb: event.currentTarget.value ? Number(event.currentTarget.value) : undefined })}
                     />
                   )}
-                  <WaggleCheckbox
+                  <BumbleCDCheckbox
                     label="Read-only"
                     checked={row.read_only}
                     onChange={(event) => update(row.key, { read_only: event.currentTarget.checked })}
                   />
-                </WaggleStack>
-              </WaggleCard>
+                </BumbleCDStack>
+              </BumbleCDCard>
             );
           })}
 
           <StickyActionBar dirty={dirty} hint="Unsaved volume changes">
-            <WaggleButton
+            <BumbleCDButton
               variant="default"
               disabled={rows.length >= data.max_mounts}
               onClick={() => {
@@ -394,10 +394,10 @@ function VolumesForm({ data, path, csrf }: {
               }}
             >
               Add mount
-            </WaggleButton>
-            <WaggleButton type="submit" loading={busy} disabled={busy}>Save volumes</WaggleButton>
+            </BumbleCDButton>
+            <BumbleCDButton type="submit" loading={busy} disabled={busy}>Save volumes</BumbleCDButton>
           </StickyActionBar>
-        </WaggleStack>
+        </BumbleCDStack>
       </form>
     </FormSection>
   );
@@ -410,14 +410,14 @@ export function RuntimeSettings({ bootstrap }: { bootstrap: Bootstrap }) {
   const { data, error, reload } = useResource(path, runtimeSchema);
 
   return (
-    <WaggleStack gap="lg">
+    <BumbleCDStack gap="lg">
       <PageHeader
         eyebrow="Service / Runtime"
         title={bootstrap.screen === 'variables' ? 'Environment variables' : 'Volumes'}
         subtitle={data?.name}
-        actions={<WaggleButton component={Link} to={'/apps/' + bootstrap.id + '/'} variant="default">Service overview</WaggleButton>}
+        actions={<BumbleCDButton component={Link} to={'/apps/' + bootstrap.id + '/'} variant="default">Service overview</BumbleCDButton>}
       />
-      {error && data && <WaggleAlert color="red">{error.message}</WaggleAlert>}
+      {error && data && <BumbleCDAlert color="red">{error.message}</BumbleCDAlert>}
       {!data && !error && <LoadingState label="Loading runtime settings" rows={2} />}
       {error && !data && (
         <ErrorState title="Runtime settings could not load" description={error.message} onRetry={reload} />
@@ -425,6 +425,6 @@ export function RuntimeSettings({ bootstrap }: { bootstrap: Bootstrap }) {
       {data && ('mounts' in data
         ? <VolumesForm data={data} path={path} csrf={bootstrap.csrf} />
         : <VariablesForm data={data} path={path} csrf={bootstrap.csrf} />)}
-    </WaggleStack>
+    </BumbleCDStack>
   );
 }

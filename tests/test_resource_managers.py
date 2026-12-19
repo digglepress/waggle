@@ -283,7 +283,7 @@ class ExistingResourceMigrationTests(TransactionTestCase):
             database_engine="redis",
             image="redis:7",
             database_node_id="node-1",
-            environment={"WAGGLE_DB_PASSWORD": "legacy-key"},
+            environment={"BUMBLECD_DB_PASSWORD": "legacy-key"},
             volumes=[{"name": "data", "target": "/data", "read_only": False}],
         )
         old.get_model("deployments", "DatabaseBackupSchedule").objects.create(

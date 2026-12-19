@@ -1,0 +1,14 @@
+[Unit]
+Description=BumbleCD database backup
+Documentation=file:///opt/bumblecd/README.md
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+Environment=BUMBLECD_BACKUP_DIR=/var/backups/bumblecd
+Environment=BUMBLECD_BACKUP_KEEP_DAYS=14
+# Encrypt off-host copies: Environment=BUMBLECD_BACKUP_AGE_RECIPIENT=age1...
+ExecStart=/opt/bumblecd/deploy/backup.sh
+Nice=10
+IOSchedulingClass=idle

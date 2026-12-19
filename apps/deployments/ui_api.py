@@ -1,4 +1,4 @@
-"""Session-authenticated endpoints used by the Waggle dashboard."""
+"""Session-authenticated endpoints used by the BumbleCD dashboard."""
 from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Q
@@ -192,7 +192,7 @@ class EnvironmentDetail(SessionView):
         scope = get_object_or_404(Environment.objects.select_related("project"), pk=pk)
         cluster = cluster_status(include_services=True)
         live_by_app = {
-            (item.name, item.labels.get("waggle.app-id")): item
+            (item.name, item.labels.get("bumblecd.app-id")): item
             for item in cluster.services
         }
         services = []
@@ -280,7 +280,7 @@ class ServiceDetail(SessionView):
         detail = api._service(app)
         cluster = cluster_status(include_services=True)
         live = next((item for item in cluster.services
-                     if item.name == service_name(app) and item.labels.get("waggle.app-id") == str(app.pk)), None)
+                     if item.name == service_name(app) and item.labels.get("bumblecd.app-id") == str(app.pk)), None)
         detail.update({
             "domains": sorted(service_hostnames(live.labels)) if live else [],
             "route_tls": bool(live and (settings.CADDY_EDGE or service_tls_enabled(live.labels))),

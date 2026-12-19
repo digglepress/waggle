@@ -228,7 +228,7 @@ class Scaling(SessionView):
                 )
         except LockBusy:
             return Response(
-                {"detail": "Waggle is checking this service. Try again shortly."}, status=409
+                {"detail": "BumbleCD is checking this service. Try again shortly."}, status=409
             )
         except PolicyError as exc:
             return Response({"detail": str(exc)}, status=400)

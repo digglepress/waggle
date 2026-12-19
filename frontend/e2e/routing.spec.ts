@@ -11,7 +11,7 @@ test('nested links, filters and history preserve the document and restore the ri
   const metadata: string[] = [];
   page.on('request', request => {
     if (request.resourceType() === 'document') documents.push(request.url());
-    if (request.headers().accept === 'application/vnd.waggle.page+json') metadata.push(new URL(request.url()).pathname);
+    if (request.headers().accept === 'application/vnd.bumblecd.page+json') metadata.push(new URL(request.url()).pathname);
   });
   const nav = page.getByRole('navigation', { name: 'Primary' });
   const projects = nav.getByRole('link', { name: 'Projects', exact: true });

@@ -39,7 +39,7 @@ class SecurityHeadersTests(TestCase):
 
     def test_branding_uses_the_project_name(self):
         body = self.client.get(reverse("login")).content.decode()
-        self.assertIn("<title>Sign in · Waggle</title>", body)
+        self.assertIn("<title>Sign in · BumbleCD</title>", body)
         self.assertIn('"screen": "login"', body)
         self.assertIn('"login": "/login/"', body)
         self.assertNotIn("Taskk", body)
@@ -81,7 +81,7 @@ class ProbeTests(TestCase):
 
     def test_health_reports_the_version(self):
         response = self.client.get(reverse("core:health"))
-        self.assertEqual(response.json(), {"status": "ok", "service": "waggle", "version": VERSION})
+        self.assertEqual(response.json(), {"status": "ok", "service": "bumblecd", "version": VERSION})
 
 
 class AuditTests(TestCase):

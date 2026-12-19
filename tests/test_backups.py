@@ -14,15 +14,15 @@ from config.settings.database import postgres_settings
 
 class PostgresSettingsTests(SimpleTestCase):
     def test_url_decodes_credentials_and_defaults_to_tls(self):
-        config = postgres_settings("postgresql://waggle:p%40ss%27word@db.example.org:5433/waggle")
+        config = postgres_settings("postgresql://bumblecd:p%40ss%27word@db.example.org:5433/bumblecd")
         self.assertEqual(config["PASSWORD"], "p@ss'word")
-        self.assertEqual(config["NAME"], "waggle")
+        self.assertEqual(config["NAME"], "bumblecd")
         self.assertEqual(config["PORT"], "5433")
         self.assertEqual(config["OPTIONS"]["sslmode"], "require")
 
     def test_invalid_url_error_omits_credentials(self):
         with self.assertRaises(ImproperlyConfigured) as raised:
-            postgres_settings("postgresql://waggle:sample-secret@db.example.org/waggle?sslmode")
+            postgres_settings("postgresql://bumblecd:sample-secret@db.example.org/bumblecd?sslmode")
         self.assertNotIn("sample-secret", str(raised.exception))
 
 
@@ -60,7 +60,7 @@ class BackupTests(SimpleTestCase):
         copy_database(self.source, self.backup)
         data_dir = self.folder / "restore"
         call_command("restore_data", str(self.backup), "--data-dir", str(data_dir))
-        with closing(sqlite3.connect(data_dir / "waggle.sqlite3")) as database:
+        with closing(sqlite3.connect(data_dir / "bumblecd.sqlite3")) as database:
             self.assertEqual(database.execute(
                 "SELECT state FROM deployments_deployment ORDER BY rowid"
             ).fetchall(), [("failed",), ("submitted",)])
@@ -76,7 +76,7 @@ class BackupTests(SimpleTestCase):
             copy_database(self.source, self.backup)
         self.assertEqual(self.backup.read_bytes(), b"existing")
 
-    def test_restore_requires_a_waggle_database(self):
+    def test_restore_requires_a_bumblecd_database(self):
         source = self.folder / "other.db"
         with closing(sqlite3.connect(source)) as database:
             database.execute("CREATE TABLE other (id INT)")

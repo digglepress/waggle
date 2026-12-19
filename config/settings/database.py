@@ -7,7 +7,7 @@ def postgres_settings(url):
     from psycopg.conninfo import conninfo_to_dict
     from psycopg.errors import ProgrammingError
 
-    message = "WAGGLE_DATABASE_URL must be a PostgreSQL URL with a host and database name."
+    message = "BUMBLECD_DATABASE_URL must be a PostgreSQL URL with a host and database name."
     if not url.startswith(("postgresql://", "postgres://")):
         raise ImproperlyConfigured(message)
     try:

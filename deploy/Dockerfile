@@ -26,8 +26,7 @@ FROM python:3.13-slim-trixie@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefee
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
-    DJANGO_SETTINGS_MODULE=config.settings.prod \
-    WAGGLE_DATA_DIR=/var/lib/waggle
+    DJANGO_SETTINGS_MODULE=config.settings.prod
 
 ARG TARGETARCH=amd64
 ARG DOCKER_VERSION=29.10.2
@@ -60,14 +59,14 @@ RUN python -m pip install --no-cache-dir -r requirements.lock \
     && python -m pip uninstall -y pip
 
 COPY . .
-COPY --from=frontend /app/static/waggle-ui ./static/waggle-ui
+COPY --from=frontend /app/static/bumblecd-ui ./static/bumblecd-ui
 RUN chmod +x deploy/entrypoint.sh
 
-ARG WAGGLE_VERSION=dev
-ENV WAGGLE_BUILD_VERSION=${WAGGLE_VERSION}
-LABEL org.opencontainers.image.title="Waggle" \
+ARG BUMBLECD_VERSION=dev
+ENV BUMBLECD_BUILD_VERSION=${BUMBLECD_VERSION}
+LABEL org.opencontainers.image.title="BumbleCD" \
       org.opencontainers.image.description="Swarm-native deployment control plane" \
-      org.opencontainers.image.version="${WAGGLE_VERSION}" \
+      org.opencontainers.image.version="${BUMBLECD_VERSION}" \
       org.opencontainers.image.licenses="Apache-2.0"
 
 EXPOSE 8000

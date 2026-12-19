@@ -56,7 +56,7 @@ def _role(role):
 def team_access_payload():
     roles = list(TeamRole.objects.order_by("name", "id"))
     members = []
-    for member in User.objects.select_related("waggle_access__role").order_by("username"):
+    for member in User.objects.select_related("bumblecd_access__role").order_by("username"):
         access = member_access(member)
         role = access.role if access else None
         members.append({
@@ -76,7 +76,7 @@ def team_access_payload():
 
 def _rows():
     rows = []
-    for member in User.objects.select_related("waggle_access__role").order_by("username"):
+    for member in User.objects.select_related("bumblecd_access__role").order_by("username"):
         access = member_access(member)
         role_name = access.role.name if access and access.role else "Unassigned"
         detail = role_name + (" · disabled" if not member.is_active else "")

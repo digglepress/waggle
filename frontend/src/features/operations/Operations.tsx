@@ -7,8 +7,8 @@ import { errorDescription, request, useResource } from '@/lib/api/client';
 import type { Bootstrap } from '@/lib/api/contracts';
 import {
   ConfirmDialog, ErrorState, FormFieldGrid, LoadingState, PageHeader, Section, StatusBadge,
-  WaggleAlert, WaggleButton, WaggleCard, WaggleCheckbox, WaggleGroup, WaggleNativeSelect,
-  WaggleDivider, WagglePasswordInput, WaggleSimpleGrid, WaggleStack, WaggleText, WaggleTextarea, WaggleTextInput,
+  BumbleCDAlert, BumbleCDButton, BumbleCDCard, BumbleCDCheckbox, BumbleCDGroup, BumbleCDNativeSelect,
+  BumbleCDDivider, BumbleCDPasswordInput, BumbleCDSimpleGrid, BumbleCDStack, BumbleCDText, BumbleCDTextarea, BumbleCDTextInput,
 } from '@/ui';
 
 const named = z.object({ id: z.number(), name: z.string() });
@@ -49,7 +49,7 @@ type Choice = { id: number | string; name: string };
 function Select({ name, label, description, options }: {
   name: string; label: string; description: string; options: Choice[];
 }) {
-  return <WaggleNativeSelect required name={name} label={label} description={description}
+  return <BumbleCDNativeSelect required name={name} label={label} description={description}
     data={[{ value: '', label: options.length ? 'Select…' : 'None available' },
       ...options.map(row => ({ value: String(row.id), label: row.name }))]} />;
 }
@@ -67,10 +67,10 @@ function Action({ send, busy, change, label, children, confirm }: Pick<Props, 's
     }
     send(values, confirm);
   }}>
-    <WaggleStack gap="md">
+    <BumbleCDStack gap="md">
       {children}
-      <WaggleGroup><WaggleButton type="submit" variant={['create', 'start', 'apply', 'plan'].includes(String(change.action)) ? 'filled' : 'default'} disabled={busy}>{label}</WaggleButton></WaggleGroup>
-    </WaggleStack>
+      <BumbleCDGroup><BumbleCDButton type="submit" variant={['create', 'start', 'apply', 'plan'].includes(String(change.action)) ? 'filled' : 'default'} disabled={busy}>{label}</BumbleCDButton></BumbleCDGroup>
+    </BumbleCDStack>
   </form>;
 }
 
@@ -79,24 +79,24 @@ function selectService(data: Data) {
 }
 
 function Redeploy() {
-  return <WaggleCheckbox name="deploy" label="Redeploy affected services now" />;
+  return <BumbleCDCheckbox name="deploy" label="Redeploy affected services now" />;
 }
 
 function Settings({ data, ...actions }: Props) {
   const scopes = [{ id: 'global', name: 'All projects' },
     ...data.projects.map(row => ({ id: 'project:' + row.id, name: row.name })),
     ...data.environments.map(row => ({ id: 'environment:' + row.id, name: row.name }))];
-  const value = <WagglePasswordInput required autoComplete="new-password" name="value" placeholder="Enter a new value" label="Value" description="Encrypted and hidden after saving." />;
+  const value = <BumbleCDPasswordInput required autoComplete="new-password" name="value" placeholder="Enter a new value" label="Value" description="Encrypted and hidden after saving." />;
   return <>
     <Section title="Share a value" hint="Only services you connect can use this value. Each rotation creates a version.">
-      <WaggleCard><Action {...actions} change={{ action: 'create' }} label="Save value">
+      <BumbleCDCard><Action {...actions} change={{ action: 'create' }} label="Save value">
         <FormFieldGrid>
-          <WaggleTextInput name="name" placeholder="API_TOKEN" label="Name" description="Use a key such as API_TOKEN." required />
+          <BumbleCDTextInput name="name" placeholder="API_TOKEN" label="Name" description="Use a key such as API_TOKEN." required />
           <Select name="scope" label="Scope" description="Limit which services can connect." options={scopes} />
           {value}
         </FormFieldGrid>
-        <WaggleCheckbox name="secret" label="Mark as a secret" defaultChecked />
-      </Action></WaggleCard>
+        <BumbleCDCheckbox name="secret" label="Mark as a secret" defaultChecked />
+      </Action></BumbleCDCard>
     </Section>
     {data.settings.map(item => {
       const [current, ...history] = item.versions;
@@ -104,22 +104,22 @@ function Settings({ data, ...actions }: Props) {
       const base = { id: item.id, version: current.id };
       return <Section key={item.id} title={item.name} hint={(item.secret ? 'Secret' : 'Configuration') + ' · ' +
         scopes.find(s => s.id === item.scope)?.name + ' · Updated ' + new Date(current.created_at).toLocaleString()}>
-        <WaggleCard><WaggleStack gap="lg">
-          {item.references.map(ref => <WaggleGroup key={ref.id} justify="space-between">
-            <WaggleText size="sm">{data.services.find(a => a.id === ref.service_id)?.name} · {ref.target}</WaggleText>
+        <BumbleCDCard><BumbleCDStack gap="lg">
+          {item.references.map(ref => <BumbleCDGroup key={ref.id} justify="space-between">
+            <BumbleCDText size="sm">{data.services.find(a => a.id === ref.service_id)?.name} · {ref.target}</BumbleCDText>
             <Action {...actions} label="Disconnect" change={{ ...base, action: 'unbind', reference: ref.id }} confirm="Remove this reference on the next deployment?" />
-          </WaggleGroup>)}
-          <WaggleDivider />
-          <WaggleText fw={600} size="sm">New service connection</WaggleText>
+          </BumbleCDGroup>)}
+          <BumbleCDDivider />
+          <BumbleCDText fw={600} size="sm">New service connection</BumbleCDText>
           <Action {...actions} change={{ ...base, action: 'bind' }} label="Connect service">
             <FormFieldGrid>
               {selectService(data)}
-              <WaggleTextInput name="target" required label="Variable or file" description="Enter a key or a path under /run/secrets/." defaultValue={item.name} />
+              <BumbleCDTextInput name="target" required label="Variable or file" description="Enter a key or a path under /run/secrets/." defaultValue={item.name} />
             </FormFieldGrid>
             <Redeploy />
           </Action>
-          <WaggleDivider />
-          <WaggleText fw={600} size="sm">Value rotation</WaggleText>
+          <BumbleCDDivider />
+          <BumbleCDText fw={600} size="sm">Value rotation</BumbleCDText>
           <Action {...actions} change={{ ...base, action: 'rotate' }} label="Rotate value">
             <FormFieldGrid>{value}</FormFieldGrid><Redeploy />
           </Action>
@@ -130,7 +130,7 @@ function Settings({ data, ...actions }: Props) {
           </Action>}
           {!item.references.length && <Action {...actions} change={{ ...base, action: 'delete' }} label="Delete value"
             confirm="Delete all versions of this value? Deployment history remains available." />}
-        </WaggleStack></WaggleCard>
+        </BumbleCDStack></BumbleCDCard>
       </Section>;
     })}
   </>;
@@ -138,33 +138,33 @@ function Settings({ data, ...actions }: Props) {
 
 function Volumes({ data, ...actions }: Props) {
   const node = <Select name="node" label="Node" description="Select a ready Swarm node." options={data.nodes} />;
-  const name = <WaggleTextInput required name="name" placeholder="uploads" label="Volume name" description="Use lowercase letters, numbers and hyphens." />;
+  const name = <BumbleCDTextInput required name="name" placeholder="uploads" label="Volume name" description="Use lowercase letters, numbers and hyphens." />;
   return <>
     <Section title="Create a persistent volume" hint="Volumes created here stay on their node when you remove a service. Stop the service before changing attachments.">
-      <WaggleCard><Action {...actions} label="Create volume" change={{ action: 'create' }}>
+      <BumbleCDCard><Action {...actions} label="Create volume" change={{ action: 'create' }}>
         <FormFieldGrid>{name}{node}
           <Select name="driver" label="Driver" description="Installed on the selected node." options={data.drivers.map(id => ({ id, name: id }))} />
         </FormFieldGrid>
-      </Action></WaggleCard>
+      </Action></BumbleCDCard>
     </Section>
     {data.volumes.map(v => {
       const base = { id: v.id, generation: v.generation };
       return <Section key={v.id} title={v.name} hint={[data.nodes.find(n => n.id === v.node)?.name ?? v.node,
         v.driver, v.usage === null ? 'Usage unknown' : v.usage.toLocaleString() + ' bytes'].join(' · ')}>
-        <WaggleCard><WaggleStack gap="lg">
-          <WaggleGroup><StatusBadge state={v.state} />
-            {!!v.service && <WaggleText size="sm">{data.services.find(s => s.id === v.service)?.name} · {v.target}</WaggleText>}
-          </WaggleGroup>
+        <BumbleCDCard><BumbleCDStack gap="lg">
+          <BumbleCDGroup><StatusBadge state={v.state} />
+            {!!v.service && <BumbleCDText size="sm">{data.services.find(s => s.id === v.service)?.name} · {v.target}</BumbleCDText>}
+          </BumbleCDGroup>
           {v.state === 'failed' && v.provisioning && <Action {...actions} label="Retry provisioning" change={{ ...base, action: 'retry' }} />}
           {['available', 'failed'].includes(v.state) && !v.provisioning && <>
-            <WaggleGroup>
+            <BumbleCDGroup>
               <Action {...actions} label="Measure usage" change={{ ...base, action: 'measure' }} />
               <Action {...actions} label="Create snapshot" change={{ ...base, action: 'snapshot' }} />
               {!!v.service && <Action {...actions} label="Detach" change={{ ...base, action: 'detach' }} confirm="Detach this volume and retain its data?" />}
-            </WaggleGroup>
+            </BumbleCDGroup>
             {!v.service && <Action {...actions} change={{ ...base, action: 'attach' }} label="Attach volume">
               <FormFieldGrid>{selectService(data)}
-                <WaggleTextInput required name="target" label="Mount path" description="Absolute directory in the container." placeholder="/data" />
+                <BumbleCDTextInput required name="target" label="Mount path" description="Absolute directory in the container." placeholder="/data" />
               </FormFieldGrid>
             </Action>}
             {!!v.archives.length && <Action {...actions} change={{ ...base, action: 'restore' }} label="Restore to new volume">
@@ -173,65 +173,65 @@ function Volumes({ data, ...actions }: Props) {
             </Action>}
             <Action {...actions} change={{ ...base, action: 'migrate' }} label="Move to node" confirm="Copy the data to the new node and keep the original volume under the specified name?">
               <FormFieldGrid>
-                <WaggleTextInput required name="name" label="Retained copy name" description="Keep the original data under this name." />
+                <BumbleCDTextInput required name="name" label="Retained copy name" description="Keep the original data under this name." />
                 {node}
               </FormFieldGrid>
             </Action>
           </>}
-        </WaggleStack></WaggleCard>
+        </BumbleCDStack></BumbleCDCard>
       </Section>;
     })}
   </>;
 }
 
-const example = 'apiVersion: waggle.io/v1\nkind: Stack\nmetadata:\n  name: storefront\nservices:\n  web:\n    image: nginx:alpine\n    port: 80\n    replicas: 2';
+const example = 'apiVersion: bumblecd.io/v1\nkind: Stack\nmetadata:\n  name: storefront\nservices:\n  web:\n    image: nginx:alpine\n    port: 80\n    replicas: 2';
 
 function Stacks({ data, ...actions }: Props) {
   const environment = <Select label="Environment" name="scope" description="Destination for the whole Stack." options={data.environments} />;
   const registries = data.connections.filter(c => c.kind === 'registry').map(c => c.name + ' #' + c.id);
   return <>
-    <Section title="Plan a Stack" hint="Review changes before deployment. Removing a service from the YAML retains it in Waggle.">
-      <WaggleCard><Action {...actions} label="Generate plan" change={{ action: 'plan' }}>
+    <Section title="Plan a Stack" hint="Review changes before deployment. Removing a service from the YAML retains it in BumbleCD.">
+      <BumbleCDCard><Action {...actions} label="Generate plan" change={{ action: 'plan' }}>
         <FormFieldGrid>{environment}
-          <WaggleNativeSelect name="target" label="Target" description="Kubernetes supports internal image services." data={[
+          <BumbleCDNativeSelect name="target" label="Target" description="Kubernetes supports internal image services." data={[
             { value: 'swarm', label: 'Docker Swarm' }, ...(data.kubernetes ? [{ value: 'kubernetes', label: 'Kubernetes' }] : []),
           ]} />
         </FormFieldGrid>
-        <WaggleTextarea name="yaml" required label="waggle.yaml" autosize minRows={9} maxRows={24} defaultValue={example} spellCheck={false}
+        <BumbleCDTextarea name="yaml" required label="bumblecd.yaml" autosize minRows={9} maxRows={24} defaultValue={example} spellCheck={false}
           description={registries.length ? 'Registry IDs · ' + registries.join(', ') : 'Add a container registry before deploying Swarm images.'} />
-      </Action></WaggleCard>
+      </Action></BumbleCDCard>
     </Section>
     {data.stacks.map(s => <Section key={s.id} title={s.name} hint={[data.environments.find(e => e.id === s.scope)?.name, s.target].join(' · ')}>
-      <WaggleCard><WaggleStack gap="md">
-        <WaggleGroup>
+      <BumbleCDCard><BumbleCDStack gap="md">
+        <BumbleCDGroup>
           <StatusBadge state={s.applied ? 'applied' : s.plan ? 'pending' : 'waiting'} />
-          <WaggleText size="sm" fw={600}>{s.message}</WaggleText>
-        </WaggleGroup>
-        {s.repository && <WaggleText size="sm">{s.repository} · {s.revision.slice(0, 8)} · {s.automatic ? 'Automatic' : 'Approval required'}</WaggleText>}
-        {s.preview.map(row => <WaggleGroup key={row.name} justify="space-between">
-          <WaggleText size="sm" fw={600}>{row.name}</WaggleText>
-          <WaggleText size="sm">{row.image} · {row.replicas} replicas {row.domains.join(', ')}</WaggleText>
+          <BumbleCDText size="sm" fw={600}>{s.message}</BumbleCDText>
+        </BumbleCDGroup>
+        {s.repository && <BumbleCDText size="sm">{s.repository} · {s.revision.slice(0, 8)} · {s.automatic ? 'Automatic' : 'Approval required'}</BumbleCDText>}
+        {s.preview.map(row => <BumbleCDGroup key={row.name} justify="space-between">
+          <BumbleCDText size="sm" fw={600}>{row.name}</BumbleCDText>
+          <BumbleCDText size="sm">{row.image} · {row.replicas} replicas {row.domains.join(', ')}</BumbleCDText>
           <StatusBadge state={row.action} />
-        </WaggleGroup>)}
-        <WaggleGroup>
-          {s.deployments.map(job => <WaggleButton key={job.id} component="a" variant="default"
-            href={'/apps/' + job.application_id + '/deployments/' + job.id + '/'}>#{job.id} · {job.state}</WaggleButton>)}
+        </BumbleCDGroup>)}
+        <BumbleCDGroup>
+          {s.deployments.map(job => <BumbleCDButton key={job.id} component="a" variant="default"
+            href={'/apps/' + job.application_id + '/deployments/' + job.id + '/'}>#{job.id} · {job.state}</BumbleCDButton>)}
           {s.plan && !s.applied && <Action {...actions} label="Apply plan" change={{ action: 'apply', id: s.plan }} confirm="Deploy the services in this plan?" />}
           {s.repository && <Action {...actions} label="Disconnect Git" change={{ action: 'disconnect', id: s.id }} confirm="Stop watching this repository and retain all services?" />}
-        </WaggleGroup>
-      </WaggleStack></WaggleCard>
+        </BumbleCDGroup>
+      </BumbleCDStack></BumbleCDCard>
     </Section>)}
-    <Section title="Git sync" hint="Waggle checks waggle.yaml at the repository root every minute. Only connect trusted repositories.">
-      <WaggleCard><Action {...actions} label="Connect repository" change={{ action: 'connect' }}>
+    <Section title="Git sync" hint="BumbleCD checks bumblecd.yaml at the repository root every minute. Only connect trusted repositories.">
+      <BumbleCDCard><Action {...actions} label="Connect repository" change={{ action: 'connect' }}>
         <FormFieldGrid>
           {environment}
-          <WaggleTextInput name="name" placeholder="storefront" label="Stack name" description="Match metadata.name in the manifest." required />
+          <BumbleCDTextInput name="name" placeholder="storefront" label="Stack name" description="Match metadata.name in the manifest." required />
           <Select name="connection" label="Git connection" description="Must match the repository host." options={data.connections.filter(c => c.kind === 'git')} />
-          <WaggleTextInput name="repository" placeholder="https://github.com/team/infra.git" label="Repository" description="HTTPS URL ending in .git." required />
-          <WaggleTextInput name="branch" label="Branch" description="Watch this branch for new commits." defaultValue="main" required />
+          <BumbleCDTextInput name="repository" placeholder="https://github.com/team/infra.git" label="Repository" description="HTTPS URL ending in .git." required />
+          <BumbleCDTextInput name="branch" label="Branch" description="Watch this branch for new commits." defaultValue="main" required />
         </FormFieldGrid>
-        <WaggleCheckbox name="automatic" label="Deploy every valid revision without approval" />
-      </Action></WaggleCard>
+        <BumbleCDCheckbox name="automatic" label="Deploy every valid revision without approval" />
+      </Action></BumbleCDCard>
     </Section>
   </>;
 }
@@ -239,29 +239,29 @@ function Stacks({ data, ...actions }: Props) {
 function Rollouts({ data, ...actions }: Props) {
   return <>
     <Section title="Stage a revision" hint="Save the service configuration first. A healthy candidate starts with no public traffic. Use a small percentage for a canary or promote directly for blue-green.">
-      <WaggleCard><Action {...actions} label="Stage revision" change={{ action: 'start' }}>
+      <BumbleCDCard><Action {...actions} label="Stage revision" change={{ action: 'start' }}>
         <FormFieldGrid>{selectService(data)}
-          <WaggleTextInput name="threshold" type="number" required min={1} max={100} defaultValue="5" label="HTTP error threshold (%)"
+          <BumbleCDTextInput name="threshold" type="number" required min={1} max={100} defaultValue="5" label="HTTP error threshold (%)"
             description="Withdraw on 5xx errors after at least 10 requests." />
         </FormFieldGrid>
-      </Action></WaggleCard>
+      </Action></BumbleCDCard>
     </Section>
     {data.rollouts.map(row => <Section key={row.id} title={data.services.find(s => s.id === row.application_id)?.name ?? 'Service'}
       hint={'Stable #' + row.baseline_id + ' · Candidate #' + row.candidate_id}>
-      <WaggleCard><WaggleStack gap="md">
-        <WaggleGroup><StatusBadge state={row.state} /><WaggleText size="sm">{row.message}</WaggleText></WaggleGroup>
+      <BumbleCDCard><BumbleCDStack gap="md">
+        <BumbleCDGroup><StatusBadge state={row.state} /><BumbleCDText size="sm">{row.message}</BumbleCDText></BumbleCDGroup>
         {row.state === 'ready' && <Action {...actions} label="Shift traffic" change={{ action: 'traffic', id: row.id }}>
           <FormFieldGrid>
-            <WaggleNativeSelect name="weight" key={row.requested} defaultValue={String(row.requested)} label="Candidate traffic"
+            <BumbleCDNativeSelect name="weight" key={row.requested} defaultValue={String(row.requested)} label="Candidate traffic"
               description={'Currently receiving ' + row.weight + '% of requests.'}
               data={[0, 5, 10, 25, 50, 100].map(n => ({ label: n + '%', value: String(n) }))} />
           </FormFieldGrid>
         </Action>}
-        {!row.finished && <WaggleGroup>
+        {!row.finished && <BumbleCDGroup>
           {row.state === 'ready' && <Action {...actions} label="Promote" change={{ action: 'promote', id: row.id }} confirm="Switch all traffic and deploy this candidate as the stable revision?" />}
           {['ready', 'checking', 'pending'].includes(row.state) && <Action {...actions} label="Withdraw" change={{ action: 'abort', id: row.id }} confirm="Return traffic to the stable revision and remove the candidate?" />}
-        </WaggleGroup>}
-      </WaggleStack></WaggleCard>
+        </BumbleCDGroup>}
+      </BumbleCDStack></BumbleCDCard>
     </Section>)}
   </>;
 }
@@ -304,16 +304,16 @@ export default function Operations({ bootstrap }: { bootstrap: Bootstrap }) {
   }
   if (error) return <ErrorState description={errorDescription(error)} onRetry={reload} />;
   if (loading || !data) return <LoadingState />;
-  return <WaggleStack gap="lg">
+  return <BumbleCDStack gap="lg">
     <PageHeader title="Operations" eyebrow={data.ha ? 'High availability' : 'Control plane'}
-      actions={<WaggleButton variant="default" leftSection={<RefreshCw size={15} />} loading={refreshing} onClick={reload}>Refresh</WaggleButton>} />
-    <WaggleSimpleGrid cols={{ base: 2, sm: 4 }} spacing="xs">
-      {(Object.keys(tabs) as Tab[]).map(key => <WaggleButton key={key} px="xs" variant={key === tab ? 'filled' : 'default'}
-        aria-pressed={key === tab} disabled={busy} onClick={() => { setParams({ tab: key }); setNotice({ error: false, text: '' }); }}>{tabs[key]}</WaggleButton>)}
-    </WaggleSimpleGrid>
-    {notice.text && <WaggleAlert color={notice.error ? 'red' : 'green'}>{notice.text}</WaggleAlert>}
+      actions={<BumbleCDButton variant="default" leftSection={<RefreshCw size={15} />} loading={refreshing} onClick={reload}>Refresh</BumbleCDButton>} />
+    <BumbleCDSimpleGrid cols={{ base: 2, sm: 4 }} spacing="xs">
+      {(Object.keys(tabs) as Tab[]).map(key => <BumbleCDButton key={key} px="xs" variant={key === tab ? 'filled' : 'default'}
+        aria-pressed={key === tab} disabled={busy} onClick={() => { setParams({ tab: key }); setNotice({ error: false, text: '' }); }}>{tabs[key]}</BumbleCDButton>)}
+    </BumbleCDSimpleGrid>
+    {notice.text && <BumbleCDAlert color={notice.error ? 'red' : 'green'}>{notice.text}</BumbleCDAlert>}
     <Current key={reset} data={data} busy={busy} send={send} />
     {pending && <ConfirmDialog opened title="Confirm operation" description={pending.confirm} confirmLabel="Confirm"
       busy={busy} onClose={() => setPending(undefined)} onConfirm={() => send(pending.change)} />}
-  </WaggleStack>;
+  </BumbleCDStack>;
 }

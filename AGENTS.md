@@ -1,4 +1,4 @@
-# Waggle Git workflow
+# BumbleCD Git workflow
 
 ## Start each task
 
@@ -34,9 +34,9 @@ Fetch `origin` again and confirm the verified merge commit is still the tip of `
 
 ## Repository settings
 
-- [Waggle pull requests and CI](https://github.com/digglepress/waggle/rules/29469374) requires pull requests, merge commits and **Git flow gate** from GitHub Actions on `development`, `testing` and `main`. It blocks force pushes and deletions. Keep the bypass list empty.
-- [Waggle immutable release tags](https://github.com/digglepress/waggle/rules/29476848) requires the same check when creating a `v*` tag and blocks updates, force pushes and deletions for everyone. Keep the bypass list empty.
-- [Waggle release tag creation](https://github.com/digglepress/waggle/rules/29564531) limits creation of `v*` tags to repository admins. Keep this rule separate so admins must still pass CI and cannot move or delete release tags.
+- [BumbleCD pull requests and CI](https://github.com/digglepress/bumble-cd/rules/29469374) requires pull requests, merge commits and **Git flow gate** from GitHub Actions on `development`, `testing` and `main`. It blocks force pushes and deletions. Keep the bypass list empty.
+- [BumbleCD immutable release tags](https://github.com/digglepress/bumble-cd/rules/29476848) requires the same check when creating a `v*` tag and blocks updates, force pushes and deletions for everyone. Keep the bypass list empty.
+- [BumbleCD release tag creation](https://github.com/digglepress/bumble-cd/rules/29564531) limits creation of `v*` tags to repository admins. Keep this rule separate so admins must still pass CI and cannot move or delete release tags.
 - The gate runs on all three branches. Before tagging, verify the exact `main` tip as described above. A tag on another passing commit can still fail the release workflow and cannot be moved.
 
 When changing the workflow, run `node --test .github/scripts/git-flow.test.cjs`. Keep the required check name and GitHub Actions source in sync with the branch and immutable tag rulesets.

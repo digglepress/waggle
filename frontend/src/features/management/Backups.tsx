@@ -8,8 +8,8 @@ import type { Bootstrap } from '@/lib/api/contracts';
 import { integrationsPath } from '@/lib/routes';
 import {
   EmptyState, ErrorState, FormActions, LoadingState, PageHeader, Section, StatusBadge,
-  WaggleAlert, WaggleButton, WaggleCard, WaggleGroup, WaggleModal, WaggleNativeSelect,
-  WaggleStack, WaggleText, WaggleTextInput,
+  BumbleCDAlert, BumbleCDButton, BumbleCDCard, BumbleCDGroup, BumbleCDModal, BumbleCDNativeSelect,
+  BumbleCDStack, BumbleCDText, BumbleCDTextInput,
 } from '@/ui';
 
 const dataSchema = z.object({
@@ -60,49 +60,49 @@ function DatabaseBackups({ bootstrap, database, select }: { bootstrap: Bootstrap
   }
 
   return (
-    <WaggleStack gap="lg">
+    <BumbleCDStack gap="lg">
       <PageHeader
         eyebrow="Database / Protection"
         title="Database backups"
         subtitle={[data?.name, database].filter(Boolean).join(' / ')}
         actions={
-          <WaggleGroup>
+          <BumbleCDGroup>
             {bootstrap.integrationPermissions.includes('backups.view') && (
-              <WaggleButton component={Link} to={integrationsPath + '#s3'} variant="default">S3 connections</WaggleButton>
+              <BumbleCDButton component={Link} to={integrationsPath + '#s3'} variant="default">S3 connections</BumbleCDButton>
             )}
-            <WaggleButton component={Link} to={'/apps/' + bootstrap.id + '/'} variant="default">Service overview</WaggleButton>
-          </WaggleGroup>
+            <BumbleCDButton component={Link} to={'/apps/' + bootstrap.id + '/'} variant="default">Service overview</BumbleCDButton>
+          </BumbleCDGroup>
         }
         meta={refreshing ? <span className="wg-page-meta-item">Refreshing…</span> : undefined}
       />
 
-      {(problem || (error && data)) && <WaggleAlert color="red">{problem || error?.message}</WaggleAlert>}
-      {data?.supported && <WaggleGroup align="end">
-        <WaggleTextInput label="Logical database" description="Leave blank for the original database." value={draft} onChange={e => setDraft(e.currentTarget.value)} />
-        <WaggleButton variant="default" onClick={() => select(draft.trim())}>View backups</WaggleButton>
-        {data.scheduled.map(name => <WaggleButton key={name} variant="light" onClick={() => select(name)}>{name}</WaggleButton>)}
-      </WaggleGroup>}
-      {status && <WaggleAlert color="green">{status}</WaggleAlert>}
+      {(problem || (error && data)) && <BumbleCDAlert color="red">{problem || error?.message}</BumbleCDAlert>}
+      {data?.supported && <BumbleCDGroup align="end">
+        <BumbleCDTextInput label="Logical database" description="Leave blank for the original database." value={draft} onChange={e => setDraft(e.currentTarget.value)} />
+        <BumbleCDButton variant="default" onClick={() => select(draft.trim())}>View backups</BumbleCDButton>
+        {data.scheduled.map(name => <BumbleCDButton key={name} variant="light" onClick={() => select(name)}>{name}</BumbleCDButton>)}
+      </BumbleCDGroup>}
+      {status && <BumbleCDAlert color="green">{status}</BumbleCDAlert>}
       {!data && !error && <LoadingState label="Loading backups" rows={3} />}
       {error && !data && (
         <ErrorState title="Backups could not load" description={error.message} onRetry={() => setRevision((previous) => previous + 1)} />
       )}
-      {data && !data.supported && <WaggleAlert>This database engine has no logical backup adapter.</WaggleAlert>}
+      {data && !data.supported && <BumbleCDAlert>This database engine has no logical backup adapter.</BumbleCDAlert>}
 
       {data?.supported && (
         <>
-          <WaggleCard>
-            <WaggleStack gap="sm">
-              <WaggleGroup justify="space-between" align="center" wrap="wrap">
-                <WaggleText size="sm">Choose an S3 destination for durable off-manager copies, or keep archives on the manager volume.</WaggleText>
+          <BumbleCDCard>
+            <BumbleCDStack gap="sm">
+              <BumbleCDGroup justify="space-between" align="center" wrap="wrap">
+                <BumbleCDText size="sm">Choose an S3 destination for durable off-manager copies, or keep archives on the manager volume.</BumbleCDText>
                 {data.next_run && (
                   <span className="wg-badge wg-mono">
                     Next run: {new Date(data.next_run).toLocaleString()}
                   </span>
                 )}
-              </WaggleGroup>
-              <WaggleGroup align="end" wrap="wrap">
-                <WaggleNativeSelect
+              </BumbleCDGroup>
+              <BumbleCDGroup align="end" wrap="wrap">
+                <BumbleCDNativeSelect
                   label="Backup schedule"
                   value={interval ?? String(data.interval)}
                   onChange={(event) => setInterval(event.currentTarget.value)}
@@ -113,7 +113,7 @@ function DatabaseBackups({ bootstrap, database, select }: { bootstrap: Bootstrap
                     { value: '168', label: 'Weekly' },
                   ]}
                 />
-                <WaggleNativeSelect
+                <BumbleCDNativeSelect
                   label="Backup destination"
                   value={storageId ?? String(data.storage_id ?? '')}
                   onChange={(event) => setStorageId(event.currentTarget.value)}
@@ -124,7 +124,7 @@ function DatabaseBackups({ bootstrap, database, select }: { bootstrap: Bootstrap
                     })),
                   ]}
                 />
-                <WaggleButton
+                <BumbleCDButton
                   variant="default"
                   disabled={busy}
                   onClick={() => void save({
@@ -133,31 +133,31 @@ function DatabaseBackups({ bootstrap, database, select }: { bootstrap: Bootstrap
                   })}
                 >
                   Save schedule
-                </WaggleButton>
-                <WaggleButton disabled={busy} loading={busy} onClick={() => void save({ action: 'backup' })}>
+                </BumbleCDButton>
+                <BumbleCDButton disabled={busy} loading={busy} onClick={() => void save({ action: 'backup' })}>
                   Back up now
-                </WaggleButton>
-              </WaggleGroup>
-            </WaggleStack>
-          </WaggleCard>
+                </BumbleCDButton>
+              </BumbleCDGroup>
+            </BumbleCDStack>
+          </BumbleCDCard>
 
           <Section
             title="Backup ledger"
             actions={
-              <WaggleButton
+              <BumbleCDButton
                 variant="default"
                 size="xs"
                 leftSection={<RefreshCw size={13} strokeWidth={1.75} />}
                 onClick={() => setRevision((previous) => previous + 1)}
               >
                 Refresh
-              </WaggleButton>
+              </BumbleCDButton>
             }
           >
             {data.runs.length === 0 ? (
               <EmptyState
                 title="No backup operations yet"
-                description="Back up this database now or set a schedule to keep copies on the Waggle manager."
+                description="Back up this database now or set a schedule to keep copies on the BumbleCD manager."
               />
             ) : (
               <div className="wg-table-wrap">
@@ -187,9 +187,9 @@ function DatabaseBackups({ bootstrap, database, select }: { bootstrap: Bootstrap
                         <td><StatusBadge state={run.state} label={run.label} /></td>
                         <td className="wg-numeric">
                           {run.download && (
-                            <WaggleGroup gap="xs" justify="flex-end">
-                              <WaggleButton component="a" href={run.download} variant="default" size="xs">Download</WaggleButton>
-                              <WaggleButton
+                            <BumbleCDGroup gap="xs" justify="flex-end">
+                              <BumbleCDButton component="a" href={run.download} variant="default" size="xs">Download</BumbleCDButton>
+                              <BumbleCDButton
                                 variant="default"
                                 size="xs"
                                 disabled={busy}
@@ -200,8 +200,8 @@ function DatabaseBackups({ bootstrap, database, select }: { bootstrap: Bootstrap
                                 }}
                               >
                                 Restore
-                              </WaggleButton>
-                            </WaggleGroup>
+                              </BumbleCDButton>
+                            </BumbleCDGroup>
                           )}
                         </td>
                       </tr>
@@ -214,7 +214,7 @@ function DatabaseBackups({ bootstrap, database, select }: { bootstrap: Bootstrap
         </>
       )}
 
-      <WaggleModal
+      <BumbleCDModal
         opened={source !== undefined}
         onClose={() => { if (!busy) setSource(undefined); }}
         title={`Restore ${data?.name ?? 'database'} backup #${source ?? ''}`}
@@ -225,12 +225,12 @@ function DatabaseBackups({ bootstrap, database, select }: { bootstrap: Bootstrap
           if (parsed.success) void save({ action: 'restore', source, target: parsed.data });
           else setProblem(parsed.error.issues[0]?.message ?? 'Enter a valid name.');
         }}>
-          <WaggleStack gap="md">
+          <BumbleCDStack gap="md">
             <div className="wg-confirm-copy">
               Restoring creates a separate database inside <strong>{data?.name}</strong> from backup <strong>#{source}</strong>.
               The live database and existing tables are untouched until you verify the restored database and switch connections.
             </div>
-            <WaggleTextInput
+            <BumbleCDTextInput
               label="New database name"
               description="Lowercase letters, numbers, or underscores."
               required
@@ -240,12 +240,12 @@ function DatabaseBackups({ bootstrap, database, select }: { bootstrap: Bootstrap
               onChange={(event) => setTarget(event.currentTarget.value)}
             />
             <FormActions>
-              <WaggleButton type="submit" loading={busy} disabled={busy}>Restore backup</WaggleButton>
-              <WaggleButton variant="default" onClick={() => setSource(undefined)} disabled={busy}>Cancel</WaggleButton>
+              <BumbleCDButton type="submit" loading={busy} disabled={busy}>Restore backup</BumbleCDButton>
+              <BumbleCDButton variant="default" onClick={() => setSource(undefined)} disabled={busy}>Cancel</BumbleCDButton>
             </FormActions>
-          </WaggleStack>
+          </BumbleCDStack>
         </form>
-      </WaggleModal>
-    </WaggleStack>
+      </BumbleCDModal>
+    </BumbleCDStack>
   );
 }

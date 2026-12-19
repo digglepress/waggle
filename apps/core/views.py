@@ -23,7 +23,7 @@ from .models import AuditEvent
 from .orchestration import cluster_status
 from .version import VERSION
 
-logger = logging.getLogger("waggle.health")
+logger = logging.getLogger("bumblecd.health")
 staff_required = user_passes_test(lambda user: user.is_active and user.is_staff)
 
 
@@ -69,8 +69,8 @@ def health(request):
             cursor.fetchone()
     except Exception:  # noqa: BLE001 - a probe must answer, not crash
         logger.exception("Health check failed")
-        return JsonResponse({"status": "error", "service": "waggle"}, status=503)
-    return JsonResponse({"status": "ok", "service": "waggle", "version": VERSION})
+        return JsonResponse({"status": "error", "service": "bumblecd"}, status=503)
+    return JsonResponse({"status": "ok", "service": "bumblecd", "version": VERSION})
 
 
 @require_GET
@@ -82,8 +82,8 @@ def ready(request):
             cursor.fetchone()
     except Exception:  # noqa: BLE001 - a probe must answer, not crash
         logger.exception("Readiness check failed")
-        return JsonResponse({"status": "not-ready", "service": "waggle"}, status=503)
-    response = JsonResponse({"status": "ready", "service": "waggle", "version": VERSION})
+        return JsonResponse({"status": "not-ready", "service": "bumblecd"}, status=503)
+    response = JsonResponse({"status": "ready", "service": "bumblecd", "version": VERSION})
     response["Cache-Control"] = "no-store"
     return response
 
@@ -100,13 +100,13 @@ def metrics(request):
         return HttpResponseForbidden()
 
     lines = [
-        "# HELP waggle_applications Number of saved application definitions.",
-        "# TYPE waggle_applications gauge",
-        f"waggle_applications {Application.objects.count()}",
+        "# HELP bumblecd_applications Number of saved application definitions.",
+        "# TYPE bumblecd_applications gauge",
+        f"bumblecd_applications {Application.objects.count()}",
     ]
     for model, field, states, name, description in (
-        (Server, "status", Server.Status, "waggle_servers", "Registered servers by last saved state."),
-        (Deployment, "state", Deployment.State, "waggle_deployments", "Deployment records by state."),
+        (Server, "status", Server.Status, "bumblecd_servers", "Registered servers by last saved state."),
+        (Deployment, "state", Deployment.State, "bumblecd_deployments", "Deployment records by state."),
     ):
         totals = dict(model.objects.order_by().values(field).annotate(total=Count("pk"))
                       .values_list(field, "total"))

@@ -1,4 +1,4 @@
 tls:
   certificates:
-    - certFile: /run/secrets/waggle_edge_certificate
-      keyFile: /run/secrets/waggle_edge_key
+    - certFile: /run/secrets/bumblecd_edge_certificate
+      keyFile: /run/secrets/bumblecd_edge_key

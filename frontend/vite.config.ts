@@ -7,7 +7,7 @@ export default defineConfig({
   plugins: [react()],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   build: {
-    outDir: '../static/waggle-ui',
+    outDir: '../static/bumblecd-ui',
     emptyOutDir: true,
     manifest: 'manifest.json',
     rollupOptions: { input: 'src/main.tsx' },

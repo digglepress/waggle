@@ -9,7 +9,7 @@ if [ "$#" -eq 0 ]; then
     # Split a fixed protocol with base64 input, never evaluate shell from SSH.
     set -- ${SSH_ORIGINAL_COMMAND:-}
     case "$#:${1:-}" in
-        6:waggle-terminal|7:waggle-probe) ;;
+        6:bumblecd-terminal|7:bumblecd-probe|6:waggle-terminal|7:waggle-probe) ;;
         *) deny "Unsupported terminal request." ;;
     esac
     shift
@@ -26,7 +26,11 @@ if [ "${6:-}" = stats ]; then
     head -n 1 /proc/stat
     grep -E '^(MemTotal|MemAvailable):' /proc/meminfo
     df -Pk / | tail -n 1
-    ids=$(docker ps --no-trunc -q --filter label=waggle.managed=true --filter label=com.docker.swarm.task.id)
+    ids=$(
+        for owner in bumblecd waggle; do
+            docker ps --no-trunc -q --filter "label=$owner.managed=true" --filter label=com.docker.swarm.task.id
+        done | sort -u
+    )
     [ -n "$ids" ] || exit 0
     # Docker returns only hexadecimal container IDs, one per line.
     set -f
@@ -37,7 +41,7 @@ case "$container" in ""|*[!0-9a-f]*) deny "Invalid container ID." ;; esac
 [ "${#container}" -eq 64 ] || deny "Invalid container ID."
 [ "$(docker info --format '{{.Swarm.NodeID}}')" = "$node" ] || deny "Docker node identity changed."
 identity="$(docker inspect --type container --format \
-    '{{.State.Running}}|{{index .Config.Labels "com.docker.swarm.service.id"}}|{{index .Config.Labels "com.docker.swarm.task.id"}}|{{index .Config.Labels "waggle.managed"}}' \
+    '{{.State.Running}}|{{index .Config.Labels "com.docker.swarm.service.id"}}|{{index .Config.Labels "com.docker.swarm.task.id"}}|{{or (index .Config.Labels "bumblecd.managed") (index .Config.Labels "waggle.managed")}}' \
     "$container")" || deny "Container is no longer available."
 IFS='|' read -r running actual_service actual_task managed <<EOF
 $identity
@@ -45,7 +49,7 @@ EOF
 [ "$running" = true ] && [ "$actual_service" = "$service" ] && [ "$actual_task" = "$task" ] ||
     deny "Container no longer belongs to this running task."
 if [ "$restricted" = true ] && [ "$managed" != true ]; then
-    deny "This container is not marked for terminal access. Redeploy it from Waggle."
+    deny "This container is not marked for terminal access. Redeploy it from BumbleCD."
 fi
 
 # The command is passed as an argument to the container shell, never the host shell.

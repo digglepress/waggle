@@ -32,7 +32,7 @@ class DatabaseTemplateTests(TestCase):
                     panel = self.client.get(url).context["bootstrap"]["panelPath"]
                     self.assertContains(self.client.get("/api/ui/v1/" + panel), engine.image)
                     reply = self.client.post(url, {
-                        "slug": key, "node": node.id, "username": "waggle", "database": "waggle",
+                        "slug": key, "node": node.id, "username": "bumblecd", "database": "bumblecd",
                     })
                     self.assertEqual(reply.status_code, 302)
                     app = Application.objects.get(scope=scope, slug=key)

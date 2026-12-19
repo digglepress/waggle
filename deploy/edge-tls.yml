@@ -6,15 +6,15 @@ services:
       - source: traefik_tls
         target: /etc/traefik/dynamic/tls.yml
     secrets:
-      - waggle_edge_certificate
-      - waggle_edge_key
+      - bumblecd_edge_certificate
+      - bumblecd_edge_key
 
 configs:
   traefik_tls:
     file: ./traefik-tls.yml
 
 secrets:
-  waggle_edge_certificate:
+  bumblecd_edge_certificate:
     external: true
-  waggle_edge_key:
+  bumblecd_edge_key:
     external: true

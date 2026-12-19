@@ -1,6 +1,6 @@
 """Desired state: the specs we ask an orchestrator to make real.
 
-These dataclasses are the contract between Waggle and any backend. They mirror
+These dataclasses are the contract between BumbleCD and any backend. They mirror
 Docker Swarm's service model closely enough to be a near-lossless mapping,
 without leaking SDK dictionaries into application code.
 """

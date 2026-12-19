@@ -2,7 +2,7 @@
 
 ## Threat model
 
-Waggle is a **single-tenant** control plane for infrastructure you own. Do not
+BumbleCD is a **single-tenant** control plane for infrastructure you own. Do not
 give untrusted users accounts. Staff users can deploy arbitrary containers and
 build arbitrary Dockerfiles; the server provisioning UI is also privileged.
 
@@ -14,9 +14,9 @@ Two properties matter more than anything else:
    service also has manager API access; a read-only socket mount is not a
    Docker API permission boundary. Never mount the socket into an application.
 2. **SSH private keys are stored in the database.** They are encrypted at rest
-   with Fernet, keyed from `WAGGLE_SECRET_KEY` / `WAGGLE_SECRET_KEYS`. Treat
-   the database file (`data/waggle.sqlite3`) and the secret keys as equally
-   sensitive. `WAGGLE_SECRET_KEYS` is an ordered key ring: new values use the
+   with Fernet, keyed from `BUMBLECD_SECRET_KEY` / `BUMBLECD_SECRET_KEYS`. Treat
+   the database file (`data/bumblecd.sqlite3`) and the secret keys as equally
+   sensitive. `BUMBLECD_SECRET_KEYS` is an ordered key ring: new values use the
    first key, older keys still decrypt. Prepend a new key and keep the old one
    until every stored value has been rewritten; removing it makes old values
    unreadable by design.
@@ -24,9 +24,9 @@ Two properties matter more than anything else:
 ## Releases
 
 - Production installs use a digest-pinned image, never `latest` or a branch.
-  The installer refuses an unpinned reference unless `WAGGLE_ALLOW_UNPINNED=1`.
+  The installer refuses an unpinned reference unless `BUMBLECD_ALLOW_UNPINNED=1`.
 - Release images are signed with cosign from the release workflow. Set
-  `WAGGLE_REQUIRE_SIGNATURE=1` and `WAGGLE_COSIGN_IDENTITY` so the installer
+  `BUMBLECD_REQUIRE_SIGNATURE=1` and `BUMBLECD_COSIGN_IDENTITY` so the installer
   and upgrader verify the signature before pulling. Verify manually with the
   identity printed in the release notes.
 - `deploy/upgrade.sh` backs up the database first and rolls back to the
@@ -34,26 +34,26 @@ Two properties matter more than anything else:
 - Runtime dependencies are pinned in `requirements.lock`; CI audits them and
   scans the built image for critical and high vulnerabilities.
 
-## Before exposing Waggle to the internet
+## Before exposing BumbleCD to the internet
 
 The installer binds plain HTTP to localhost on port 8000 by default and sets
-`WAGGLE_SECURE_COOKIES=0` until you add TLS (or pass `--domain <host> --caddy`).
+`BUMBLECD_SECURE_COOKIES=0` until you add TLS (or pass `--domain <host> --caddy`).
 If `--web-setup` is used for browser onboarding, `/setup/` is protected by a
-one-time `WAGGLE_SETUP_TOKEN` and disables itself permanently as soon as the
-first administrator account is created. Before exposing Waggle to the internet:
+one-time `BUMBLECD_SETUP_TOKEN` and disables itself permanently as soon as the
+first administrator account is created. Before exposing BumbleCD to the internet:
 
 1. Put a TLS-terminating proxy in front of the control plane and set
-   `WAGGLE_SECURE_COOKIES=1`. The optional Traefik stack routes applications,
+   `BUMBLECD_SECURE_COOKIES=1`. The optional Traefik stack routes applications,
    not the control plane by default.
-2. Set `WAGGLE_ALLOWED_HOSTS` to the real hostname instead of `*`.
-3. Set `WAGGLE_CSRF_TRUSTED_ORIGINS` to `https://your.host`.
+2. Set `BUMBLECD_ALLOWED_HOSTS` to the real hostname instead of `*`.
+3. Set `BUMBLECD_CSRF_TRUSTED_ORIGINS` to `https://your.host`.
 4. Restrict port 8000 to the proxy, or bind it to localhost
-   (`WAGGLE_HTTP_PORT=127.0.0.1:8000`).
+   (`BUMBLECD_HTTP_PORT=127.0.0.1:8000`).
 5. Keep `deploy/.env` at mode `0600` and out of version control.
-6. Back up `data/waggle.sqlite3` and `WAGGLE_SECRET_KEY` together, offline.
-7. Set `WAGGLE_SSL_REDIRECT=1` once TLS is the only public entry point, and
-   keep `WAGGLE_SECURE_COOKIES=1` so sessions and CSRF cookies are `Secure`.
-8. Keep `WAGGLE_METRICS_TOKEN` unset unless Prometheus scrapes over TLS or a
+6. Back up `data/bumblecd.sqlite3` and `BUMBLECD_SECRET_KEY` together, offline.
+7. Set `BUMBLECD_SSL_REDIRECT=1` once TLS is the only public entry point, and
+   keep `BUMBLECD_SECURE_COOKIES=1` so sessions and CSRF cookies are `Secure`.
+8. Keep `BUMBLECD_METRICS_TOKEN` unset unless Prometheus scrapes over TLS or a
    private network; the endpoint is disabled without a token.
 9. Review the **Audit log** after granting access or removing a server. Audit
    entries omit secret values and command output by design.
@@ -66,10 +66,10 @@ still root-equivalent on the manager.
 ## Backups
 
 `deploy/backup.sh` writes an online SQLite snapshot, compresses it, records a
-SHA-256 checksum and prunes old copies. Set `WAGGLE_BACKUP_AGE_RECIPIENT` to
+SHA-256 checksum and prunes old copies. Set `BUMBLECD_BACKUP_AGE_RECIPIENT` to
 encrypt with `age` before the file leaves the host. Keep the backup and the
 secret key separately, and test a restore into a fresh data directory. A copy
-of the database without the matching `WAGGLE_SECRET_KEY` cannot decrypt stored
+of the database without the matching `BUMBLECD_SECRET_KEY` cannot decrypt stored
 SSH keys, source credentials or environment values.
 
 ## Automation API
@@ -89,7 +89,7 @@ SSH keys, source credentials or environment values.
 - SSH host keys are pinned on first use (trust on first use) and stored on the
   `Server` row. A changed host key is reported as a bootstrap failure rather
   than silently accepted.
-- Waggle never stores SSH passwords. The target user needs passwordless `sudo`.
+- BumbleCD never stores SSH passwords. The target user needs passwordless `sudo`.
 - Restrict SSH on worker nodes to the control plane's address, and use a
   dedicated account rather than a shared root login.
 - Swarm join tokens are fetched on demand and passed on the command line to
@@ -102,7 +102,7 @@ SSH keys, source credentials or environment values.
 - Keep secrets out of environment variables, Dockerfiles, build logs, and
   Git URLs. Mount an existing Swarm secret instead.
 - Environment values and deployment snapshots are encrypted with
-  `WAGGLE_SECRET_KEY` in new database writes and migrated rows. This does
+  `BUMBLECD_SECRET_KEY` in new database writes and migrated rows. This does
   not encrypt the Swarm service spec, historical backups made before the
   migration, or previous copies of the SQLite WAL.
 - Keep registry TLS keys, password files, and Docker credentials outside the

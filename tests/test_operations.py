@@ -26,7 +26,7 @@ from apps.deployments.services import make_spec, snapshot
 from orchestrator import kubernetes
 from orchestrator.fake import FakeOrchestrator
 
-MANIFEST = """apiVersion: waggle.io/v1
+MANIFEST = """apiVersion: bumblecd.io/v1
 kind: Stack
 metadata:
   name: checkout
@@ -203,7 +203,7 @@ class OperationTests(OperationsFixture, TestCase):
 
         def checkout(root, *args, **kwargs):
             root.mkdir()
-            (root / "waggle.yaml").write_text(MANIFEST)
+            (root / "bumblecd.yaml").write_text(MANIFEST)
 
         with (
             patch.object(fleets, "resolve_branch", return_value="a" * 40) as resolve,
@@ -316,7 +316,7 @@ class OperationTests(OperationsFixture, TestCase):
 
     @override_settings(KUBE_API="https://cluster.invalid")
     def test_kube_stack_plans_validate_and_apply_without_swarm_side_effects(self):
-        yaml = """apiVersion: waggle.io/v1
+        yaml = """apiVersion: bumblecd.io/v1
 kind: Stack
 metadata: {name: test}
 services:
@@ -480,6 +480,6 @@ class RolloutWorkerTests(OperationsFixture, TransactionTestCase):
         self.assertTrue(row.finished)
         self.assertIn("error threshold", row.message)
         self.assertEqual(
-            self.engine.get_service(stable.name).labels["waggle.deployment-id"], str(baseline.pk)
+            self.engine.get_service(stable.name).labels["bumblecd.deployment-id"], str(baseline.pk)
         )
         self.assertEqual(self.app.runtime.applied_id, baseline.pk)

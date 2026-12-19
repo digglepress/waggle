@@ -12,7 +12,7 @@ import { deploymentSchema, operationSchema, serviceSchema } from '@/lib/api/cont
 import { useMediaQuery, useUrlFilter } from '@/lib/hooks';
 import {
   EmptyState, ErrorState, FilterChips, LoadingState, MissingState, PageHeader, PartialNotice,
-  ReplicaGauge, SearchField, StatusBadge, StatusBand, WaggleAlert, WaggleButton, WaggleGroup,
+  ReplicaGauge, SearchField, StatusBadge, StatusBand, BumbleCDAlert, BumbleCDButton, BumbleCDGroup,
 } from '@/ui';
 
 import { EnvironmentPolicy, policySchema } from './EnvironmentPolicy';
@@ -268,9 +268,9 @@ function ServiceActions({
   const isBusy = deployingId === service.id;
   const undeployed = !service.live && !service.latest_deployment;
   return (
-    <WaggleGroup gap="xs" justify="flex-end" wrap="nowrap">
+    <BumbleCDGroup gap="xs" justify="flex-end" wrap="nowrap">
       {staff && undeployed && (
-        <WaggleButton
+        <BumbleCDButton
           size="xs"
           loading={isBusy}
           disabled={deployingId !== undefined}
@@ -278,10 +278,10 @@ function ServiceActions({
           onClick={() => onDeploy(service.id)}
         >
           Deploy
-        </WaggleButton>
+        </BumbleCDButton>
       )}
       {staff && !undeployed && (
-        <WaggleButton
+        <BumbleCDButton
           component={Link}
           to={`/apps/${service.id}/logs/`}
           variant="default"
@@ -289,12 +289,12 @@ function ServiceActions({
           leftSection={<FileText size={13} strokeWidth={1.75} />}
         >
           Logs
-        </WaggleButton>
+        </BumbleCDButton>
       )}
-      <WaggleButton component={Link} to={`/apps/${service.id}/`} variant="default" size="xs">
+      <BumbleCDButton component={Link} to={`/apps/${service.id}/`} variant="default" size="xs">
         Open
-      </WaggleButton>
-    </WaggleGroup>
+      </BumbleCDButton>
+    </BumbleCDGroup>
   );
 }
 
@@ -382,19 +382,19 @@ export function Environment({ bootstrap }: { bootstrap: Bootstrap }) {
         description={data ? `Workloads, routing, and live Swarm convergence in ${data.name}.` : undefined}
         actions={(
           <>
-            <WaggleButton
+            <BumbleCDButton
               variant="default"
               onClick={reload}
               disabled={loading || refreshing}
               leftSection={<RefreshCw size={15} strokeWidth={1.75} />}
             >
               Refresh
-            </WaggleButton>
+            </BumbleCDButton>
             {data?.policy && <EnvironmentPolicy key={data.policy.version} policy={data.policy} id={data.id} csrf={bootstrap.csrf} reload={reload} />}
             {bootstrap.staff && (
-              <WaggleButton component={Link} to={base + 'new/'} leftSection={<Plus size={15} strokeWidth={1.75} />}>
+              <BumbleCDButton component={Link} to={base + 'new/'} leftSection={<Plus size={15} strokeWidth={1.75} />}>
                 Add a resource
-              </WaggleButton>
+              </BumbleCDButton>
             )}
           </>
         )}
@@ -425,11 +425,11 @@ export function Environment({ bootstrap }: { bootstrap: Bootstrap }) {
       {data && (
         <>
           {!clusterReady && (
-            <WaggleAlert color="yellow" title="Swarm status is unavailable">
+            <BumbleCDAlert color="yellow" title="Swarm status is unavailable">
               The control plane cannot reach the Docker Swarm socket right now. Live replica counts may be stale.
-            </WaggleAlert>
+            </BumbleCDAlert>
           )}
-          {actionError && <WaggleAlert color="red" title="Operation not queued">{actionError}</WaggleAlert>}
+          {actionError && <BumbleCDAlert color="red" title="Operation not queued">{actionError}</BumbleCDAlert>}
 
           {data.siblings.length > 1 && (
             <nav className="wg-env-bar" aria-label="Project environments">
@@ -537,8 +537,8 @@ export function Environment({ bootstrap }: { bootstrap: Bootstrap }) {
                 description="Add a Git repository, a container image, or a managed database to start deploying."
                 actions={bootstrap.staff && (
                   <>
-                    <WaggleButton component={Link} to={base + 'new/'}>Add a resource</WaggleButton>
-                    <WaggleButton component={Link} to={base + 'new/git/'} variant="default">Deploy from Git</WaggleButton>
+                    <BumbleCDButton component={Link} to={base + 'new/'}>Add a resource</BumbleCDButton>
+                    <BumbleCDButton component={Link} to={base + 'new/git/'} variant="default">Deploy from Git</BumbleCDButton>
                   </>
                 )}
               />
@@ -580,9 +580,9 @@ export function Environment({ bootstrap }: { bootstrap: Bootstrap }) {
               title="No matching resources"
               description="No services or databases match the active filters."
               actions={
-                <WaggleButton variant="default" onClick={clearFilters}>
+                <BumbleCDButton variant="default" onClick={clearFilters}>
                   Clear filter
-                </WaggleButton>
+                </BumbleCDButton>
               }
             />
           ) : isCompact ? (

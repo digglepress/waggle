@@ -221,7 +221,7 @@ it.each([
   await screen.findAllByText('Name already in use');
   expect(input).toHaveValue('New Target');
   expect(fetcher).toHaveBeenCalledWith(endpoint, expect.objectContaining({ method: 'POST' }));
-  expect(sessionStorage.getItem('waggle-draft:' + view + ':' + (id ?? 'new'))).toBe('New Target');
+  expect(sessionStorage.getItem('bumblecd-draft:' + view + ':' + (id ?? 'new'))).toBe('New Target');
 });
 
 it('applies a health check with numeric interval and retry settings', async () => {

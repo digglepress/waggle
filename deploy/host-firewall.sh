@@ -6,7 +6,7 @@ purpose=$1
 shift
 sources=0.0.0.0/0
 if [ "$purpose" = swarm ]; then
-    sources="${WAGGLE_SWARM_FIREWALL_CIDRS:-10.0.0.0/8 172.16.0.0/12 192.168.0.0/16}"
+    sources="${BUMBLECD_SWARM_FIREWALL_CIDRS:-10.0.0.0/8 172.16.0.0/12 192.168.0.0/16}"
 fi
 set -f
 for source in $sources; do

@@ -385,7 +385,7 @@ class Stacks(TestCase):
         run = self.post(self.path + "plan/", self.plan)["run"]
         self.queue.side_effect = [RuntimeError("Unavailable"), None, None]
         with (
-            self.assertLogs("waggle.deployments", level="ERROR"),
+            self.assertLogs("bumblecd.deployments", level="ERROR"),
             self.captureOnCommitCallbacks(execute=True),
         ):
             self.post(self.path + "apply/", {"run": run})
@@ -411,7 +411,7 @@ class Stacks(TestCase):
                     image=t.image,
                     database_engine=kind if kind in DATABASE_TEMPLATES else "",
                     template_key=kind if kind not in DATABASE_TEMPLATES else "",
-                    environment={"WAGGLE_DB_PASSWORD": "old"},
+                    environment={"BUMBLECD_DB_PASSWORD": "old"},
                 )
                 stack = self.post("stacks/", {"source": app.pk, "name": kind}, 201)
                 path = f"stacks/{stack['id']}/"

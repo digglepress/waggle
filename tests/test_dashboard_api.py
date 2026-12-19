@@ -75,7 +75,7 @@ class DashboardApiTests(TestCase):
     @override_settings(REACT_DASHBOARD=False)
     def test_react_dashboard_remains_the_only_management_ui(self):
         self.client.force_login(self.staff)
-        self.assertContains(self.client.get("/apps/"), "waggle-bootstrap")
+        self.assertContains(self.client.get("/apps/"), "bumblecd-bootstrap")
 
     def test_management_read_endpoints_require_staff(self):
         self.client.force_login(self.reader)
@@ -317,7 +317,7 @@ class DashboardApiTests(TestCase):
                 ServiceInfo(
                     id="svc-1", name=service_name(self.app), image="nginx:alpine", mode="replicated",
                     replicas_running=2, replicas_desired=2,
-                    labels={"waggle.app-id": str(self.app.pk)},
+                    labels={"bumblecd.app-id": str(self.app.pk)},
                 ),
             ],
         )

@@ -1,4 +1,4 @@
-import { WaggleNativeSelect, WagglePasswordInput, WaggleTextarea, WaggleTextInput } from '@/ui';
+import { BumbleCDNativeSelect, BumbleCDPasswordInput, BumbleCDTextarea, BumbleCDTextInput } from '@/ui';
 
 type Props = { field: string; value: string; update: (value: string) => void; manager: string; kind: string; engine: string };
 const labels: Record<string, string> = {
@@ -19,15 +19,15 @@ export function Field({ field, value, update, manager, kind, engine }: Props) {
   if (engine === 'postgres') options.privilege?.push('CONNECT', 'USAGE');
   if (manager === 'mongodb') options.role = ['read', 'readWrite', 'dbAdmin'];
   const label = labels[field] ?? field.charAt(0).toUpperCase() + field.slice(1);
-  if (field === 'password') return <WagglePasswordInput label="Password" autoComplete="new-password" description="At least 12 characters."
+  if (field === 'password') return <BumbleCDPasswordInput label="Password" autoComplete="new-password" description="At least 12 characters."
     value={value} onChange={e => update(e.currentTarget.value)} />;
-  if (options[field]) return <WaggleNativeSelect label={label} data={['', ...options[field]]} value={value} onChange={e => update(e.currentTarget.value)} />;
+  if (options[field]) return <BumbleCDNativeSelect label={label} data={['', ...options[field]]} value={value} onChange={e => update(e.currentTarget.value)} />;
   let hint = hints[field];
   if (manager === 'redis' && field === 'values') hint = kind === 'string' ? 'Plain text' :
     ['list', 'set'].includes(kind) ? 'Enter a JSON array.' : 'Enter a JSON object. Sorted set values are scores.';
   if (manager === 'redis' && field === 'search') hint = 'Glob pattern, e.g. cache:*';
   if (manager === 'clickhouse' && field === 'identity') hint = 'Exact JSON match. ClickHouse mutations apply to all matching rows at execution.';
-  if (['values', 'identity', 'filter', 'text'].includes(field)) return <WaggleTextarea label={label} value={value} description={hint} spellCheck={false}
+  if (['values', 'identity', 'filter', 'text'].includes(field)) return <BumbleCDTextarea label={label} value={value} description={hint} spellCheck={false}
     style={{ gridColumn: '1 / -1' }} autosize minRows={field === 'text' ? 12 : 3} maxRows={24} onChange={e => update(e.currentTarget.value)} />;
-  return <WaggleTextInput label={label} value={value} description={hint} onChange={e => update(e.currentTarget.value)} />;
+  return <BumbleCDTextInput label={label} value={value} description={hint} onChange={e => update(e.currentTarget.value)} />;
 }

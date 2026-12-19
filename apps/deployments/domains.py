@@ -65,8 +65,8 @@ def domain_options(domains):
 
 
 def service_hostnames(labels):
-    if labels.get("waggle.domains"):
-        names = labels["waggle.domains"].split(",")
+    if labels.get("bumblecd.domains"):
+        names = labels["bumblecd.domains"].split(",")
     else:
         names = [
             hostname for key, value in labels.items()
@@ -91,7 +91,7 @@ def validate_routing(orchestrator, app, domains):
     if unassigned:
         raise DomainError(f"Assign {', '.join(unassigned)} to this service in Domains before deploying or rolling back.")
     for service in orchestrator.list_services():
-        if service.labels.get("waggle.app-id") == str(app.pk):
+        if service.labels.get("bumblecd.app-id") == str(app.pk):
             continue
         active = sorted(set(domains) & service_hostnames(service.labels))
         if active:

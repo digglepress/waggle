@@ -5,10 +5,10 @@ import { z } from 'zod';
 
 import type { Bootstrap } from '@/lib/api/contracts';
 import { request } from '@/lib/api/client';
-import { WaggleMark, WaggleWordmark } from '@/ui/brand';
+import { BumbleCDMark, BumbleCDWordmark } from '@/ui/brand';
 import { AuthProductPanel } from './AuthProductPanel';
 import {
-  WaggleAlert, WaggleButton, WagglePasswordInput, WaggleText,
+  BumbleCDAlert, BumbleCDButton, BumbleCDPasswordInput, BumbleCDText,
 } from '@/ui';
 
 const passwordChange = z.object({
@@ -71,45 +71,45 @@ export function Account({
       <div className="wg-auth-shell">
         <main id="auth-main" className="wg-auth-form-panel" tabIndex={-1}>
           <div className="wg-auth-brandbar">
-            <Link className="wg-auth-brand" to="/" aria-label="Waggle home">
-              <WaggleMark size={27} />
-              <WaggleWordmark compact />
+            <Link className="wg-auth-brand" to="/" aria-label="BumbleCD home">
+              <BumbleCDMark size={27} />
+              <BumbleCDWordmark compact />
             </Link>
             <span className="wg-auth-version">v{bootstrap.version}</span>
           </div>
 
           <div className="wg-auth-form-wrap">
-            <WaggleText className="wg-auth-kicker">Account security</WaggleText>
+            <BumbleCDText className="wg-auth-kicker">Account security</BumbleCDText>
             <h1 className="wg-auth-title">Change your password</h1>
-            <WaggleText className="wg-auth-lede">
+            <BumbleCDText className="wg-auth-lede">
               Update the password for {bootstrap.username}. Your active session stays open.
-            </WaggleText>
+            </BumbleCDText>
 
-            {error && <WaggleAlert color="red" role="alert">{error}</WaggleAlert>}
-            {message && <WaggleAlert color="green" role="status">{message}</WaggleAlert>}
+            {error && <BumbleCDAlert color="red" role="alert">{error}</BumbleCDAlert>}
+            {message && <BumbleCDAlert color="green" role="status">{message}</BumbleCDAlert>}
 
             <form className="wg-auth-form" onSubmit={submit} noValidate>
-              <WagglePasswordInput
+              <BumbleCDPasswordInput
                 name="old_password"
                 label="Current password"
                 autoComplete="current-password"
                 required
                 autoFocus
               />
-              <WagglePasswordInput
+              <BumbleCDPasswordInput
                 name="new_password1"
                 label="New password"
                 description="Use at least 8 characters and avoid common or numeric-only passwords."
                 autoComplete="new-password"
                 required
               />
-              <WagglePasswordInput
+              <BumbleCDPasswordInput
                 name="new_password2"
                 label="Confirm new password"
                 autoComplete="new-password"
                 required
               />
-              <WaggleButton
+              <BumbleCDButton
                 type="submit"
                 fullWidth
                 loading={busy}
@@ -117,19 +117,19 @@ export function Account({
                 rightSection={<Check size={16} aria-hidden="true" />}
               >
                 Update password
-              </WaggleButton>
+              </BumbleCDButton>
             </form>
 
             <div className="wg-auth-account-links">
               <Link className="wg-auth-back" to="/">Back to dashboard</Link>
             </div>
 
-            <WaggleText className="wg-auth-form-status" role="status" aria-live="polite">
+            <BumbleCDText className="wg-auth-form-status" role="status" aria-live="polite">
               <LockKeyhole size={14} aria-hidden="true" /> Password changes apply immediately.
-            </WaggleText>
+            </BumbleCDText>
           </div>
 
-          <WaggleText className="wg-auth-foot">Self-hosted control plane · Apache-2.0</WaggleText>
+          <BumbleCDText className="wg-auth-foot">Self-hosted control plane · Apache-2.0</BumbleCDText>
         </main>
 
         {/* Keep the account screen visually continuous with the sign-in flow. */}

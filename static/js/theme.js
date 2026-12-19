@@ -26,7 +26,11 @@
 
   var saved = null;
   try {
-    saved = localStorage.getItem("waggle_theme");
+    saved = localStorage.getItem("bumblecd_theme");
+    if (!saved) {
+      saved = localStorage.getItem("waggle_theme");
+      if (saved === "light" || saved === "dark") localStorage.setItem("bumblecd_theme", saved);
+    }
   } catch (error) {
     saved = null;
   }
@@ -41,7 +45,7 @@
         var next = current() === "dark" ? "light" : "dark";
         apply(next);
         try {
-          localStorage.setItem("waggle_theme", next);
+          localStorage.setItem("bumblecd_theme", next);
         } catch (error) {
           /* Private mode or storage disabled: the choice lasts for this page. */
         }

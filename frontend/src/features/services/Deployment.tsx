@@ -7,8 +7,8 @@ import { errorDescription, useResource } from '@/lib/api/client';
 import { deploymentSchema } from '@/lib/api/contracts';
 import type { Bootstrap } from '@/lib/api/contracts';
 import {
-  ConsoleView, ErrorState, LoadingState, PageHeader, PhaseStepper, StatusBadge, WaggleAlert,
-  WaggleButton, type PhaseStep,
+  ConsoleView, ErrorState, LoadingState, PageHeader, PhaseStepper, StatusBadge, BumbleCDAlert,
+  BumbleCDButton, type PhaseStep,
 } from '@/ui';
 
 const schema = deploymentSchema.extend({
@@ -70,9 +70,9 @@ export function Deployment({ bootstrap }: { bootstrap: Bootstrap }) {
         title={data ? data.service + ' · ' + data.operation_label : 'Deployment'}
         description={data ? 'Live rollout output from the Swarm control plane.' : undefined}
         actions={
-          <WaggleButton component={Link} to={base} variant="default" leftSection={<ArrowLeft size={15} strokeWidth={1.75} />}>
+          <BumbleCDButton component={Link} to={base} variant="default" leftSection={<ArrowLeft size={15} strokeWidth={1.75} />}>
             Back to service
-          </WaggleButton>
+          </BumbleCDButton>
         }
         meta={data && (
           <span className="wg-page-meta-item">
@@ -82,16 +82,16 @@ export function Deployment({ bootstrap }: { bootstrap: Bootstrap }) {
       />
 
       {error && !data && <ErrorState title="Deployment unavailable" description={errorDescription(error)} onRetry={reload} />}
-      {error && data && <WaggleAlert color="red" title="Live updates stopped">{errorDescription(error)}</WaggleAlert>}
+      {error && data && <BumbleCDAlert color="red" title="Live updates stopped">{errorDescription(error)}</BumbleCDAlert>}
       {(data?.error || status === 'failed') && (
-        <WaggleAlert color="red" title="Deployment failed">
+        <BumbleCDAlert color="red" title="Deployment failed">
           {data?.error || 'Swarm could not bring the service to its desired state. Review the log output below.'}
-        </WaggleAlert>
+        </BumbleCDAlert>
       )}
       {reconnecting && (
-        <WaggleAlert color="yellow" icon={<WifiOff size={16} strokeWidth={1.75} />}>
+        <BumbleCDAlert color="yellow" icon={<WifiOff size={16} strokeWidth={1.75} />}>
           Reconnecting to deployment logs. Output may pause briefly.
-        </WaggleAlert>
+        </BumbleCDAlert>
       )}
       {loading && <LoadingState label="Loading deployment" rows={2} />}
 

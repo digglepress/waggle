@@ -1,4 +1,4 @@
-/* Waggle "Cold Signal" design tokens.
+/* BumbleCD "Cold Signal" design tokens.
  *
  * Brand source palette:
  *   --ink-black:      #04080F
@@ -7,7 +7,7 @@
  *   --pale-sky:       #BBD1EA
  *   --alabaster-grey: #DAE3E5
  *
- * Semantic values are exposed by WaggleTheme as --wg-* custom properties.
+ * Semantic values are exposed by BumbleCDTheme as --wg-* custom properties.
  * Feature components must use these tokens (via @/ui) rather than raw colours.
  */
 

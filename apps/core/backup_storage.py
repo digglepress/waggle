@@ -1,4 +1,4 @@
-"""S3-compatible storage helpers for Waggle backup archives."""
+"""S3-compatible storage helpers for BumbleCD backup archives."""
 
 from pathlib import Path
 

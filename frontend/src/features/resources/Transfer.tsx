@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 import { request } from '@/lib/api/client';
-import { WaggleAlert, WaggleButton, WaggleFileInput, WaggleGroup, WaggleProgress, WaggleStack, WaggleText } from '@/ui';
+import { BumbleCDAlert, BumbleCDButton, BumbleCDFileInput, BumbleCDGroup, BumbleCDProgress, BumbleCDStack, BumbleCDText } from '@/ui';
 
 type Props = { path: string; csrf: string; bucket: string; prefix: string; done: () => void };
 const message = z.object({ message: z.string() });
@@ -51,18 +51,18 @@ export default function Transfer({ path, csrf, bucket, prefix, done }: Props) {
     }
   }
 
-  return <WaggleStack gap="sm" onDragOver={e => e.preventDefault()} onDrop={e => {
+  return <BumbleCDStack gap="sm" onDragOver={e => e.preventDefault()} onDrop={e => {
     e.preventDefault();
     if (!active.current) choose(e.dataTransfer.files[0] ?? null);
   }}>
-    <WaggleFileInput label="Drop a file here or click to browse" description="An existing object at this path will be replaced."
+    <BumbleCDFileInput label="Drop a file here or click to browse" description="An existing object at this path will be replaced."
       value={file} disabled={progress !== undefined} onChange={choose} clearable />
-    {file && <WaggleText size="sm">{bucket} / {prefix + file.name}</WaggleText>}
-    {error && <WaggleAlert color="red">{error}</WaggleAlert>}
-    {progress !== undefined && <WaggleProgress value={progress} aria-label="Upload progress" />}
-    <WaggleGroup>{progress === undefined
-      ? <WaggleButton disabled={!file || !bucket} onClick={() => void send()}>Upload file</WaggleButton>
-      : <WaggleButton variant="default" onClick={() => active.current?.abort()}>Cancel upload</WaggleButton>}
-    </WaggleGroup>
-  </WaggleStack>;
+    {file && <BumbleCDText size="sm">{bucket} / {prefix + file.name}</BumbleCDText>}
+    {error && <BumbleCDAlert color="red">{error}</BumbleCDAlert>}
+    {progress !== undefined && <BumbleCDProgress value={progress} aria-label="Upload progress" />}
+    <BumbleCDGroup>{progress === undefined
+      ? <BumbleCDButton disabled={!file || !bucket} onClick={() => void send()}>Upload file</BumbleCDButton>
+      : <BumbleCDButton variant="default" onClick={() => active.current?.abort()}>Cancel upload</BumbleCDButton>}
+    </BumbleCDGroup>
+  </BumbleCDStack>;
 }

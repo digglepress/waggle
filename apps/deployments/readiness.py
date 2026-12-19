@@ -17,7 +17,7 @@ def gated(values):
 
 
 def endpoints(labels):
-    # Labels here are from the applied Waggle spec, never operator-provided URLs.
+    # Labels here are from the applied BumbleCD spec, never operator-provided URLs.
     for label, name in labels.items():
         if (
             label.startswith("traefik.http.routers.")
@@ -43,7 +43,7 @@ def publish(app_id, labels, tasks, replicas):
         {
             address
             for task in tasks
-            if task.id in replicas and ready(replicas[task.id]) and (address := task_address(task, labels.get("waggle.environment-network")))
+            if task.id in replicas and ready(replicas[task.id]) and (address := task_address(task, labels.get("bumblecd.environment-network")))
         }
     )
     config = {

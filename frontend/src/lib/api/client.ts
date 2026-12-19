@@ -21,7 +21,7 @@ function errorMessage(body: unknown, status: number) {
   if (status === 401) return 'Your session has expired. Sign in again to continue.';
   if (status === 403) return 'You do not have access to this resource.';
   if (status === 404) return 'This resource could not be found.';
-  return 'Waggle could not complete the request (' + status + ').';
+  return 'BumbleCD could not complete the request (' + status + ').';
 }
 
 export async function request<T>(
@@ -40,7 +40,7 @@ export async function request<T>(
     });
   } catch (caught) {
     if (signal?.aborted) throw caught;
-    throw new ApiError('Waggle could not reach the control plane. Check your connection and try again.', 0);
+    throw new ApiError('BumbleCD could not reach the control plane. Check your connection and try again.', 0);
   }
   const body: unknown = await response.json().catch(() => null);
   if (!response.ok) {
@@ -48,7 +48,7 @@ export async function request<T>(
     throw new ApiError(message, response.status);
   }
   const parsed = schema.safeParse(body);
-  if (!parsed.success) throw new ApiError('The control plane returned data Waggle could not read.', response.status);
+  if (!parsed.success) throw new ApiError('The control plane returned data BumbleCD could not read.', response.status);
   return parsed.data;
 }
 

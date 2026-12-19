@@ -1,4 +1,4 @@
-"""Service reconciliation. Swarm owns scheduling, Waggle owns the applied spec."""
+"""Service reconciliation. Swarm owns scheduling, BumbleCD owns the applied spec."""
 
 import logging
 import re
@@ -111,8 +111,8 @@ def repair_labels(live, desired):
         return key in (
             "traefik.enable",
             "traefik.swarm.network",
-            "waggle.domains",
-            "waggle.domain-options",
+            "bumblecd.domains",
+            "bumblecd.domain-options",
         ) or namespace.fullmatch(key)
 
     return {
@@ -162,8 +162,8 @@ def reconcile(runtime, engine, live, maintenance):
             lambda: deploy(job, resolved_image=job.image, create_only=True, replicas=desired.replicas),
         )
     if (
-        live.labels.get("waggle.app-id") != str(app.pk)
-        or live.labels.get("waggle.managed") != "true"
+        live.labels.get("bumblecd.app-id") != str(app.pk)
+        or live.labels.get("bumblecd.managed") != "true"
         or live.mode != ("global" if desired.global_mode else "replicated")
     ):
         readiness.publish(app.pk, {}, [], {})
@@ -179,7 +179,7 @@ def reconcile(runtime, engine, live, maintenance):
         return report(runtime, "stopped", "Swarm is scaled to zero. Redeploy to resume.")
     if live.update_state in {"updating", "paused", "rollback_started", "rollback_paused"}:
         return report(runtime, "waiting", "Swarm rollout or rollback in progress.", "warning")
-    revision = live.labels.get("waggle.deployment-id")
+    revision = live.labels.get("bumblecd.deployment-id")
     if (revision and revision != str(job.pk)) or (
         live.image != job.image and not live.image.startswith(job.image + "@sha256:")
     ):
@@ -190,7 +190,7 @@ def reconcile(runtime, engine, live, maintenance):
             "Live deployment differs from the applied revision. Review before redeploying.",
             "warning",
         )
-    if live.labels.get("waggle.environment-network") != desired.labels.get("waggle.environment-network"):
+    if live.labels.get("bumblecd.environment-network") != desired.labels.get("bumblecd.environment-network"):
         readiness.publish(app.pk, {}, [], {})
         return report(runtime, "blocked", "Environment network changed. Review before redeploying.", "error")
     tasks = [
@@ -517,7 +517,7 @@ def _restore_memberships(engine):
 
 
 def run_controller(stop):
-    """One bounded controller per shared Waggle data directory, independent of Huey's job slots."""
+    """One bounded controller per shared BumbleCD data directory, independent of Huey's job slots."""
     with (
         operation_lock("service-controller") as heartbeat,
         ThreadPoolExecutor(max_workers=4) as pool,

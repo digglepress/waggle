@@ -5,8 +5,8 @@ import { create } from 'zustand';
 import { errorDescription, request, useResource } from '@/lib/api/client';
 import type { Bootstrap } from '@/lib/api/contracts';
 import {
-  ConfirmDialog, ErrorState, LoadingState, PageHeader, Section, StatusBadge, WaggleAccordion, WaggleAlert,
-  WaggleBadge, WaggleButton, WaggleGroup, WagglePaper, WaggleStack, WaggleText, WaggleTextInput, WaggleTitle,
+  ConfirmDialog, ErrorState, LoadingState, PageHeader, Section, StatusBadge, BumbleCDAccordion, BumbleCDAlert,
+  BumbleCDBadge, BumbleCDButton, BumbleCDGroup, BumbleCDPaper, BumbleCDStack, BumbleCDText, BumbleCDTextInput, BumbleCDTitle,
 } from '@/ui';
 import { details, draft, instances, label, library, problemText, run, saved, type Details } from './contracts';
 import { Editor, Members } from './Editor';
@@ -23,38 +23,38 @@ function Library({ bootstrap }: Props) {
   if (error) return <ErrorState title="Could not load stacks" description={errorDescription(error)} onRetry={reload} />;
   if (!data) return <LoadingState label="Loading stacks" />;
   const matches = data.stacks.filter(s => [s.name, s.description, s.kind].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
-  return <WaggleStack gap="xl">
+  return <BumbleCDStack gap="xl">
     <PageHeader title="Stacks" eyebrow="Platform" description="Save a service configuration once and use it across projects and environments." />
-    <WaggleTextInput aria-label="Search stacks" placeholder="Search stacks" maw={420} value={search}
+    <BumbleCDTextInput aria-label="Search stacks" placeholder="Search stacks" maw={420} value={search}
       onChange={e => useLibrary.setState({ search: e.currentTarget.value })} />
-    {!matches.length && <WagglePaper withBorder p="lg">
-      <WaggleStack gap="sm" align="flex-start">
-        <WaggleTitle order={2} size="lg">{search ? 'No matching stacks' : 'No stacks yet'}</WaggleTitle>
+    {!matches.length && <BumbleCDPaper withBorder p="lg">
+      <BumbleCDStack gap="sm" align="flex-start">
+        <BumbleCDTitle order={2} size="lg">{search ? 'No matching stacks' : 'No stacks yet'}</BumbleCDTitle>
         {bootstrap.stackPermissions?.includes('create') && !search && <>
-          <WaggleText size="sm">Open a service and choose Save as Stack to capture its configuration.</WaggleText>
-          <WaggleButton component={Link} to="/apps/">Browse projects</WaggleButton>
+          <BumbleCDText size="sm">Open a service and choose Save as Stack to capture its configuration.</BumbleCDText>
+          <BumbleCDButton component={Link} to="/apps/">Browse projects</BumbleCDButton>
         </>}
-      </WaggleStack>
-    </WagglePaper>}
-    <WaggleStack gap="sm">
-      {matches.map(s => <WagglePaper withBorder p="lg" key={s.id}>
-        <WaggleGroup justify="space-between">
-          <WaggleStack gap={5}>
-            <WaggleGroup gap="xs">
-              <WaggleTitle order={2} size="lg">{s.name}</WaggleTitle>
-              <WaggleBadge variant="default">v{s.version}</WaggleBadge>
-            </WaggleGroup>
-            {s.description && <WaggleText size="sm">{s.description}</WaggleText>}
-            <WaggleText size="xs">{label(s.kind)} · {s.count} {s.count === 1 ? 'service' : 'services'} · Created by {s.creator} · Updated {day(s.updated)}</WaggleText>
-          </WaggleStack>
-          <WaggleGroup gap="sm">
-            <WaggleButton variant="default" component={Link} to={'/stacks/' + s.id + '/'}>View Stack</WaggleButton>
-            {bootstrap.stackPermissions?.includes('use') && <WaggleButton component={Link} to={'/stacks/' + s.id + '/create/'}>Create services</WaggleButton>}
-          </WaggleGroup>
-        </WaggleGroup>
-      </WagglePaper>)}
-    </WaggleStack>
-  </WaggleStack>;
+      </BumbleCDStack>
+    </BumbleCDPaper>}
+    <BumbleCDStack gap="sm">
+      {matches.map(s => <BumbleCDPaper withBorder p="lg" key={s.id}>
+        <BumbleCDGroup justify="space-between">
+          <BumbleCDStack gap={5}>
+            <BumbleCDGroup gap="xs">
+              <BumbleCDTitle order={2} size="lg">{s.name}</BumbleCDTitle>
+              <BumbleCDBadge variant="default">v{s.version}</BumbleCDBadge>
+            </BumbleCDGroup>
+            {s.description && <BumbleCDText size="sm">{s.description}</BumbleCDText>}
+            <BumbleCDText size="xs">{label(s.kind)} · {s.count} {s.count === 1 ? 'service' : 'services'} · Created by {s.creator} · Updated {day(s.updated)}</BumbleCDText>
+          </BumbleCDStack>
+          <BumbleCDGroup gap="sm">
+            <BumbleCDButton variant="default" component={Link} to={'/stacks/' + s.id + '/'}>View Stack</BumbleCDButton>
+            {bootstrap.stackPermissions?.includes('use') && <BumbleCDButton component={Link} to={'/stacks/' + s.id + '/create/'}>Create services</BumbleCDButton>}
+          </BumbleCDGroup>
+        </BumbleCDGroup>
+      </BumbleCDPaper>)}
+    </BumbleCDStack>
+  </BumbleCDStack>;
 }
 
 function Capture({ bootstrap, id }: Props & { id: number }) {
@@ -66,24 +66,24 @@ function Capture({ bootstrap, id }: Props & { id: number }) {
 function Rows({ rows, showRuns, retry, busy }: {
   rows: z.infer<typeof instances>['instances']; showRuns?: boolean; retry?: (id: number) => void; busy?: boolean;
 }) {
-  return <WaggleStack gap="sm">
-    {!rows.length && <WaggleText size="sm">No services to display.</WaggleText>}
-    {rows.map(row => <WagglePaper key={row.id} withBorder p="md">
-      <WaggleGroup justify="space-between">
-        <WaggleStack gap={4}>
-          <WaggleText fw={600}>{row.slug}</WaggleText>
-          <WaggleText size="xs">{row.project} / {row.environment} · v{row.version}</WaggleText>
-        </WaggleStack>
-        <WaggleGroup gap="xs">
+  return <BumbleCDStack gap="sm">
+    {!rows.length && <BumbleCDText size="sm">No services to display.</BumbleCDText>}
+    {rows.map(row => <BumbleCDPaper key={row.id} withBorder p="md">
+      <BumbleCDGroup justify="space-between">
+        <BumbleCDStack gap={4}>
+          <BumbleCDText fw={600}>{row.slug}</BumbleCDText>
+          <BumbleCDText size="xs">{row.project} / {row.environment} · v{row.version}</BumbleCDText>
+        </BumbleCDStack>
+        <BumbleCDGroup gap="xs">
           <StatusBadge state={row.state} />
-          {showRuns && row.run && <WaggleButton variant="default" component={Link} to={'/stacks/runs/' + row.run + '/'}>Run #{row.run}</WaggleButton>}
-          {retry && row.state === 'failed' && <WaggleButton variant="default" disabled={busy} onClick={() => retry(row.id)}>Retry</WaggleButton>}
-          {row.job && <WaggleButton variant="default" component={Link} to={'/apps/' + row.service + '/deployments/' + row.job + '/'}>Deployment #{row.job}</WaggleButton>}
-          <WaggleButton variant="default" component={Link} to={'/apps/' + row.service + '/'}>Open service</WaggleButton>
-        </WaggleGroup>
-      </WaggleGroup>
-    </WagglePaper>)}
-  </WaggleStack>;
+          {showRuns && row.run && <BumbleCDButton variant="default" component={Link} to={'/stacks/runs/' + row.run + '/'}>Run #{row.run}</BumbleCDButton>}
+          {retry && row.state === 'failed' && <BumbleCDButton variant="default" disabled={busy} onClick={() => retry(row.id)}>Retry</BumbleCDButton>}
+          {row.job && <BumbleCDButton variant="default" component={Link} to={'/apps/' + row.service + '/deployments/' + row.job + '/'}>Deployment #{row.job}</BumbleCDButton>}
+          <BumbleCDButton variant="default" component={Link} to={'/apps/' + row.service + '/'}>Open service</BumbleCDButton>
+        </BumbleCDGroup>
+      </BumbleCDGroup>
+    </BumbleCDPaper>)}
+  </BumbleCDStack>;
 }
 
 function ServiceList({ id }: { id: number }) {
@@ -112,12 +112,12 @@ function Results({ bootstrap, id }: Props & { id: number }) {
   }
   if (error) return <ErrorState title="Run unavailable" description={errorDescription(error)} onRetry={reload} />;
   if (!data) return <LoadingState label="Loading stack run" />;
-  return <WaggleStack gap="xl">
+  return <BumbleCDStack gap="xl">
     <PageHeader title={'Stack run #' + id} eyebrow={'Version ' + data.version + ' / ' + data.state}
-      actions={<WaggleButton variant="default" component={Link} to={'/stacks/' + data.stack + '/'}>View Stack</WaggleButton>} />
-    {problem && <WaggleAlert color="red">{problem}</WaggleAlert>}
+      actions={<BumbleCDButton variant="default" component={Link} to={'/stacks/' + data.stack + '/'}>View Stack</BumbleCDButton>} />
+    {problem && <BumbleCDAlert color="red">{problem}</BumbleCDAlert>}
     <Rows rows={data.instances} retry={bootstrap.stackPermissions?.includes('use') ? retry : undefined} busy={busy} />
-  </WaggleStack>;
+  </BumbleCDStack>;
 }
 
 function Overview({ data, bootstrap, reload }: Props & { data: Details; reload: () => void }) {
@@ -139,66 +139,66 @@ function Overview({ data, bootstrap, reload }: Props & { data: Details; reload: 
   }
   const open = (tab: string) => { setProblem(''); setParams({ tab }); };
   if (can('change') && tab === 'edit') return <Editor existing={data} onSaved={reload} name={data.name} definition={data.versions[0]!.definition} people={data.people} bootstrap={bootstrap} />;
-  return <WaggleStack gap="xl">
+  return <BumbleCDStack gap="xl">
     <PageHeader title={data.name} eyebrow={'Stacks / ' + label(data.versions[0]!.definition.kind) + ' / v' + data.version} description={data.description}
       actions={<>
-        <WaggleButton variant="default" component={Link} to="/stacks/">All stacks</WaggleButton>
-        {can('use') && <WaggleButton component={Link} to={'/' + base + 'create/'}>Create services</WaggleButton>}
+        <BumbleCDButton variant="default" component={Link} to="/stacks/">All stacks</BumbleCDButton>
+        {can('use') && <BumbleCDButton component={Link} to={'/' + base + 'create/'}>Create services</BumbleCDButton>}
       </>} />
-    <WaggleGroup gap="xs">
-      <WaggleButton variant="default" onClick={() => open('versions')}>Versions</WaggleButton>
-      <WaggleButton variant="default" onClick={() => open('services')}>Created services</WaggleButton>
-      {can('change') && <WaggleButton variant="default" onClick={() => open('edit')}>Edit Stack</WaggleButton>}
-      {can('create') && <WaggleButton variant="default" onClick={() => open('duplicate')}>Duplicate Stack</WaggleButton>}
-      {can('manage_access') && <WaggleButton variant="default" onClick={() => open('access')}>Manage access</WaggleButton>}
-      {can('delete') && <WaggleButton variant="default" c="red" onClick={() => setDeleting(true)}>Delete Stack</WaggleButton>}
-    </WaggleGroup>
-    {problem && <WaggleAlert color="red">{problem}</WaggleAlert>}
+    <BumbleCDGroup gap="xs">
+      <BumbleCDButton variant="default" onClick={() => open('versions')}>Versions</BumbleCDButton>
+      <BumbleCDButton variant="default" onClick={() => open('services')}>Created services</BumbleCDButton>
+      {can('change') && <BumbleCDButton variant="default" onClick={() => open('edit')}>Edit Stack</BumbleCDButton>}
+      {can('create') && <BumbleCDButton variant="default" onClick={() => open('duplicate')}>Duplicate Stack</BumbleCDButton>}
+      {can('manage_access') && <BumbleCDButton variant="default" onClick={() => open('access')}>Manage access</BumbleCDButton>}
+      {can('delete') && <BumbleCDButton variant="default" c="red" onClick={() => setDeleting(true)}>Delete Stack</BumbleCDButton>}
+    </BumbleCDGroup>
+    {problem && <BumbleCDAlert color="red">{problem}</BumbleCDAlert>}
     {tab === 'duplicate' && can('create') && <Section title="Duplicate Stack" hint="Creates a new stack from the latest version. Member assignments are excluded.">
-      <WaggleTextInput label="New stack name" placeholder="Stack name" value={name} maxLength={100} onChange={e => setName(e.currentTarget.value)} />
-      <WaggleGroup><WaggleButton variant="default" loading={busy} onClick={() => action(async () => {
+      <BumbleCDTextInput label="New stack name" placeholder="Stack name" value={name} maxLength={100} onChange={e => setName(e.currentTarget.value)} />
+      <BumbleCDGroup><BumbleCDButton variant="default" loading={busy} onClick={() => action(async () => {
         const copy = await request('stacks/', saved, undefined, { body: { name, duplicate: data.id, description: data.description }, csrf });
         await navigate('/stacks/' + copy.id + '/');
-      })}>Save copy</WaggleButton></WaggleGroup>
+      })}>Save copy</BumbleCDButton></BumbleCDGroup>
     </Section>}
     {tab === 'access' && can('manage_access') && <>
       <Members people={data.people} selected={members} change={setMembers} />
-      <WaggleGroup><WaggleButton loading={busy} variant="default" onClick={() => action(async () => {
+      <BumbleCDGroup><BumbleCDButton loading={busy} variant="default" onClick={() => action(async () => {
         await request(base, saved, undefined, { method: 'PATCH', body: { members }, csrf });
         reload();
         open('versions');
-      })}>Save access</WaggleButton></WaggleGroup>
+      })}>Save access</BumbleCDButton></BumbleCDGroup>
     </>}
     {tab === 'services' && <Section title="Created services"><ServiceList id={data.id} /></Section>}
     {tab === 'versions' && <Section title="Versions" hint="Restoring a version creates a new revision. Existing services stay unchanged.">
-      <WagglePaper withBorder p="sm">
-        <WaggleAccordion>
-          {data.versions.map(v => <WaggleAccordion.Item key={v.number} value={String(v.number)}>
-            <WaggleAccordion.Control>Version {v.number} · {v.author} · {day(v.created)}{v.notes && ' — ' + v.notes}</WaggleAccordion.Control>
-            <WaggleAccordion.Panel>
-              <WaggleStack gap="sm">
-                {v.definition.fields.map(f => <WaggleGroup justify="space-between" key={f.key}>
-                  <WaggleText size="sm">{f.name} · {f.type}{!f.configurable && ' · locked'}</WaggleText>
-                  <WaggleText size="sm" className={classes.wrap}>{f.type === 'secret' ? 'Provided at creation' : f.default || '—'}</WaggleText>
-                </WaggleGroup>)}
-                {can('change') && v.number !== data.version && <WaggleGroup>
-                  <WaggleButton variant="default" loading={busy} onClick={() => action(async () => {
+      <BumbleCDPaper withBorder p="sm">
+        <BumbleCDAccordion>
+          {data.versions.map(v => <BumbleCDAccordion.Item key={v.number} value={String(v.number)}>
+            <BumbleCDAccordion.Control>Version {v.number} · {v.author} · {day(v.created)}{v.notes && ' — ' + v.notes}</BumbleCDAccordion.Control>
+            <BumbleCDAccordion.Panel>
+              <BumbleCDStack gap="sm">
+                {v.definition.fields.map(f => <BumbleCDGroup justify="space-between" key={f.key}>
+                  <BumbleCDText size="sm">{f.name} · {f.type}{!f.configurable && ' · locked'}</BumbleCDText>
+                  <BumbleCDText size="sm" className={classes.wrap}>{f.type === 'secret' ? 'Provided at creation' : f.default || '—'}</BumbleCDText>
+                </BumbleCDGroup>)}
+                {can('change') && v.number !== data.version && <BumbleCDGroup>
+                  <BumbleCDButton variant="default" loading={busy} onClick={() => action(async () => {
                     await request(base + 'versions/', saved, undefined, { body: { revision: data.version, restore: v.number, notes: 'Restored version ' + v.number }, csrf });
                     reload();
-                  })}>Restore version {v.number}</WaggleButton>
-                </WaggleGroup>}
-              </WaggleStack>
-            </WaggleAccordion.Panel>
-          </WaggleAccordion.Item>)}
-        </WaggleAccordion>
-      </WagglePaper>
+                  })}>Restore version {v.number}</BumbleCDButton>
+                </BumbleCDGroup>}
+              </BumbleCDStack>
+            </BumbleCDAccordion.Panel>
+          </BumbleCDAccordion.Item>)}
+        </BumbleCDAccordion>
+      </BumbleCDPaper>
     </Section>}
     <ConfirmDialog opened={deleting} title={'Delete ' + data.name + '?'} description="This deletes every saved version and its run history. Created services and their volumes remain in place."
       confirmLabel="Delete Stack" busy={busy} onClose={() => setDeleting(false)} onConfirm={() => action(async () => {
         await request(base, z.object({ deleted: z.boolean() }), undefined, { method: 'DELETE', body: {}, csrf });
         await navigate('/stacks/');
       })} />
-  </WaggleStack>;
+  </BumbleCDStack>;
 }
 
 function Detail({ bootstrap, id }: Props & { id: number }) {

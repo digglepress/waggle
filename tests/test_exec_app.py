@@ -4,7 +4,7 @@ from unittest.mock import Mock, patch
 
 from django.core.management import call_command
 from django.core.management.base import CommandError
-from django.test import TestCase
+from django.test import TestCase, override_settings
 
 from apps.deployments.models import Application, Environment, Project
 from orchestrator.types import ServiceInfo, TaskInfo
@@ -13,6 +13,7 @@ COMMAND = "apps.deployments.management.commands.exec_app"
 CONTAINER = "a" * 64
 
 
+@override_settings(OBJECT_PREFIX="bumblecd")
 class ExecAppTests(TestCase):
     def setUp(self):
         project = Project.objects.create(name="Demo", slug="demo")
@@ -21,8 +22,8 @@ class ExecAppTests(TestCase):
                                               legacy_service_name=True)
         self.orchestrator = Mock()
         self.orchestrator.get_service.return_value = ServiceInfo(
-            "abc", "waggle-app-demo", "alpine:3", "replicated", 1, 1,
-            labels={"waggle.app-id": str(self.app.pk)},
+            "abc", "bumblecd-app-demo", "alpine:3", "replicated", 1, 1,
+            labels={"bumblecd.app-id": str(self.app.pk)},
         )
         self.orchestrator.service_tasks.return_value = [
             TaskInfo("task1", "abc", "node1", 1, "running", "running", container_id=CONTAINER),

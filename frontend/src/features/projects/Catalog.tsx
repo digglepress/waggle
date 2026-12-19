@@ -9,8 +9,8 @@ import {
 import { errorDescription, useResource } from '@/lib/api/client';
 import type { Bootstrap } from '@/lib/api/contracts';
 import {
-  ErrorState, LoadingState, PageHeader, Section, WaggleActionIcon, WaggleBadge, WaggleButton,
-  WaggleCard, WaggleGroup, WaggleNativeSelect, WaggleStack, WaggleText, WaggleTextInput,
+  ErrorState, LoadingState, PageHeader, Section, BumbleCDActionIcon, BumbleCDBadge, BumbleCDButton,
+  BumbleCDCard, BumbleCDGroup, BumbleCDNativeSelect, BumbleCDStack, BumbleCDText, BumbleCDTextInput,
 } from '@/ui';
 import './catalog.css';
 
@@ -50,24 +50,24 @@ export function Catalog({ bootstrap }: { bootstrap: Bootstrap }) {
     (category === 'All categories' || category === item.category)
     && [item.name, item.key, item.description, item.category, item.version].join(' ').toLowerCase().includes(search.toLowerCase().trim()));
   return (
-    <WaggleStack gap="xl">
+    <BumbleCDStack gap="xl">
       <PageHeader eyebrow={data ? data.project + ' / ' + data.name : 'Environment'} title="Add a resource" />
       {error && <ErrorState title="Resource catalog unavailable" description={errorDescription(error)} onRetry={reload} />}
       {loading && <LoadingState label="Loading resource choices" rows={2} />}
       {data && <>
-        <WaggleGroup>
-          <WaggleTextInput flex={1} miw={185} aria-label="Search templates" placeholder="Search templates"
+        <BumbleCDGroup>
+          <BumbleCDTextInput flex={1} miw={185} aria-label="Search templates" placeholder="Search templates"
             leftSection={<Search size={16} />} value={search} onChange={e => useCatalog.setState({ search: e.currentTarget.value })} />
-          <WaggleNativeSelect aria-label="Category" value={category} data={['All categories', ...categories]}
+          <BumbleCDNativeSelect aria-label="Category" value={category} data={['All categories', ...categories]}
             onChange={e => useCatalog.setState({ category: e.currentTarget.value })} />
-          <WaggleGroup gap={4}>
-            {[List, LayoutGrid].map((Icon, i) => <WaggleActionIcon key={i} size="lg" aria-label={i ? 'Grid view' : 'List view'}
+          <BumbleCDGroup gap={4}>
+            {[List, LayoutGrid].map((Icon, i) => <BumbleCDActionIcon key={i} size="lg" aria-label={i ? 'Grid view' : 'List view'}
               aria-pressed={grid === !!i} variant={grid === !!i ? 'light' : 'default'} onClick={() => useCatalog.setState({ grid: !!i })}>
               <Icon size={16} />
-            </WaggleActionIcon>)}
-          </WaggleGroup>
-        </WaggleGroup>
-        {!matches.length && <WaggleText>No resources match this search.</WaggleText>}
+            </BumbleCDActionIcon>)}
+          </BumbleCDGroup>
+        </BumbleCDGroup>
+        {!matches.length && <BumbleCDText>No resources match this search.</BumbleCDText>}
         {categories.map(group => {
           const items = matches.filter(item => item.category === group);
           return items.length > 0 && <Section key={group} title={group}>
@@ -75,34 +75,34 @@ export function Catalog({ bootstrap }: { bootstrap: Bootstrap }) {
               {items.map(item => {
                 const Icon = group === 'Stacks' ? Layers : icons[item.key] ?? Database;
                 const path = group === 'Applications' ? item.key : 'templates/' + item.key;
-                return <WaggleCard className="wg-template" key={item.key} withBorder padding="md">
-                  <WaggleGroup wrap="nowrap" gap="sm">
+                return <BumbleCDCard className="wg-template" key={item.key} withBorder padding="md">
+                  <BumbleCDGroup wrap="nowrap" gap="sm">
                     <Icon size={22} strokeWidth={1.6} color="var(--mantine-primary-color-filled)" />
-                    <WaggleText fw={650} size="sm">{item.name}</WaggleText>
-                  </WaggleGroup>
-                  <WaggleStack gap={4}>
-                    <WaggleText size="sm">{item.description}</WaggleText>
-                    {item.version && <WaggleGroup gap="xs">
-                      <WaggleBadge variant="light" tt="none">{item.version}</WaggleBadge>
-                      {item.version === 'latest' && <WaggleBadge color="orange">Unpinned</WaggleBadge>}
-                      {item.outdated && <WaggleBadge color="orange">Installed version differs</WaggleBadge>}
-                      <WaggleText size="xs" c="dimmed">Updated {item.updated}</WaggleText>
-                    </WaggleGroup>}
-                  </WaggleStack>
-                  <WaggleGroup gap="xs">
-                    {item.docs && <WaggleActionIcon component="a" href={item.docs} variant="subtle" target="_blank" rel="noreferrer"
-                      aria-label={item.name + ' documentation'}><BookOpen size={16} /></WaggleActionIcon>}
-                    {item.website && <WaggleActionIcon component="a" href={item.website} variant="subtle" target="_blank" rel="noreferrer"
-                      aria-label={item.name + ' website'}><Globe size={16} /></WaggleActionIcon>}
-                    <WaggleButton component={Link} to={group === 'Stacks' ? '/stacks/' + item.key + '/create/?environment=' + bootstrap.id : base + path + '/'} variant="default" size="xs" aria-label={'Configure ' + item.name}
-                      rightSection={<ArrowRight size={14} />}>Configure</WaggleButton>
-                  </WaggleGroup>
-                </WaggleCard>;
+                    <BumbleCDText fw={650} size="sm">{item.name}</BumbleCDText>
+                  </BumbleCDGroup>
+                  <BumbleCDStack gap={4}>
+                    <BumbleCDText size="sm">{item.description}</BumbleCDText>
+                    {item.version && <BumbleCDGroup gap="xs">
+                      <BumbleCDBadge variant="light" tt="none">{item.version}</BumbleCDBadge>
+                      {item.version === 'latest' && <BumbleCDBadge color="orange">Unpinned</BumbleCDBadge>}
+                      {item.outdated && <BumbleCDBadge color="orange">Installed version differs</BumbleCDBadge>}
+                      <BumbleCDText size="xs" c="dimmed">Updated {item.updated}</BumbleCDText>
+                    </BumbleCDGroup>}
+                  </BumbleCDStack>
+                  <BumbleCDGroup gap="xs">
+                    {item.docs && <BumbleCDActionIcon component="a" href={item.docs} variant="subtle" target="_blank" rel="noreferrer"
+                      aria-label={item.name + ' documentation'}><BookOpen size={16} /></BumbleCDActionIcon>}
+                    {item.website && <BumbleCDActionIcon component="a" href={item.website} variant="subtle" target="_blank" rel="noreferrer"
+                      aria-label={item.name + ' website'}><Globe size={16} /></BumbleCDActionIcon>}
+                    <BumbleCDButton component={Link} to={group === 'Stacks' ? '/stacks/' + item.key + '/create/?environment=' + bootstrap.id : base + path + '/'} variant="default" size="xs" aria-label={'Configure ' + item.name}
+                      rightSection={<ArrowRight size={14} />}>Configure</BumbleCDButton>
+                  </BumbleCDGroup>
+                </BumbleCDCard>;
               })}
             </div>
           </Section>;
         })}
       </>}
-    </WaggleStack>
+    </BumbleCDStack>
   );
 }

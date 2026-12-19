@@ -4,8 +4,8 @@ import { z } from 'zod';
 
 import { request } from '@/lib/api/client';
 import {
-  Section, StatusBadge, WaggleAlert, WaggleButton, WaggleCard, WaggleGroup,
-  WaggleNativeSelect, WaggleStack, WaggleText,
+  Section, StatusBadge, BumbleCDAlert, BumbleCDButton, BumbleCDCard, BumbleCDGroup,
+  BumbleCDNativeSelect, BumbleCDStack, BumbleCDText,
 } from '@/ui';
 
 const policy = z.enum(['automatic', 'monitor', 'paused']);
@@ -56,45 +56,45 @@ export function Recovery({ runtime, path, csrf, reload }: {
   }
 
   return (
-    <WaggleCard>
-      <WaggleStack gap="sm">
-        <WaggleGroup justify="space-between">
-          <WaggleText fw={600}>Service recovery</WaggleText>
+    <BumbleCDCard>
+      <BumbleCDStack gap="sm">
+        <BumbleCDGroup justify="space-between">
+          <BumbleCDText fw={600}>Service recovery</BumbleCDText>
           <StatusBadge state={runtime.state} tone={
             ['blocked', 'capacity', 'missing'].includes(runtime.state) ? 'danger' :
               ['revision', 'drift', 'unready', 'maintenance', 'unknown'].includes(runtime.state) ? 'warning' :
                 runtime.state === 'repairing' ? 'info' : undefined
           } />
-        </WaggleGroup>
-        <WaggleText size="sm">{runtime.message || (runtime.state === 'paused' ? 'Automatic recovery is paused.'
+        </BumbleCDGroup>
+        <BumbleCDText size="sm">{runtime.message || (runtime.state === 'paused' ? 'Automatic recovery is paused.'
           : runtime.state === 'stopped' ? 'Stopped by an operator.'
-            : runtime.applied_id ? 'Awaiting the next check.' : 'No active deployment to check.')}</WaggleText>
-        <WaggleGroup gap="xs">
-          {runtime.applied_id && <WaggleText size="xs">Applied deployment #{runtime.applied_id}</WaggleText>}
-          {runtime.checked_at && <WaggleText size="xs">Checked {new Date(runtime.checked_at).toLocaleString()}</WaggleText>}
-        </WaggleGroup>
+            : runtime.applied_id ? 'Awaiting the next check.' : 'No active deployment to check.')}</BumbleCDText>
+        <BumbleCDGroup gap="xs">
+          {runtime.applied_id && <BumbleCDText size="xs">Applied deployment #{runtime.applied_id}</BumbleCDText>}
+          {runtime.checked_at && <BumbleCDText size="xs">Checked {new Date(runtime.checked_at).toLocaleString()}</BumbleCDText>}
+        </BumbleCDGroup>
         {runtime.replicas.map(({ task, checks }) => (
-          <WaggleGroup key={task} gap="xs">
+          <BumbleCDGroup key={task} gap="xs">
             <code>{task}</code>
             {Object.entries(checks).map(([kind, status]) =>
               <StatusBadge key={kind} state={status} tone={status === 'passed' ? 'success' : status === 'failed' ? 'danger' : 'warning'}
                 label={kind + ' · ' + status} />)}
-          </WaggleGroup>
+          </BumbleCDGroup>
         ))}
-        <WaggleGroup align="end">
-          <WaggleNativeSelect flex={1} label="Recovery policy" data={policies} value={selected}
+        <BumbleCDGroup align="end">
+          <BumbleCDNativeSelect flex={1} label="Recovery policy" data={policies} value={selected}
             disabled={!runtime.can_manage || saving} onChange={event => setDraft(policy.parse(event.currentTarget.value))} />
           {runtime.can_manage && (
-            <WaggleButton loading={saving} onClick={() => void save()}
+            <BumbleCDButton loading={saving} onClick={() => void save()}
               disabled={selected === runtime.policy && runtime.state !== 'blocked'}>
               {selected === runtime.policy && runtime.state === 'blocked' ? 'Retry recovery' : 'Save policy'}
-            </WaggleButton>
+            </BumbleCDButton>
           )}
-        </WaggleGroup>
-        <WaggleText size="xs">{descriptions[selected]}</WaggleText>
-        {error && <WaggleAlert color="red">{error}</WaggleAlert>}
-      </WaggleStack>
-    </WaggleCard>
+        </BumbleCDGroup>
+        <BumbleCDText size="xs">{descriptions[selected]}</BumbleCDText>
+        {error && <BumbleCDAlert color="red">{error}</BumbleCDAlert>}
+      </BumbleCDStack>
+    </BumbleCDCard>
   );
 }
 
@@ -104,26 +104,26 @@ export function Events({ events, cluster = false, title }: { events: z.infer<typ
   const items = events.filter(event => !filter || event.level === filter);
   return (
     <Section title={title ?? (cluster ? 'Cluster events' : 'Service events')} hint="Most recent first · retained for 14 days">
-      <WaggleCard>
-        <WaggleStack gap="md">
-          <WaggleNativeSelect aria-label="Filter events" value={filter} maw={240}
+      <BumbleCDCard>
+        <BumbleCDStack gap="md">
+          <BumbleCDNativeSelect aria-label="Filter events" value={filter} maw={240}
             data={[{ value: '', label: 'All events' }, { value: 'warning', label: 'Warnings' }, { value: 'error', label: 'Errors' }]}
             onChange={event => { setFilter(event.currentTarget.value); setCount(5); }} />
-          {!items.length && <WaggleText size="sm">No matching events.</WaggleText>}
+          {!items.length && <BumbleCDText size="sm">No matching events.</BumbleCDText>}
           {items.slice(0, count).map(event => (
-            <WaggleStack key={event.id} gap={4}>
-              <WaggleGroup gap="xs">
+            <BumbleCDStack key={event.id} gap={4}>
+              <BumbleCDGroup gap="xs">
                 <StatusBadge state={event.level} label={event.code}
                   tone={event.level === 'error' ? 'danger' : event.level === 'warning' ? 'warning' : 'info'} />
                 {cluster && event.application_id && <Link to={'/apps/' + event.application_id + '/'}>{event.application__slug}</Link>}
-                <WaggleText size="xs">{new Date(event.created_at).toLocaleString()}</WaggleText>
-              </WaggleGroup>
-              <WaggleText size="sm">{event.message}</WaggleText>
-            </WaggleStack>
+                <BumbleCDText size="xs">{new Date(event.created_at).toLocaleString()}</BumbleCDText>
+              </BumbleCDGroup>
+              <BumbleCDText size="sm">{event.message}</BumbleCDText>
+            </BumbleCDStack>
           ))}
-          {items.length > count && <WaggleButton variant="default" onClick={() => setCount(count + 10)}>Show more events</WaggleButton>}
-        </WaggleStack>
-      </WaggleCard>
+          {items.length > count && <BumbleCDButton variant="default" onClick={() => setCount(count + 10)}>Show more events</BumbleCDButton>}
+        </BumbleCDStack>
+      </BumbleCDCard>
     </Section>
   );
 }

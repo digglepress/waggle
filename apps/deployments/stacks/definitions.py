@@ -49,6 +49,7 @@ MANAGED = (
     "UPTIME_KUMA_DB_",
     "GARAGE_",
     "MINIO_",
+    "BUMBLECD_",
     "WAGGLE_",
     "CLICKHOUSE_",
     "POSTGRES_",

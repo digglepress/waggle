@@ -6,13 +6,20 @@ See the [README](README.md) for installation, upgrades and usage.
 
 ## [Unreleased]
 
+### Changed
+
+- Waggle is now **BumbleCD**. The repository has moved to
+  [digglepress/bumble-cd](https://github.com/digglepress/bumble-cd).
+  New releases use the `ghcr.io/digglepress/bumblecd` image and
+  `bumblecd-release.env` and `bumblecd-deploy.tar.gz` assets.
+
 ### Added
 
 - Continuous reconciliation compares running Swarm services with their last
   successful deployment. Choose **Automatic**, **Monitor only** or **Paused**,
   inspect cluster events and retry recovery after fixing the cause of a failure.
 - HTTP, HTTPS, TCP and command probes for startup, readiness and liveness.
-  Readiness controls which replicas receive traffic through the Waggle edge.
+  Readiness controls which replicas receive traffic through the BumbleCD edge.
 - Private environment networks, short service DNS names, placement labels,
   reservations, replica spreading, per-node limits and environment quotas.
 - Node and service monitoring with six hours of history, plus CPU and
@@ -30,6 +37,9 @@ See the [README](README.md) for installation, upgrades and usage.
 
 ### Upgrade notes
 
+- Follow the [one-time installer refresh](README.md#control-plane-and-upgrades)
+  on existing installations. Keep the original keys, data volumes and service
+  names. New installations use `BUMBLECD_*` settings and `/opt/bumblecd`.
 - Existing services start in **Monitor only**. Existing environments keep
   their shared network. Review dependencies and schedule downtime before
   moving an environment to a private overlay.
@@ -91,7 +101,7 @@ See the [README](README.md) for installation, upgrades and usage.
   **Integrations** page. Existing bookmarks open the corresponding section.
 - The S3 connection forms use three columns on desktop, two on tablets,
   and one on phones.
-- The new Waggle icon appears in the sidebar, on authentication screens,
+- The new BumbleCD icon appears in the sidebar, on authentication screens,
   and in browser tabs.
 
 ### Fixed
@@ -106,7 +116,7 @@ See the [README](README.md) for installation, upgrades and usage.
 
 - Manage S3-compatible storage connections and choose a backup destination
   for each database. Restores can fetch a missing local archive from S3.
-- Schedule hourly, daily, or weekly backups of Waggle's own database from
+- Schedule hourly, daily, or weekly backups of BumbleCD's own database from
   the control plane. Keep archives on the manager and optionally copy them to S3.
 
 ### Changed
@@ -273,7 +283,7 @@ See the [README](README.md) for installation, upgrades and usage.
 ### Added
 
 - Added an external PostgreSQL option during installation. SQLite remains
-  the default for Waggle's own database.
+  the default for BumbleCD's own database.
 
 ## [1.0.14] - 2026-12-09
 
@@ -398,7 +408,7 @@ See the [README](README.md) for installation, upgrades and usage.
 - Audit log for deployments, rollbacks, service edits, domain and variable
   changes, team changes, server removal, SSH keys, terminal commands and file
   browsing.
-- `WAGGLE_SECRET_KEYS` key ring so encryption keys can be rotated without
+- `BUMBLECD_SECRET_KEYS` key ring so encryption keys can be rotated without
   losing existing values.
 - Cross-process operation locks for terminal and file-browser commands.
 - Read-only control-plane containers with dropped capabilities,
@@ -426,7 +436,7 @@ See the [README](README.md) for installation, upgrades and usage.
 - The default CSP blocked the inline theme bootstrap and toggle, the project
   view switch, and the server-removal confirmation. These are now external
   scripts, and the external font request was removed.
-- The web UI is branded Waggle again; the theme preference uses a new storage
+- The web UI is branded BumbleCD again; the theme preference uses a new storage
   key while still reading the previous one.
 - The deployment page now updates its status badge when the log stream
   finishes.
@@ -447,45 +457,45 @@ The first milestone included Swarm orchestration, SSH provisioning, projects,
 environments, services, builds, routing, logs, rollback, backups, team access,
 volumes, health checks, domains, terminal and file browser.
 
-[Unreleased]: https://github.com/digglepress/waggle/compare/v1.0.39...development
-[1.0.39]: https://github.com/digglepress/waggle/releases/tag/v1.0.39
-[1.0.38]: https://github.com/digglepress/waggle/releases/tag/v1.0.38
-[1.0.37]: https://github.com/digglepress/waggle/releases/tag/v1.0.37
-[1.0.36]: https://github.com/digglepress/waggle/releases/tag/v1.0.36
-[1.0.35]: https://github.com/digglepress/waggle/releases/tag/v1.0.35
-[1.0.34]: https://github.com/digglepress/waggle/releases/tag/v1.0.34
-[1.0.33]: https://github.com/digglepress/waggle/releases/tag/v1.0.33
-[1.0.32]: https://github.com/digglepress/waggle/releases/tag/v1.0.32
-[1.0.31]: https://github.com/digglepress/waggle/releases/tag/v1.0.31
-[1.0.30]: https://github.com/digglepress/waggle/tree/v1.0.30
-[1.0.29]: https://github.com/digglepress/waggle/tree/v1.0.29
-[1.0.28]: https://github.com/digglepress/waggle/releases/tag/v1.0.28
-[1.0.27]: https://github.com/digglepress/waggle/releases/tag/v1.0.27
-[1.0.26]: https://github.com/digglepress/waggle/releases/tag/v1.0.26
-[1.0.25]: https://github.com/digglepress/waggle/releases/tag/v1.0.25
-[1.0.24]: https://github.com/digglepress/waggle/releases/tag/v1.0.24
-[1.0.23]: https://github.com/digglepress/waggle/releases/tag/v1.0.23
-[1.0.22]: https://github.com/digglepress/waggle/releases/tag/v1.0.22
-[1.0.21]: https://github.com/digglepress/waggle/releases/tag/v1.0.21
-[1.0.20]: https://github.com/digglepress/waggle/releases/tag/v1.0.20
-[1.0.19]: https://github.com/digglepress/waggle/releases/tag/v1.0.19
-[1.0.18]: https://github.com/digglepress/waggle/releases/tag/v1.0.18
-[1.0.17]: https://github.com/digglepress/waggle/releases/tag/v1.0.17
-[1.0.16]: https://github.com/digglepress/waggle/releases/tag/v1.0.16
-[1.0.15]: https://github.com/digglepress/waggle/releases/tag/v1.0.15
-[1.0.14]: https://github.com/digglepress/waggle/releases/tag/v1.0.14
-[1.0.13]: https://github.com/digglepress/waggle/releases/tag/v1.0.13
-[1.0.12]: https://github.com/digglepress/waggle/releases/tag/v1.0.12
-[1.0.11]: https://github.com/digglepress/waggle/releases/tag/v1.0.11
-[1.0.10]: https://github.com/digglepress/waggle/releases/tag/v1.0.10
-[1.0.9]: https://github.com/digglepress/waggle/releases/tag/v1.0.9
-[1.0.8]: https://github.com/digglepress/waggle/releases/tag/v1.0.8
-[1.0.7]: https://github.com/digglepress/waggle/releases/tag/v1.0.7
-[1.0.6]: https://github.com/digglepress/waggle/releases/tag/v1.0.6
-[1.0.5]: https://github.com/digglepress/waggle/releases/tag/v1.0.5
-[1.0.4]: https://github.com/digglepress/waggle/releases/tag/v1.0.4
-[1.0.3]: https://github.com/digglepress/waggle/releases/tag/v1.0.3
-[1.0.2]: https://github.com/digglepress/waggle/releases/tag/v1.0.2
-[1.0.1]: https://github.com/digglepress/waggle/releases/tag/v1.0.1
-[1.0.0]: https://github.com/digglepress/waggle/releases/tag/v1.0.0
-[0.2.0]: https://github.com/digglepress/waggle/tree/v0.2.0
+[Unreleased]: https://github.com/digglepress/bumble-cd/compare/v1.0.39...development
+[1.0.39]: https://github.com/digglepress/bumble-cd/releases/tag/v1.0.39
+[1.0.38]: https://github.com/digglepress/bumble-cd/releases/tag/v1.0.38
+[1.0.37]: https://github.com/digglepress/bumble-cd/releases/tag/v1.0.37
+[1.0.36]: https://github.com/digglepress/bumble-cd/releases/tag/v1.0.36
+[1.0.35]: https://github.com/digglepress/bumble-cd/releases/tag/v1.0.35
+[1.0.34]: https://github.com/digglepress/bumble-cd/releases/tag/v1.0.34
+[1.0.33]: https://github.com/digglepress/bumble-cd/releases/tag/v1.0.33
+[1.0.32]: https://github.com/digglepress/bumble-cd/releases/tag/v1.0.32
+[1.0.31]: https://github.com/digglepress/bumble-cd/releases/tag/v1.0.31
+[1.0.30]: https://github.com/digglepress/bumble-cd/tree/v1.0.30
+[1.0.29]: https://github.com/digglepress/bumble-cd/tree/v1.0.29
+[1.0.28]: https://github.com/digglepress/bumble-cd/releases/tag/v1.0.28
+[1.0.27]: https://github.com/digglepress/bumble-cd/releases/tag/v1.0.27
+[1.0.26]: https://github.com/digglepress/bumble-cd/releases/tag/v1.0.26
+[1.0.25]: https://github.com/digglepress/bumble-cd/releases/tag/v1.0.25
+[1.0.24]: https://github.com/digglepress/bumble-cd/releases/tag/v1.0.24
+[1.0.23]: https://github.com/digglepress/bumble-cd/releases/tag/v1.0.23
+[1.0.22]: https://github.com/digglepress/bumble-cd/releases/tag/v1.0.22
+[1.0.21]: https://github.com/digglepress/bumble-cd/releases/tag/v1.0.21
+[1.0.20]: https://github.com/digglepress/bumble-cd/releases/tag/v1.0.20
+[1.0.19]: https://github.com/digglepress/bumble-cd/releases/tag/v1.0.19
+[1.0.18]: https://github.com/digglepress/bumble-cd/releases/tag/v1.0.18
+[1.0.17]: https://github.com/digglepress/bumble-cd/releases/tag/v1.0.17
+[1.0.16]: https://github.com/digglepress/bumble-cd/releases/tag/v1.0.16
+[1.0.15]: https://github.com/digglepress/bumble-cd/releases/tag/v1.0.15
+[1.0.14]: https://github.com/digglepress/bumble-cd/releases/tag/v1.0.14
+[1.0.13]: https://github.com/digglepress/bumble-cd/releases/tag/v1.0.13
+[1.0.12]: https://github.com/digglepress/bumble-cd/releases/tag/v1.0.12
+[1.0.11]: https://github.com/digglepress/bumble-cd/releases/tag/v1.0.11
+[1.0.10]: https://github.com/digglepress/bumble-cd/releases/tag/v1.0.10
+[1.0.9]: https://github.com/digglepress/bumble-cd/releases/tag/v1.0.9
+[1.0.8]: https://github.com/digglepress/bumble-cd/releases/tag/v1.0.8
+[1.0.7]: https://github.com/digglepress/bumble-cd/releases/tag/v1.0.7
+[1.0.6]: https://github.com/digglepress/bumble-cd/releases/tag/v1.0.6
+[1.0.5]: https://github.com/digglepress/bumble-cd/releases/tag/v1.0.5
+[1.0.4]: https://github.com/digglepress/bumble-cd/releases/tag/v1.0.4
+[1.0.3]: https://github.com/digglepress/bumble-cd/releases/tag/v1.0.3
+[1.0.2]: https://github.com/digglepress/bumble-cd/releases/tag/v1.0.2
+[1.0.1]: https://github.com/digglepress/bumble-cd/releases/tag/v1.0.1
+[1.0.0]: https://github.com/digglepress/bumble-cd/releases/tag/v1.0.0
+[0.2.0]: https://github.com/digglepress/bumble-cd/tree/v0.2.0

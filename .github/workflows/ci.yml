@@ -113,8 +113,8 @@ jobs:
 
       - name: Production deploy checks
         env:
-          WAGGLE_SECRET_KEY: ${{ github.run_id }}-${{ github.run_attempt }}-a-long-random-production-secret
-          WAGGLE_ALLOWED_HOSTS: waggle.example.org
+          BUMBLECD_SECRET_KEY: ${{ github.run_id }}-${{ github.run_attempt }}-a-long-random-production-secret
+          BUMBLECD_ALLOWED_HOSTS: bumblecd.example.org
         run: python manage.py check --deploy --settings=config.settings.prod
 
       - name: Migrations are committed
@@ -140,9 +140,9 @@ jobs:
         timeout-minutes: 25
         env:
           # Only public images are used. Keep runner credentials out of these tests.
-          DOCKER_CONFIG: ${{ runner.temp }}/waggle-public-images
-          WAGGLE_ENGINE_TESTS: '1'
-          WAGGLE_TEMPLATE_TESTS: '1'
+          DOCKER_CONFIG: ${{ runner.temp }}/bumblecd-public-images
+          BUMBLECD_ENGINE_TESTS: '1'
+          BUMBLECD_TEMPLATE_TESTS: '1'
         run: python manage.py test tests.test_resource_engines -v 2
 
   security:
@@ -178,14 +178,14 @@ jobs:
           file: deploy/Dockerfile
           push: false
           load: true
-          tags: waggle:ci
+          tags: bumblecd:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
       - name: Trivy image scan
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: waggle:ci
+          image-ref: bumblecd:ci
           format: table
           exit-code: "1"
           ignore-unfixed: true
@@ -194,9 +194,9 @@ jobs:
       - name: Production configuration check inside the image
         run: |
           docker run --rm --entrypoint python \
-            -e WAGGLE_SECRET_KEY="ci-only-${{ github.run_id }}-${{ github.run_attempt }}-thirty-two-chars-minimum" \
-            -e WAGGLE_ALLOWED_HOSTS=waggle.example.org \
-            waggle:ci manage.py check --deploy --settings=config.settings.prod
+            -e BUMBLECD_SECRET_KEY="ci-only-${{ github.run_id }}-${{ github.run_attempt }}-thirty-two-chars-minimum" \
+            -e BUMBLECD_ALLOWED_HOSTS=bumblecd.example.org \
+            bumblecd:ci manage.py check --deploy --settings=config.settings.prod
 
   swarm:
     name: Three-node Swarm end-to-end tests
@@ -205,8 +205,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      WAGGLE_LAB_NAME: waggle-qa
-      WAGGLE_LAB_DIND_IMAGE: docker:28.5.2-dind
+      BUMBLECD_LAB_NAME: bumblecd-qa
+      BUMBLECD_LAB_DIND_IMAGE: docker:28.5.2-dind
     steps:
       - uses: actions/checkout@v4
         with:

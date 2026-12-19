@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
 
-import { WaggleLoader, WaggleNativeSelect } from '@/ui';
+import { BumbleCDLoader, BumbleCDNativeSelect } from '@/ui';
 
 const repository = z.object({
   url: z.string().min(1), name: z.string().min(1), default_branch: z.string().optional(),
@@ -82,7 +82,7 @@ export function GitSourceSelect({ field, source, value, onChange }: {
     : isRepo ? 'Select a repository' : 'Select a branch';
 
   return (
-    <WaggleNativeSelect
+    <BumbleCDNativeSelect
       name={field.name}
       label={field.label}
       description={isRepo ? 'Repository to build from this connection.' : 'Branch to deploy from this repository.'}
@@ -98,7 +98,7 @@ export function GitSourceSelect({ field, source, value, onChange }: {
       }}
       disabled={field.disabled || loading || (!options?.size && !loadMore)}
       aria-busy={loading}
-      rightSection={loading && <WaggleLoader size="xs" role="status" aria-label={`Loading ${noun}`} />}
+      rightSection={loading && <BumbleCDLoader size="xs" role="status" aria-label={`Loading ${noun}`} />}
       error={failed ? `Could not load ${noun} from the Git provider.` : field.errors[0]}
     >
       <option value="" disabled>{placeholder}</option>
@@ -107,6 +107,6 @@ export function GitSourceSelect({ field, source, value, onChange }: {
         <option key={item.value} value={item.value}>{item.label}</option>
       ))}
       {loadMore && <option value={loadMoreValue}>{failed ? `Retry loading ${noun}` : 'Load more'}</option>}
-    </WaggleNativeSelect>
+    </BumbleCDNativeSelect>
   );
 }

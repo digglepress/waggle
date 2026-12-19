@@ -28,10 +28,10 @@ from . import audit
 from .models import ControlPlaneBackupSchedule, DeploymentPolicy
 from .version import BUILD_TAG, RELEASE_TAG
 
-BRIDGE = Path("/run/waggle-upgrade")
-RELEASES = "https://github.com/digglepress/waggle/releases"
-RELEASE_METADATA = RELEASES + "/latest/download/waggle-release.env"
-IMAGE = re.compile(r"ghcr\.io/digglepress/waggle@(sha256:[a-f0-9]{64})")
+BRIDGE = Path("/run/bumblecd-upgrade")
+RELEASES = "https://github.com/digglepress/bumble-cd/releases"
+RELEASE_METADATA = RELEASES + "/latest/download/bumblecd-release.env"
+IMAGE = re.compile(r"ghcr\.io/digglepress/bumblecd@(sha256:[a-f0-9]{64})")
 
 
 class ControlPlaneSettingsForm(forms.Form):
@@ -62,7 +62,7 @@ class DeploymentPolicyForm(forms.Form):
 
 class ControlPlaneBackupForm(forms.Form):
     interval = forms.TypedChoiceField(
-        label="Waggle database backup frequency", coerce=int,
+        label="BumbleCD database backup frequency", coerce=int,
         choices=[(0, "Manual only"), (1, "Hourly"), (24, "Daily"), (168, "Weekly")],
     )
     storage_connection = forms.ModelChoiceField(
@@ -102,9 +102,9 @@ def latest_release():
         if len(raw) > 8192:
             raise ValueError("release metadata is too large")
         metadata = dict(line.split("=", 1) for line in raw.decode().splitlines() if "=" in line)
-        tag = metadata.get("WAGGLE_VERSION", "")
-        image = IMAGE.fullmatch(metadata.get("WAGGLE_IMAGE", ""))
-        if not release_order(tag) or not image or image[1] != metadata.get("WAGGLE_IMAGE_DIGEST"):
+        tag = metadata.get("BUMBLECD_VERSION", "")
+        image = IMAGE.fullmatch(metadata.get("BUMBLECD_IMAGE", ""))
+        if not release_order(tag) or not image or image[1] != metadata.get("BUMBLECD_IMAGE_DIGEST"):
             raise ValueError("invalid release metadata")
     except (HTTPException, OSError, ValueError):
         cache.set("control-plane-release", "", 30)
@@ -206,7 +206,7 @@ def upgrade(request):
                     "interval_hours": hours,
                     "storage_connection_id": getattr(backup_form.cleaned_data["storage_connection"], "pk", None),
                 })
-                messages.success(request, "Waggle database backup schedule saved.")
+                messages.success(request, "BumbleCD database backup schedule saved.")
                 return redirect("core:upgrade")
         elif action == "settings":
             if busy or phase == "unavailable" or not settings_available:

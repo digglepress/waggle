@@ -30,7 +30,7 @@ class BackupStorageApiTests(TestCase):
 
     def test_connection_crud_never_returns_secret(self):
         response = self.client.post(self.url, {
-            "name": "Wasabi", "endpoint": "https://s3.wasabisys.com/", "bucket": "waggle",
+            "name": "Wasabi", "endpoint": "https://s3.wasabisys.com/", "bucket": "bumblecd",
             "region": "eu-central-1", "prefix": "database", "access_key_id": "access",
             "secret_access_key": "secret", "path_style": False,
         }, content_type="application/json")
@@ -41,7 +41,7 @@ class BackupStorageApiTests(TestCase):
         self.assertEqual(storage.secret_access_key, "secret")
 
         response = self.client.post(f"{self.url}{storage.pk}/", {
-            "name": "Wasabi updated", "endpoint": "", "bucket": "waggle-2", "region": "us-east-1",
+            "name": "Wasabi updated", "endpoint": "", "bucket": "bumblecd-2", "region": "us-east-1",
             "prefix": "", "access_key_id": "access", "secret_access_key": "", "path_style": True,
         }, content_type="application/json")
         self.assertEqual(response.status_code, 200)
@@ -53,7 +53,7 @@ class BackupStorageApiTests(TestCase):
 
     def test_control_plane_schedule_uses_storage_connection(self):
         storage = BackupStorageConnection.objects.create(
-            name="S3", bucket="waggle", access_key_id="access", secret_access_key="secret",
+            name="S3", bucket="bumblecd", access_key_id="access", secret_access_key="secret",
         )
         response = self.client.get("/api/ui/v1/panels/upgrade/")
         self.assertEqual(response.status_code, 200)
@@ -68,7 +68,7 @@ class BackupStorageApiTests(TestCase):
 
     def test_s3_prefix_is_applied_once(self):
         storage = BackupStorageConnection.objects.create(
-            name="Prefixed S3", bucket="waggle", prefix="archives",
+            name="Prefixed S3", bucket="bumblecd", prefix="archives",
             access_key_id="access", secret_access_key="secret",
         )
         with TemporaryDirectory() as directory, patch("apps.core.backup_storage._client") as client:
@@ -76,25 +76,25 @@ class BackupStorageApiTests(TestCase):
             source.write_bytes(b"backup")
             self.assertEqual(upload_file(storage, source, "databases/demo.dump"), "databases/demo.dump")
             client.return_value.upload_file.assert_called_once_with(
-                str(source), "waggle", "archives/databases/demo.dump",
+                str(source), "bumblecd", "archives/databases/demo.dump",
                 ExtraArgs={"ContentType": "application/octet-stream"},
             )
 
     def test_control_plane_backup_task_uploads_archive(self):
         storage = BackupStorageConnection.objects.create(
-            name="S3", bucket="waggle", access_key_id="access", secret_access_key="secret",
+            name="S3", bucket="bumblecd", access_key_id="access", secret_access_key="secret",
         )
         ControlPlaneBackupSchedule.objects.create(
             pk=1, storage_connection=storage, interval_hours=24,
             next_run=timezone.now() - timedelta(minutes=1),
         )
         with TemporaryDirectory() as directory, self.settings(DATA_DIR=Path(directory)), \
-            patch("apps.core.backup_tasks.dump_database", side_effect=lambda path: path.write_bytes(b"waggle")), \
-            patch("apps.core.backup_tasks.upload_file", return_value="control-plane/waggle.dump") as upload:
+            patch("apps.core.backup_tasks.dump_database", side_effect=lambda path: path.write_bytes(b"bumblecd")), \
+            patch("apps.core.backup_tasks.upload_file", return_value="control-plane/bumblecd.dump") as upload:
             backup_tasks.schedule_control_plane_backup.call_local()
         schedule = ControlPlaneBackupSchedule.objects.get(pk=1)
         self.assertIsNotNone(schedule.last_success_at)
-        self.assertEqual(schedule.last_storage_key, "control-plane/waggle.dump")
+        self.assertEqual(schedule.last_storage_key, "control-plane/bumblecd.dump")
         upload.assert_called_once()
 
 
@@ -103,12 +103,12 @@ class BackupStorageExecutionTests(TestCase):
         project = Project.objects.create(name="Example", slug="example")
         scope = Environment.objects.create(project=project, name="Staging", slug="staging")
         storage = BackupStorageConnection.objects.create(
-            name="S3", bucket="waggle", access_key_id="access", secret_access_key="secret",
+            name="S3", bucket="bumblecd", access_key_id="access", secret_access_key="secret",
         )
         app = Application.objects.create(
             scope=scope, slug="postgres", image="postgres:17", database_engine="postgres",
             backup_storage=storage,
-            environment={"POSTGRES_DB": "live", "POSTGRES_USER": "waggle", "POSTGRES_PASSWORD": "secret"},
+            environment={"POSTGRES_DB": "live", "POSTGRES_USER": "bumblecd", "POSTGRES_PASSWORD": "secret"},
             volumes=[{"name": "data", "target": "/var/lib/postgresql/data"}],
         )
         Deployment.objects.create(application=app, spec={"environment": app.environment}, state="submitted")

@@ -1,4 +1,4 @@
-"""Waggle roles and permission checks."""
+"""BumbleCD roles and permission checks."""
 
 from __future__ import annotations
 
@@ -63,7 +63,7 @@ def permission_catalog() -> list[dict[str, str]]:
 def owner_role() -> TeamRole:
     role, _ = TeamRole.objects.get_or_create(
         slug=OWNER_SLUG,
-        defaults={"name": "Owner", "description": "Full access to every Waggle capability.", "permissions": ["*"], "is_system": True},
+        defaults={"name": "Owner", "description": "Full access to every BumbleCD capability.", "permissions": ["*"], "is_system": True},
     )
     return role
 
@@ -81,7 +81,7 @@ def member_access(user):
     if not getattr(user, "is_authenticated", False):
         return None
     try:
-        return user.waggle_access
+        return user.bumblecd_access
     except TeamMemberAccess.DoesNotExist:
         return ensure_owner_access(user) if user.is_superuser else None
 
@@ -176,7 +176,7 @@ def role_permissions(role: TeamRole) -> list[str]:
     return sorted(values)
 
 
-class WagglePermission(BasePermission):
+class BumbleCDPermission(BasePermission):
     """Session permission that honors Owner roles and per-member overrides."""
 
     def has_permission(self, request, view):

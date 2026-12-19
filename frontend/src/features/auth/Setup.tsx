@@ -3,8 +3,8 @@ import { useSearchParams } from 'react-router-dom';
 import { z } from 'zod';
 
 import type { Bootstrap } from '@/lib/api/contracts';
-import { WaggleAlert, WaggleButton, WagglePasswordInput, WaggleText, WaggleTextInput } from '@/ui';
-import { WaggleMark, WaggleWordmark } from '@/ui/brand';
+import { BumbleCDAlert, BumbleCDButton, BumbleCDPasswordInput, BumbleCDText, BumbleCDTextInput } from '@/ui';
+import { BumbleCDMark, BumbleCDWordmark } from '@/ui/brand';
 import { AuthProductPanel } from './AuthProductPanel';
 
 const credentials = z.object({
@@ -36,22 +36,22 @@ export function Setup({ bootstrap, scheme, onToggleScheme }: {
       <div className="wg-auth-shell">
         <main className="wg-auth-form-panel">
           <div className="wg-auth-brandbar">
-            <WaggleMark size={27} /><WaggleWordmark compact />
+            <BumbleCDMark size={27} /><BumbleCDWordmark compact />
           </div>
           <div className="wg-auth-form-wrap">
             <h1 className="wg-auth-title">Create administrator</h1>
-            <WaggleText className="wg-auth-lede">This account will be the owner of this Waggle installation.</WaggleText>
-            {error && <WaggleAlert role="alert" color="red">{error}</WaggleAlert>}
+            <BumbleCDText className="wg-auth-lede">This account will be the owner of this BumbleCD installation.</BumbleCDText>
+            {error && <BumbleCDAlert role="alert" color="red">{error}</BumbleCDAlert>}
             <form method="post" className="wg-auth-form" onSubmit={validate}>
               <input type="hidden" name="csrfmiddlewaretoken" value={bootstrap.csrf} />
               {setup?.tokenRequired && (token
                 ? <input type="hidden" name="token" value={token} />
-                : <WagglePasswordInput name="token" label="Setup token" autoComplete="off" required />)}
-              <WaggleTextInput name="username" label="Username" autoComplete="username" required defaultValue={setup?.username} />
-              <WaggleTextInput name="email" type="email" label="Email (optional)" autoComplete="email" defaultValue={setup?.email} />
-              <WagglePasswordInput name="password" label="Password" autoComplete="new-password" required />
-              <WagglePasswordInput name="password_confirm" label="Confirm password" autoComplete="new-password" required />
-              <WaggleButton type="submit" fullWidth>Create administrator</WaggleButton>
+                : <BumbleCDPasswordInput name="token" label="Setup token" autoComplete="off" required />)}
+              <BumbleCDTextInput name="username" label="Username" autoComplete="username" required defaultValue={setup?.username} />
+              <BumbleCDTextInput name="email" type="email" label="Email (optional)" autoComplete="email" defaultValue={setup?.email} />
+              <BumbleCDPasswordInput name="password" label="Password" autoComplete="new-password" required />
+              <BumbleCDPasswordInput name="password_confirm" label="Confirm password" autoComplete="new-password" required />
+              <BumbleCDButton type="submit" fullWidth>Create administrator</BumbleCDButton>
             </form>
           </div>
         </main>

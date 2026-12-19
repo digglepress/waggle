@@ -35,9 +35,9 @@ write_settings() {
     local temp
     temp="$(mktemp "$bridge/status/.settings.XXXXXX")"
     awk -F= '
-        $1 == "WAGGLE_DOMAIN" { domain = $2 }
-        $1 == "WAGGLE_HTTP_PORT" { public = ($2 ~ /^0[.]0[.]0[.]0:/) }
-        $1 == "WAGGLE_WEB_MEMORY" { memory = $2 }
+        $1 == "BUMBLECD_DOMAIN" { domain = $2 }
+        $1 == "BUMBLECD_HTTP_PORT" { public = ($2 ~ /^0[.]0[.]0[.]0:/) }
+        $1 == "BUMBLECD_WEB_MEMORY" { memory = $2 }
         END { if (domain) print domain, (public ? 1 : 0), (memory ? memory : "384m") }
     ' "$deploy_dir/.env" >"$temp"
     chmod 644 "$temp"
@@ -58,10 +58,10 @@ case "${1:-}" in
         install -d -m 0700 "$bridge/requests"
         install -d -m 0755 "$bridge/status"
         require_signature=0
-        if [ "${WAGGLE_REQUIRE_SIGNATURE:-0}" = 1 ]; then require_signature=1; fi
-        cat >/etc/systemd/system/waggle-upgrade.service <<EOF
+        if [ "${BUMBLECD_REQUIRE_SIGNATURE:-0}" = 1 ]; then require_signature=1; fi
+        cat >/etc/systemd/system/bumblecd-upgrade.service <<EOF
 [Unit]
-Description=Upgrade the Waggle control plane
+Description=Upgrade the BumbleCD control plane
 After=docker.service network-online.target
 Requires=docker.service
 Wants=network-online.target
@@ -69,24 +69,28 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 UMask=0077
-Environment=WAGGLE_REQUIRE_SIGNATURE=$require_signature
+Environment=BUMBLECD_REQUIRE_SIGNATURE=$require_signature
 TimeoutStartSec=20min
 ExecStart=/bin/bash $deploy_dir/upgrade-agent.sh run
 ExecStopPost=/bin/bash $deploy_dir/upgrade-agent.sh finish
 EOF
-        cat >/etc/systemd/system/waggle-upgrade.path <<EOF
+        cat >/etc/systemd/system/bumblecd-upgrade.path <<EOF
 [Unit]
-Description=Watch for Waggle upgrade requests
+Description=Watch for BumbleCD upgrade requests
 
 [Path]
 PathExists=$pending
-Unit=waggle-upgrade.service
+Unit=bumblecd-upgrade.service
 
 [Install]
 WantedBy=multi-user.target
 EOF
         systemctl daemon-reload
-        systemctl enable --now waggle-upgrade.path
+        if grep -qx 'BUMBLECD_LEGACY_INSTALL=1' "$deploy_dir/.env" &&
+           [ -f /etc/systemd/system/waggle-upgrade.path ]; then
+            systemctl disable --now waggle-upgrade.path
+        fi
+        systemctl enable --now bumblecd-upgrade.path
         [ -f "$state" ] || write_state idle
         write_settings
         ;;
@@ -138,7 +142,7 @@ EOF
         fi
         write_state running "$tag"
         if trusted_deployment &&
-            WAGGLE_UPGRADE_MANAGED=1 bash "$deploy_dir/upgrade.sh" --version "$tag"; then
+            BUMBLECD_UPGRADE_MANAGED=1 bash "$deploy_dir/upgrade.sh" --version "$tag"; then
             rm -f -- "$pending"
             write_state succeeded "$tag"
         else

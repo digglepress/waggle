@@ -17,13 +17,13 @@ from .models import TEAM_PERMISSION_CODES, TeamMemberAccess, TeamRole
 User = get_user_model()
 
 
-class IsWaggleOwner(BasePermission):
+class IsBumbleCDOwner(BasePermission):
     def has_permission(self, request, view):
         return is_owner(request.user)
 
 
 class OwnerView(SessionView):
-    permission_classes = [IsWaggleOwner]
+    permission_classes = [IsBumbleCDOwner]
 
 
 def role_data(role):
@@ -79,7 +79,7 @@ class RoleDetail(OwnerView):
     def patch(self, request, pk):
         role = get_object_or_404(TeamRole, pk=pk)
         if role.is_system:
-            return Response({"error": "The Owner role is managed by Waggle."}, status=400)
+            return Response({"error": "The Owner role is managed by BumbleCD."}, status=400)
         serializer = RoleInput(data={
             "name": request.data.get("name", role.name),
             "description": request.data.get("description", role.description),

@@ -4,7 +4,7 @@ from django import forms
 
 from .models import Server, SSHKey
 
-RESERVED_LABEL_PREFIX = "waggle."
+RESERVED_LABEL_PREFIX = "bumblecd."
 
 
 class StyledFormMixin:

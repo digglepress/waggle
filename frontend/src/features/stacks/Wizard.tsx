@@ -3,36 +3,36 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { errorDescription, request, useResource } from '@/lib/api/client';
 import type { Bootstrap } from '@/lib/api/contracts';
 import {
-  ErrorState, LoadingState, PageHeader, PhaseStepper, WaggleAlert, WaggleButton, WaggleCheckbox,
-  WaggleGroup, WaggleNativeSelect, WagglePaper, WaggleSimpleGrid, WaggleStack, WaggleText, WaggleTitle,
+  ErrorState, LoadingState, PageHeader, PhaseStepper, BumbleCDAlert, BumbleCDButton, BumbleCDCheckbox,
+  BumbleCDGroup, BumbleCDNativeSelect, BumbleCDPaper, BumbleCDSimpleGrid, BumbleCDStack, BumbleCDText, BumbleCDTitle,
 } from '@/ui';
 import { columns, library, options, plan, problemText, rowSchema, run, type Details, type Plan, type Row } from './contracts';
 import { InstanceFields } from './InstanceFields';
 import classes from './Stacks.module.css';
 
 function Review({ result }: { result: Plan }) {
-  return <WaggleStack gap="lg">
-    {result.preview.map((item, i) => <WagglePaper withBorder p="lg" key={i}>
-      <WaggleStack gap="md" className={classes.wrap}>
-        <WaggleTitle order={2} size="lg">{item.project} / {item.environment} / {item.slug}</WaggleTitle>
-        {item.warnings.map(w => <WaggleAlert color="yellow" key={w}>{w}</WaggleAlert>)}
-        {item.image && <WaggleText size="sm">Image · {item.image}</WaggleText>}
-        {item.revision && <WaggleText size="sm">Commit · {item.revision}</WaggleText>}
-        {item.node && <WaggleText size="sm">Storage node · {item.node}</WaggleText>}
-        {item.dependency && <WaggleText size="sm">Database #{item.dependency} · {item.database} · {item.username}</WaggleText>}
-        {item.connections.map(c => <WaggleText size="sm" key={c.id}>{c.name} · {c.host}</WaggleText>)}
-        {item.domains.map(d => <WaggleText size="sm" key={d.hostname}>{d.hostname}{d.path_prefix} → {d.target_port || 'Service port'}</WaggleText>)}
-        {item.mounts.map(m => <WaggleText size="sm" key={m.target}>{m.source || m.name || 'Temporary memory'} → {m.target}</WaggleText>)}
-        <WaggleSimpleGrid cols={columns}>{item.parameters.map(p => <div key={p.key}>
-          <WaggleText size="xs" fw={600} c={p.overridden ? 'blue' : 'dimmed'}>{p.name} · {p.overridden ? 'Override' : 'Inherited'}</WaggleText>
-          <WaggleText size="sm">{['connection', 'build_registry', 'submodule_connections'].includes(p.key)
+  return <BumbleCDStack gap="lg">
+    {result.preview.map((item, i) => <BumbleCDPaper withBorder p="lg" key={i}>
+      <BumbleCDStack gap="md" className={classes.wrap}>
+        <BumbleCDTitle order={2} size="lg">{item.project} / {item.environment} / {item.slug}</BumbleCDTitle>
+        {item.warnings.map(w => <BumbleCDAlert color="yellow" key={w}>{w}</BumbleCDAlert>)}
+        {item.image && <BumbleCDText size="sm">Image · {item.image}</BumbleCDText>}
+        {item.revision && <BumbleCDText size="sm">Commit · {item.revision}</BumbleCDText>}
+        {item.node && <BumbleCDText size="sm">Storage node · {item.node}</BumbleCDText>}
+        {item.dependency && <BumbleCDText size="sm">Database #{item.dependency} · {item.database} · {item.username}</BumbleCDText>}
+        {item.connections.map(c => <BumbleCDText size="sm" key={c.id}>{c.name} · {c.host}</BumbleCDText>)}
+        {item.domains.map(d => <BumbleCDText size="sm" key={d.hostname}>{d.hostname}{d.path_prefix} → {d.target_port || 'Service port'}</BumbleCDText>)}
+        {item.mounts.map(m => <BumbleCDText size="sm" key={m.target}>{m.source || m.name || 'Temporary memory'} → {m.target}</BumbleCDText>)}
+        <BumbleCDSimpleGrid cols={columns}>{item.parameters.map(p => <div key={p.key}>
+          <BumbleCDText size="xs" fw={600} c={p.overridden ? 'blue' : 'dimmed'}>{p.name} · {p.overridden ? 'Override' : 'Inherited'}</BumbleCDText>
+          <BumbleCDText size="sm">{['connection', 'build_registry', 'submodule_connections'].includes(p.key)
             ? p.value.split(',').map(id => item.connections.find(c => String(c.id) === id)?.name ?? id).join(', ') || '—'
-            : p.value || '—'}</WaggleText>
-        </div>)}</WaggleSimpleGrid>
-      </WaggleStack>
-    </WagglePaper>)}
-    <WaggleText size="sm">{result.deploy ? 'Create and deploy' : 'Create only'} · Approval expires at {new Date(result.expires).toLocaleTimeString()}.</WaggleText>
-  </WaggleStack>;
+            : p.value || '—'}</BumbleCDText>
+        </div>)}</BumbleCDSimpleGrid>
+      </BumbleCDStack>
+    </BumbleCDPaper>)}
+    <BumbleCDText size="sm">{result.deploy ? 'Create and deploy' : 'Create only'} · Approval expires at {new Date(result.expires).toLocaleTimeString()}.</BumbleCDText>
+  </BumbleCDStack>;
 }
 
 export function Wizard({ data, bootstrap }: { data: Details; bootstrap: Bootstrap }) {
@@ -106,47 +106,47 @@ export function Wizard({ data, bootstrap }: { data: Details; bootstrap: Bootstra
     else if (result) setResult(undefined);
     else setRows([]);
   }
-  return <WaggleStack gap="xl" className={classes.wizard}>
+  return <BumbleCDStack gap="xl" className={classes.wizard}>
     <PageHeader title="Create services" eyebrow={'Stacks / ' + data.name + ' / v' + version} />
     <PhaseStepper steps={['Select', 'Configure', 'Plan', 'Apply'].map((label, i) => ({
       label, key: label, state: i === step ? 'active' : i < step ? 'done' : 'pending',
     }))} />
-    {step === 0 && <WagglePaper withBorder p="lg">
-      <WaggleSimpleGrid cols={columns}>
-        <WaggleNativeSelect label="Stack" description="Choose a saved configuration." value={String(data.id)}
+    {step === 0 && <BumbleCDPaper withBorder p="lg">
+      <BumbleCDSimpleGrid cols={columns}>
+        <BumbleCDNativeSelect label="Stack" description="Choose a saved configuration." value={String(data.id)}
           onChange={e => navigate('/stacks/' + e.currentTarget.value + '/create/?' + params)}
           data={stacks.data.stacks.map(s => ({ label: s.name, value: String(s.id) }))} />
-        <WaggleNativeSelect label="Version" description="Use a fixed revision for this batch." value={String(version)}
+        <BumbleCDNativeSelect label="Version" description="Use a fixed revision for this batch." value={String(version)}
           onChange={e => setVersion(Number(e.currentTarget.value))}
           data={data.versions.map(v => ({ label: 'v' + v.number + (v.notes ? ' · ' + v.notes : ''), value: String(v.number) }))} />
-      </WaggleSimpleGrid>
-    </WagglePaper>}
-    {step === 1 && <WaggleStack gap="xl" inert={busy}>
+      </BumbleCDSimpleGrid>
+    </BumbleCDPaper>}
+    {step === 1 && <BumbleCDStack gap="xl" inert={busy}>
       {rows.map((row, index) => <InstanceFields key={row.id} {...{ row, index, definition }} options={targets}
         update={patch => { setProblem(''); setRows(rows.map(r => r.id === row.id ? { ...r, ...patch } : r)); }}
         duplicate={rows.length < 25 ? () => add(row) : undefined}
         remove={rows.length > 1 ? () => { setProblem(''); setRows(rows.filter(r => r.id !== row.id)); } : undefined} />)}
-      <WaggleGroup justify="space-between">
-        <WaggleButton variant="default" disabled={busy || rows.length >= 25} onClick={() => add()}>Add service</WaggleButton>
-        <WaggleCheckbox label="Deploy after creation" disabled={!targets.canDeploy} checked={deploy && targets.canDeploy}
+      <BumbleCDGroup justify="space-between">
+        <BumbleCDButton variant="default" disabled={busy || rows.length >= 25} onClick={() => add()}>Add service</BumbleCDButton>
+        <BumbleCDCheckbox label="Deploy after creation" disabled={!targets.canDeploy} checked={deploy && targets.canDeploy}
           description="Leave unchecked to create only." onChange={e => setDeploy(e.currentTarget.checked)} />
-      </WaggleGroup>
-    </WaggleStack>}
+      </BumbleCDGroup>
+    </BumbleCDStack>}
     {result && !confirm && <Review result={result} />}
-    {result && confirm && <WagglePaper withBorder p="lg">
-      <WaggleStack gap="md">
-        <WaggleTitle order={2} size="lg">{result.deploy ? 'Create and deploy' : 'Create only'} · {result.preview.length}</WaggleTitle>
-        {result.preview.map((p, i) => <WaggleText size="sm" key={i}>{p.project} / {p.environment} / {p.slug}</WaggleText>)}
-        <WaggleText size="sm">Each service will be independent. Changes to this stack will leave these services untouched.</WaggleText>
-      </WaggleStack>
-    </WagglePaper>}
-    {problem && <WaggleAlert color="red" title="Check the plan">{problem}</WaggleAlert>}
-    <WaggleGroup justify="flex-end">
-      {step > 0 && <WaggleButton variant="default" disabled={busy} onClick={back}>{step === 1 ? 'Reset and select again' : 'Back'}</WaggleButton>}
-      {step === 0 && <WaggleButton onClick={() => add()}>Configure services</WaggleButton>}
-      {step === 1 && <WaggleButton loading={busy} onClick={preview}>Generate plan</WaggleButton>}
-      {step === 2 && <WaggleButton onClick={() => setConfirm(true)}>Continue to apply</WaggleButton>}
-      {step === 3 && <WaggleButton loading={busy} onClick={apply}>Apply plan</WaggleButton>}
-    </WaggleGroup>
-  </WaggleStack>;
+    {result && confirm && <BumbleCDPaper withBorder p="lg">
+      <BumbleCDStack gap="md">
+        <BumbleCDTitle order={2} size="lg">{result.deploy ? 'Create and deploy' : 'Create only'} · {result.preview.length}</BumbleCDTitle>
+        {result.preview.map((p, i) => <BumbleCDText size="sm" key={i}>{p.project} / {p.environment} / {p.slug}</BumbleCDText>)}
+        <BumbleCDText size="sm">Each service will be independent. Changes to this stack will leave these services untouched.</BumbleCDText>
+      </BumbleCDStack>
+    </BumbleCDPaper>}
+    {problem && <BumbleCDAlert color="red" title="Check the plan">{problem}</BumbleCDAlert>}
+    <BumbleCDGroup justify="flex-end">
+      {step > 0 && <BumbleCDButton variant="default" disabled={busy} onClick={back}>{step === 1 ? 'Reset and select again' : 'Back'}</BumbleCDButton>}
+      {step === 0 && <BumbleCDButton onClick={() => add()}>Configure services</BumbleCDButton>}
+      {step === 1 && <BumbleCDButton loading={busy} onClick={preview}>Generate plan</BumbleCDButton>}
+      {step === 2 && <BumbleCDButton onClick={() => setConfirm(true)}>Continue to apply</BumbleCDButton>}
+      {step === 3 && <BumbleCDButton loading={busy} onClick={apply}>Apply plan</BumbleCDButton>}
+    </BumbleCDGroup>
+  </BumbleCDStack>;
 }

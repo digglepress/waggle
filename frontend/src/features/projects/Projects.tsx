@@ -7,7 +7,7 @@ import type { Bootstrap } from '@/lib/api/contracts';
 import { useUrlFilter } from '@/lib/hooks';
 import {
   EmptyState, ErrorState, LoadingState, MissingState, PageHeader, PartialNotice,
-  ResourceRow, SearchField, WaggleButton, WaggleGroup,
+  ResourceRow, SearchField, BumbleCDButton, BumbleCDGroup,
 } from '@/ui';
 
 export { Environment } from './Environment';
@@ -37,9 +37,9 @@ export function Projects({ bootstrap }: { bootstrap: Bootstrap }) {
           ? 'Environments isolate deployment targets and runtime configuration.'
           : 'Group applications and databases by project, then promote across environments.'}
         actions={bootstrap.staff && (
-          <WaggleButton component={Link} to={href} leftSection={<Plus size={15} strokeWidth={1.75} />}>
+          <BumbleCDButton component={Link} to={href} leftSection={<Plus size={15} strokeWidth={1.75} />}>
             {id ? 'New environment' : 'New project'}
-          </WaggleButton>
+          </BumbleCDButton>
         )}
         meta={data && (
           <>
@@ -77,7 +77,7 @@ export function Projects({ bootstrap }: { bootstrap: Bootstrap }) {
               icon={<SearchX size={20} strokeWidth={1.75} />}
               title="No matches"
               description={`Nothing matches “${query}”. Clear the filter to see everything.`}
-              actions={<WaggleButton variant="default" onClick={() => setQuery('')}>Clear filter</WaggleButton>}
+              actions={<BumbleCDButton variant="default" onClick={() => setQuery('')}>Clear filter</BumbleCDButton>}
             />
           ) : current ? (
             visibleEnvironments.length === 0 ? (
@@ -86,7 +86,7 @@ export function Projects({ bootstrap }: { bootstrap: Bootstrap }) {
                 title="No environments yet"
                 description="An environment is a deployment target, such as staging or production."
                 actions={bootstrap.staff && (
-                  <WaggleButton component={Link} to={href}>Create the first environment</WaggleButton>
+                  <BumbleCDButton component={Link} to={href}>Create the first environment</BumbleCDButton>
                 )}
               />
             ) : (
@@ -98,16 +98,16 @@ export function Projects({ bootstrap }: { bootstrap: Bootstrap }) {
                     href={'/apps/environments/' + item.id + '/'}
                     detail={item.slug ? '/' + item.slug : 'Deployment environment'}
                     trailing={
-                      <WaggleGroup gap="xs">
+                      <BumbleCDGroup gap="xs">
                         {bootstrap.staff && (
-                          <WaggleButton component={Link} to={'/apps/environments/' + item.id + '/new/'} variant="default" size="xs">
+                          <BumbleCDButton component={Link} to={'/apps/environments/' + item.id + '/new/'} variant="default" size="xs">
                             Add resource
-                          </WaggleButton>
+                          </BumbleCDButton>
                         )}
-                        <WaggleButton component={Link} to={'/apps/environments/' + item.id + '/'} variant="default" size="xs">
+                        <BumbleCDButton component={Link} to={'/apps/environments/' + item.id + '/'} variant="default" size="xs">
                           Open
-                        </WaggleButton>
-                      </WaggleGroup>
+                        </BumbleCDButton>
+                      </BumbleCDGroup>
                     }
                   />
                 ))}
@@ -118,7 +118,7 @@ export function Projects({ bootstrap }: { bootstrap: Bootstrap }) {
               icon={<FolderKanban size={20} strokeWidth={1.75} />}
               title="No projects yet"
               description="Create a project to group environments, services, and databases."
-              actions={bootstrap.staff && <WaggleButton component={Link} to="/apps/projects/new/">Create a project</WaggleButton>}
+              actions={bootstrap.staff && <BumbleCDButton component={Link} to="/apps/projects/new/">Create a project</BumbleCDButton>}
             />
           ) : (
             <div className="wg-table-wrap">
@@ -142,27 +142,27 @@ export function Projects({ bootstrap }: { bootstrap: Bootstrap }) {
                         {item.environments.length === 0 ? (
                           <span className="wg-help">No environments</span>
                         ) : (
-                          <WaggleGroup gap="xs" wrap="wrap">
+                          <BumbleCDGroup gap="xs" wrap="wrap">
                             {item.environments.map((env) => (
                               <Link key={env.id} className="wg-badge" to={'/apps/environments/' + env.id + '/'}>
                                 {env.name}
                               </Link>
                             ))}
-                          </WaggleGroup>
+                          </BumbleCDGroup>
                         )}
                       </td>
                       <td className="wg-numeric wg-mono">{item.environments.length}</td>
                       <td className="wg-numeric">
-                        <WaggleGroup gap="xs" justify="flex-end">
+                        <BumbleCDGroup gap="xs" justify="flex-end">
                           {bootstrap.staff && (
-                            <WaggleButton component={Link} to={'/apps/projects/' + item.id + '/environments/new/'} variant="default" size="xs">
+                            <BumbleCDButton component={Link} to={'/apps/projects/' + item.id + '/environments/new/'} variant="default" size="xs">
                               + Env
-                            </WaggleButton>
+                            </BumbleCDButton>
                           )}
-                          <WaggleButton component={Link} to={'/apps/projects/' + item.id + '/'} variant="default" size="xs">
+                          <BumbleCDButton component={Link} to={'/apps/projects/' + item.id + '/'} variant="default" size="xs">
                             Open
-                          </WaggleButton>
-                        </WaggleGroup>
+                          </BumbleCDButton>
+                        </BumbleCDGroup>
                       </td>
                     </tr>
                   ))}

@@ -21,7 +21,7 @@ from apps.deployments.models import Application
 from apps.deployments.terminal import TerminalError, run_terminal, select_tasks
 from orchestrator.errors import OrchestratorError
 
-logger = logging.getLogger("waggle.terminal")
+logger = logging.getLogger("bumblecd.terminal")
 COMMAND_LIMIT = 4096
 
 

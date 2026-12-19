@@ -25,7 +25,7 @@ from tests.test_bootstrap import base_executor
 
 
 @override_settings(ORCHESTRATOR="orchestrator.fake:FakeOrchestrator")
-class WaggleTestCase(TestCase):
+class BumbleCDTestCase(TestCase):
     def setUp(self):
         reset_orchestrator_cache()
         FakeOrchestrator.reset()
@@ -56,7 +56,7 @@ class WaggleTestCase(TestCase):
         return Server.objects.create(**defaults)
 
 
-class AuthAndPageTests(WaggleTestCase):
+class AuthAndPageTests(BumbleCDTestCase):
     def test_dashboard_requires_login(self):
         self.client.logout()
         response = self.client.get(reverse("core:dashboard"))
@@ -99,7 +99,7 @@ class AuthAndPageTests(WaggleTestCase):
         self.assertContains(response, "Sign in")
 
 
-class ServerFormTests(WaggleTestCase):
+class ServerFormTests(BumbleCDTestCase):
     def test_only_owner_can_change_one_nodes_docker_memory(self):
         server = self.make_server(swarm_node_id="a" * 25, ram_mb=1024, status=Server.Status.READY)
         url = reverse("servers:memory", args=[server.pk])
@@ -157,7 +157,7 @@ class ServerFormTests(WaggleTestCase):
             "ssh_key": self.key.pk,
             "role": "worker",
             "advertise_addr": "",
-            "labels": '{"waggle.managed": "false"}',
+            "labels": '{"bumblecd.managed": "false"}',
         }
         response = self.client.post("/api/ui/v1/servers/add/", payload, content_type="application/json")
         self.assertEqual(response.status_code, 400)
@@ -180,13 +180,13 @@ class ServerFormTests(WaggleTestCase):
         self.assertFalse(Server.objects.filter(name="edge-4").exists())
 
 
-class ServerServiceTests(WaggleTestCase):
+class ServerServiceTests(BumbleCDTestCase):
     def test_refresh_server_maps_node_state(self):
         server = self.make_server()
         self.orch.add_node(
             "edge-1",
             address="10.0.0.2",
-            labels={"waggle.managed": "true", "zone": "eu"},
+            labels={"bumblecd.managed": "true", "zone": "eu"},
             cpu_cores=8,
             memory_mb=8192,
         )
@@ -250,7 +250,7 @@ class ServerServiceTests(WaggleTestCase):
         self.assertIsNone(sync_local_node())
 
 
-class BootstrapTaskTests(WaggleTestCase):
+class BootstrapTaskTests(BumbleCDTestCase):
     def test_run_bootstrap_for_persists_progress(self):
         server = self.make_server()
         self.orch.add_node("manager-1", role="manager", address="10.0.0.1")
@@ -319,7 +319,7 @@ class BootstrapTaskTests(WaggleTestCase):
         self.assertNotEqual(server.status, Server.Status.PROVISIONING)
 
 
-class LogStreamTests(WaggleTestCase):
+class LogStreamTests(BumbleCDTestCase):
     def test_stream_replays_log_then_finishes(self):
         server = self.make_server(status=Server.Status.READY)
         append_line(Path(self.tmp.name) / f"server-{server.pk}.log", "hello from the worker")

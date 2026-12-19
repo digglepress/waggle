@@ -34,7 +34,7 @@ def archive_path(run):
 
 
 def client(service, program, args, credentials, *, network, stdin=None, stdout=subprocess.DEVNULL):
-    name = f"waggle-backup-{uuid4().hex}"
+    name = f"bumblecd-backup-{uuid4().hex}"
     flags = [flag for key in credentials for flag in ("--env", key)]
     try:
         result = subprocess.run(
@@ -64,7 +64,7 @@ def execute(run):
     if not deployment:
         raise BackupError("No successful deployment was found.")
     network = deployment.spec.get("network", settings.PROXY_NETWORK)
-    if service.labels.get("waggle.environment-network", settings.PROXY_NETWORK) != network:
+    if service.labels.get("bumblecd.environment-network", settings.PROXY_NETWORK) != network:
         raise BackupError("The database network differs from its deployment. Check its network before retrying.")
     env = deployment.spec["environment"]
     database = run.database_name or env.get(engine.database_key, "")

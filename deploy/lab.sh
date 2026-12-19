@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Three isolated Linux Docker engines for testing Waggle on one Docker host.
+# Three isolated Linux Docker engines for testing BumbleCD on one Docker host.
 set -euo pipefail
 
 log() { printf '==> %s\n' "$*"; }
@@ -8,7 +8,7 @@ die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 case "${1:-}" in
     -h|--help)
         printf '%s\n' "Usage: bash deploy/lab.sh" \
-            "Optional: WAGGLE_LAB_NAME=waggle-lab, WAGGLE_LAB_PORT=8088, WAGGLE_LAB_DIND_IMAGE=docker:28.5.2-dind"
+            "Optional: BUMBLECD_LAB_NAME=bumblecd-lab, BUMBLECD_LAB_PORT=8088, BUMBLECD_LAB_DIND_IMAGE=docker:28.5.2-dind"
         exit 0
         ;;
     "") ;;
@@ -25,21 +25,21 @@ if command -v cygpath >/dev/null 2>&1; then
     native_path() { cygpath -aw "$1"; }
 fi
 
-project="${WAGGLE_LAB_NAME:-waggle-lab}"
-port="${WAGGLE_LAB_PORT:-8088}"
-dind="${WAGGLE_LAB_DIND_IMAGE:-docker:28.5.2-dind}"
-terminal_enabled="${WAGGLE_LAB_TERMINAL:-1}"
-[[ "$terminal_enabled" =~ ^[01]$ ]] || die "WAGGLE_LAB_TERMINAL must be 0 or 1."
-[[ "$project" =~ ^[a-z][a-z0-9-]{0,31}$ ]] || die "WAGGLE_LAB_NAME must be a lowercase lab name."
+project="${BUMBLECD_LAB_NAME:-bumblecd-lab}"
+port="${BUMBLECD_LAB_PORT:-8088}"
+dind="${BUMBLECD_LAB_DIND_IMAGE:-docker:28.5.2-dind}"
+terminal_enabled="${BUMBLECD_LAB_TERMINAL:-1}"
+[[ "$terminal_enabled" =~ ^[01]$ ]] || die "BUMBLECD_LAB_TERMINAL must be 0 or 1."
+[[ "$project" =~ ^[a-z][a-z0-9-]{0,31}$ ]] || die "BUMBLECD_LAB_NAME must be a lowercase lab name."
 [[ "$port" =~ ^[1-9][0-9]{0,4}$ ]] && (( port <= 65535 )) ||
-    die "WAGGLE_LAB_PORT must be between 1 and 65535."
+    die "BUMBLECD_LAB_PORT must be between 1 and 65535."
 manager="${project}-manager"
 worker1="${project}-worker-1"
 worker2="${project}-worker-2"
 network="${project}-net"
-image="waggle:${project}-local"
-label='io.waggle.lab'
-state='/var/lib/waggle-lab'
+image="bumblecd:${project}-local"
+label='io.bumblecd.lab'
+state='/var/lib/bumblecd-lab'
 
 command -v docker >/dev/null 2>&1 || die "Install Docker Engine or Docker Desktop first."
 endpoint="${DOCKER_HOST:-$(docker context inspect "$(docker context show)" --format '{{.Endpoints.docker.Host}}')}"
@@ -150,7 +150,7 @@ ensure_node "$worker2"
 [ "$(docker inspect --format '{{.HostConfig.Memory}}' "$manager")" = 1073741824 ] ||
     die "$manager does not have the expected 1 GiB limit."
 [ "$(docker port "$manager" 8000/tcp)" = "127.0.0.1:${port}" ] ||
-    die "$manager is bound to a different port; use its original WAGGLE_LAB_PORT or a new lab name."
+    die "$manager is bound to a different port; use its original BUMBLECD_LAB_PORT or a new lab name."
 
 for node in "$manager" "$worker1" "$worker2"; do wait_engine "$node"; done
 
@@ -219,18 +219,18 @@ if ! engine "$manager" network inspect paas_proxy >/dev/null 2>&1; then
     engine "$manager" network create --driver overlay --attachable paas_proxy >/dev/null
 fi
 
-log "Building Waggle on the outer Docker host, then loading it into the capped manager"
+log "Building BumbleCD on the outer Docker host, then loading it into the capped manager"
 docker build -f "$(native_path "$root/deploy/Dockerfile")" -t "$image" "$(native_path "$root")"
 docker image save "$image" | docker exec -i "$manager" docker image load
 docker cp "$(native_path "$root/deploy/docker-compose.yml")" "${manager}:${state}/docker-compose.yml"
 docker exec "$manager" sh -eu -c '
-    cd /var/lib/waggle-lab
+    cd /var/lib/bumblecd-lab
     umask 077
     if [ ! -f .env ]; then
-        printf "WAGGLE_SECRET_KEY=%s\n" "$(openssl rand -hex 32)" > .env
-        printf "WAGGLE_ALLOWED_HOSTS=localhost,127.0.0.1\nWAGGLE_SECURE_COOKIES=0\nWAGGLE_SSL_REDIRECT=0\n" >> .env
+        printf "BUMBLECD_SECRET_KEY=%s\n" "$(openssl rand -hex 32)" > .env
+        printf "BUMBLECD_ALLOWED_HOSTS=localhost,127.0.0.1\nBUMBLECD_SECURE_COOKIES=0\nBUMBLECD_SSL_REDIRECT=0\n" >> .env
     fi
-    grep -q '^WAGGLE_SSL_REDIRECT=' .env || printf 'WAGGLE_SSL_REDIRECT=0\n' >> .env
+    grep -q '^BUMBLECD_SSL_REDIRECT=' .env || printf 'BUMBLECD_SSL_REDIRECT=0\n' >> .env
     # A drained Swarm node cannot reliably attach a standalone container to
     # its overlay. The lab UI only needs the isolated local Compose bridge;
     # tests activate the manager before attaching private environment overlays.
@@ -243,17 +243,17 @@ compose() {
         -f "$state/docker-compose.yml" -f "$state/lab-compose.yml" "$@"
 }
 
-log "Starting Waggle and registering both workers"
+log "Starting BumbleCD and registering both workers"
 if ! compose up -d --no-build --wait --wait-timeout 150; then
     compose logs --tail 40 >&2 || true
-    die "Waggle did not become healthy inside the manager."
+    die "BumbleCD did not become healthy inside the manager."
 fi
 compose exec -T web python manage.py adopt_workers "$(node_id "$worker1")" "$(node_id "$worker2")"
 
 if [ "$terminal_enabled" = 1 ]; then
     log "Configuring private, restricted SSH for the worker terminals"
     docker exec "$manager" sh -eu -c '
-        cd /var/lib/waggle-lab
+        cd /var/lib/bumblecd-lab
         umask 077
         if ! command -v ssh-keygen >/dev/null; then
             alpine="$(cut -d . -f1,2 /etc/alpine-release)"
@@ -264,20 +264,20 @@ if [ "$terminal_enabled" = 1 ]; then
         [ -f terminal-key ] || ssh-keygen -q -t ed25519 -N "" -f terminal-key
         ssh-keygen -y -f terminal-key > terminal-key.pub
     '
-    ssh_state='/var/lib/docker/waggle-terminal'
+    ssh_state='/var/lib/docker/bumblecd-terminal'
     for worker in "$worker1" "$worker2"; do
         docker exec "$worker" mkdir -m 700 -p "$ssh_state"
         docker cp "$(native_path "$root/apps/deployments/terminal-guard.sh")" "${worker}:${ssh_state}/guard.sh"
         docker exec "$manager" cat "$state/terminal-key.pub" |
             docker exec -i "$worker" sh -eu -c '
-                dir=/var/lib/docker/waggle-terminal
+                dir=/var/lib/docker/bumblecd-terminal
                 umask 077
                 chmod 700 "$dir/guard.sh"
                 read -r key
                 printf "restrict %s\n" "$key" > "$dir/authorized_keys"
             '
         docker exec -i "$worker" sh -eu <<'SETUP_TERMINAL_SSH'
-dir=/var/lib/docker/waggle-terminal
+dir=/var/lib/docker/bumblecd-terminal
 umask 077
 if ! command -v sshd >/dev/null; then
     alpine="$(cut -d . -f1,2 /etc/alpine-release)"
@@ -321,16 +321,16 @@ SETUP_TERMINAL_SSH
 fi
 
 docker exec -i "$manager" sh -eu <<'CREATE_LAB_ADMIN'
-    cd /var/lib/waggle-lab
+    cd /var/lib/bumblecd-lab
     umask 077
     if [ ! -f admin-created ]; then
         [ -s admin-password ] || openssl rand -hex 24 > admin-password
         docker compose -f docker-compose.yml -f lab-compose.yml exec -T web sh -eu -c \
-            'read -r WAGGLE_ADMIN_PASSWORD; export WAGGLE_ADMIN_PASSWORD; exec python manage.py create_admin' \
+            'read -r BUMBLECD_ADMIN_PASSWORD; export BUMBLECD_ADMIN_PASSWORD; exec python manage.py create_admin' \
             < admin-password
         touch admin-created
     fi
 CREATE_LAB_ADMIN
 engine "$manager" node ls
-printf '\nWaggle:   http://127.0.0.1:%s/login/\nUsername: admin\nPassword: docker exec %s cat %s/admin-password\n' \
+printf '\nBumbleCD:   http://127.0.0.1:%s/login/\nUsername: admin\nPassword: docker exec %s cat %s/admin-password\n' \
     "$port" "$manager" "$state"

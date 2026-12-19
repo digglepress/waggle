@@ -12,7 +12,7 @@ from apps.deployments.models import Application, Deployment, Environment, Projec
 from apps.deployments.services import _built_image_auth, build_image, snapshot
 
 
-@override_settings(REGISTRY_HOST="")
+@override_settings(REGISTRY_HOST="", OBJECT_PREFIX="bumblecd")
 class RegistryConnectionsTests(TestCase):
     def setUp(self):
         self.client.force_login(get_user_model().objects.create_user("operator", is_staff=True))
@@ -30,7 +30,7 @@ class RegistryConnectionsTests(TestCase):
         self.assertRedirects(response, reverse("deployments:new", args=[self.scope.pk, "git"],
                                                query={"build_registry": registry.pk}))
         panel = self.client.get("/api/ui/v1/panels" + response.url.removeprefix("/apps"))
-        self.assertNotContains(panel, "WAGGLE_REGISTRY_HOST")
+        self.assertNotContains(panel, "BUMBLECD_REGISTRY_HOST")
         fields = {field["name"]: field for field in panel.json()["sections"][0]["fields"]}
         self.assertEqual(fields["build_registry"]["label"], "Build registry")
         self.assertEqual(fields["build_registry"]["value"], str(registry.pk))
@@ -68,7 +68,7 @@ class RegistryConnectionsTests(TestCase):
 
         def fake_build(command, *, env, log_path, timeout):
             nonlocal configuration
-            self.assertIn(f"docker.io/team/waggle-service-{app.pk}-web:deploy-{job.pk}", command)
+            self.assertIn(f"docker.io/team/bumblecd-service-{app.pk}-web:deploy-{job.pk}", command)
             self.assertNotIn("push-token", str(command))
             configuration = Path(env["DOCKER_CONFIG"])
             config = json.loads((configuration / "config.json").read_text())

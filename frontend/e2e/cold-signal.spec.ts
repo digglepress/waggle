@@ -40,7 +40,7 @@ test('Sign-in theme defaults to light, switches cleanly to dark, and syncs acros
   await page.getByRole('button', { name: 'Switch to light theme' }).click();
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  const stored = await page.evaluate(() => localStorage.getItem('waggle_theme'));
+  const stored = await page.evaluate(() => localStorage.getItem('bumblecd_theme'));
   expect(stored).toBe('light');
 });
 
@@ -66,7 +66,7 @@ test('responsive viewports, 200% zoom, reduced motion, drawer focus trap, and Ba
   await page.setViewportSize({ width: 390, height: 844 });
   const burger = page.getByRole('button', { name: 'Toggle navigation' });
   await burger.click();
-  const drawer = page.locator('#waggle-navigation');
+  const drawer = page.locator('#bumblecd-navigation');
   await expect(drawer).toHaveAttribute('data-open', 'true');
   await page.keyboard.press('Escape');
   await expect(drawer).toHaveAttribute('data-open', 'false');
@@ -188,7 +188,7 @@ test('environment detail renders telemetry, filters, sibling switcher, and respo
   await expectNoHorizontalOverflow(page, 'environment-390');
 });
 
-test('sign-in uses the shared Waggle palette for the full form in both themes', async ({ page }) => {
+test('sign-in uses the shared BumbleCD palette for the full form in both themes', async ({ page }) => {
   await page.goto('/login/');
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1462, height: 898 });

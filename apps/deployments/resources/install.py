@@ -129,8 +129,8 @@ def configure(app, data, user, ready):
         form = DatabaseForm(
             {
                 **data,
-                "database": data["database"] or "waggle",
-                "username": data["username"] or "waggle",
+                "database": data["database"] or "bumblecd",
+                "username": data["username"] or "bumblecd",
             },
             engine=db,
             nodes=ready,
@@ -159,8 +159,8 @@ def configure(app, data, user, ready):
         env = dict(
             GARAGE_DEFAULT_ACCESS_KEY="GK" + secrets.token_hex(12),
             GARAGE_DEFAULT_SECRET_KEY=secrets.token_hex(32),
-            WAGGLE_RPC_SECRET=secrets.token_hex(32),
-            WAGGLE_ADMIN_TOKEN=token(),
+            BUMBLECD_RPC_SECRET=secrets.token_hex(32),
+            BUMBLECD_ADMIN_TOKEN=token(),
         )
     else:
         if data["dependency"]:
@@ -221,6 +221,7 @@ def configure(app, data, user, ready):
             "UPTIME_KUMA_DB_",
             "GARAGE_",
             "MINIO_",
+            "BUMBLECD_",
             "WAGGLE_",
             "CLICKHOUSE_",
             "POSTGRES_",

@@ -4,7 +4,7 @@ from unittest.mock import MagicMock, Mock, patch
 
 import paramiko
 from django.contrib.auth import get_user_model
-from django.test import Client, SimpleTestCase, TestCase
+from django.test import Client, SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from apps.deployments.models import Application, Environment, Project
@@ -72,13 +72,14 @@ class TerminalViewTests(TestCase):
         self.assertEqual(response.status_code, 200)
         run.assert_called_once()
 
+@override_settings(OBJECT_PREFIX="bumblecd", INSTALLATION_NAMESPACE="bumblecd")
 class TerminalRunnerTests(SimpleTestCase):
     def setUp(self):
         self.orchestrator = Mock()
         self.app = Mock(pk=1, slug="demo", legacy_service_name=False)
         self.orchestrator.get_service.return_value = ServiceInfo(
-            "service-id", "waggle-service-1-demo", "alpine", "replicated", 1, 1,
-            labels={"waggle.app-id": "1"},
+            "service-id", "bumblecd-service-1-demo", "alpine", "replicated", 1, 1,
+            labels={"bumblecd.app-id": "1"},
         )
         self.orchestrator.swarm_info.return_value = SwarmInfo(
             node_id="manager", cluster_id="cluster", control_available=True, node_addr="192.0.2.1",
@@ -120,7 +121,7 @@ class TerminalRunnerTests(SimpleTestCase):
         ):
             self.assertEqual(_run_ssh(SSHOptions("worker", 2222, "root", "pin", "key", True), args)["exit_code"], 0)
         argv = shlex.split(channel.exec_command.call_args.args[0])
-        self.assertEqual(argv[:5], ["waggle-terminal", *args[:4]])
+        self.assertEqual(argv[:5], ["bumblecd-terminal", *args[:4]])
         self.assertEqual(base64.b64decode(argv[5]).decode(), args[-1])
         self.assertIsInstance(client.set_missing_host_key_policy.call_args.args[0], PinnedHostKey)
 

@@ -1,4 +1,4 @@
-"""DRF management endpoints backed by existing Waggle operations."""
+"""DRF management endpoints backed by existing BumbleCD operations."""
 
 from datetime import timedelta
 
@@ -13,7 +13,7 @@ from rest_framework import serializers
 from rest_framework.response import Response
 
 from apps.core import audit
-from apps.core.access import WagglePermission, has_permission, is_owner
+from apps.core.access import BumbleCDPermission, has_permission, is_owner
 from apps.core.orchestration import get_orchestrator
 from apps.deployments import api, git_oauth, git_views, terminal_views
 from apps.deployments.database_backups import SUPPORTED, enqueue
@@ -45,7 +45,7 @@ from orchestrator.errors import OrchestratorError
 
 
 class StaffView(SessionView):
-    permission_classes = [WagglePermission]
+    permission_classes = [BumbleCDPermission]
 
 
 class ReplicaInput(serializers.Serializer):
@@ -216,7 +216,8 @@ class ServerDetail(StaffView):
 
 
 def editable_label(key, value):
-    return bool(KEY.fullmatch(key) and VALUE.fullmatch(value) and not key.lower().startswith(("waggle.", "com.docker.", "docker.", "swarm.")))
+    reserved = ("bumblecd.", "waggle.", "com.docker.", "docker.", "swarm.")
+    return bool(KEY.fullmatch(key) and VALUE.fullmatch(value) and not key.lower().startswith(reserved))
 
 
 class NodeLabels(StaffView):
@@ -479,10 +480,12 @@ class Variables(StaffView):
         if form is not None:
             values = form.cleaned_data["variables"]
             metadata = {key: metadata[key] for key in values if key in metadata}
-        if app.persistent_acl and values.get("WAGGLE_DB_PASSWORD") != app.environment.get("WAGGLE_DB_PASSWORD"):
+        if app.persistent_acl and any(
+            values.get(key) != app.environment.get(key) for key in ("BUMBLECD_DB_PASSWORD", "WAGGLE_DB_PASSWORD")
+        ):
             return Response({"error": "The default account is managed by the persistent ACL."}, status=400)
         if app.template_key in {"silo", "garage"}:
-            protected = ("GARAGE_", "WAGGLE_", "MINIO_")
+            protected = ("GARAGE_", "BUMBLECD_", "WAGGLE_", "MINIO_")
             previous = {k: v for k, v in app.environment.items() if k.startswith(protected)}
             if previous != {k: v for k, v in values.items() if k.startswith(protected)}:
                 return Response({"error": "Manage storage credentials in the Access keys tab."}, status=400)

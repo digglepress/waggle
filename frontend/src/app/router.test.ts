@@ -56,7 +56,7 @@ describe('page loader', () => {
     vi.stubGlobal('fetch', fetch);
     expect(await load()).toMatchObject({ id: 1 });
     expect(fetch).toHaveBeenCalledWith(request.url, {
-      credentials: 'same-origin', signal: request.signal, headers: { Accept: 'application/vnd.waggle.page+json' },
+      credentials: 'same-origin', signal: request.signal, headers: { Accept: 'application/vnd.bumblecd.page+json' },
     });
   });
 

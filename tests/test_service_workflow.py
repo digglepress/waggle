@@ -113,13 +113,13 @@ class ServiceWorkflowTests(TestCase):
         job = Deployment(pk=12345, application=app, spec=snapshot(app))
 
         def run(command, **kwargs):
-            self.assertIn("id=GIT_AUTH_TOKEN.github.com,env=WAGGLE_GIT_AUTH_TOKEN", command)
-            self.assertIn("id=GIT_AUTH_TOKEN.git.example.org,env=WAGGLE_GIT_AUTH_TOKEN_1", command)
+            self.assertIn("id=GIT_AUTH_TOKEN.github.com,env=BUMBLECD_GIT_AUTH_TOKEN", command)
+            self.assertIn("id=GIT_AUTH_TOKEN.git.example.org,env=BUMBLECD_GIT_AUTH_TOKEN_1", command)
             self.assertEqual(command[command.index("--target") + 1], "production")
             self.assertNotIn("token", " ".join(command))
             self.assertNotIn("submodule-secret", " ".join(command))
-            self.assertEqual(kwargs["env"]["WAGGLE_GIT_AUTH_TOKEN"], "token")
-            self.assertEqual(kwargs["env"]["WAGGLE_GIT_AUTH_TOKEN_1"], "submodule-secret")
+            self.assertEqual(kwargs["env"]["BUMBLECD_GIT_AUTH_TOKEN"], "token")
+            self.assertEqual(kwargs["env"]["BUMBLECD_GIT_AUTH_TOKEN_1"], "submodule-secret")
             metadata = Path(command[command.index("--metadata-file") + 1])
             metadata.write_text('{"containerimage.digest":"sha256:' + "b" * 64 + '"}', encoding="utf-8")
 

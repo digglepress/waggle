@@ -114,7 +114,7 @@ def ensure_files(engine, values):
                 engine.create_secret(
                     name,
                     item["value"].encode(),
-                    labels={"waggle.setting-version": str(item["version"])},
+                    labels={"bumblecd.setting-version": str(item["version"])},
                 )
 
 

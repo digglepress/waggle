@@ -13,7 +13,7 @@ type UiState = {
 
 function initialScheme(): Scheme {
   try {
-    const saved = localStorage.getItem('waggle_theme');
+    const saved = localStorage.getItem('bumblecd_theme');
     if (saved === 'light' || saved === 'dark') return saved;
   } catch {
     /* Storage may be unavailable. */
@@ -23,7 +23,7 @@ function initialScheme(): Scheme {
 
 function persistScheme(scheme: Scheme) {
   try {
-    localStorage.setItem('waggle_theme', scheme);
+    localStorage.setItem('bumblecd_theme', scheme);
   } catch {
     /* Storage may be unavailable. */
   }

@@ -62,7 +62,7 @@ class EnvironmentScheduling(TestCase):
         self.addCleanup(FakeOrchestrator.reset)
         info = self.engine.set_swarm()
         self.node = self.engine.add_node(
-            "one", labels={"waggle.internal": "kept", "region": "lagos"}
+            "one", labels={"bumblecd.internal": "kept", "region": "lagos"}
         )
         server = Server.objects.create(
             name="one",
@@ -200,11 +200,11 @@ class EnvironmentScheduling(TestCase):
     def test_label_updates_preserve_system_labels_and_reject_stale_changes(self):
         previous = self.client.get(self.labels_url).json()["labels"]
         self.assertEqual(previous, {"region": "lagos"})
-        self.post(self.labels_url, dict(previous=previous, labels="waggle.internal=bad"), 400)
+        self.post(self.labels_url, dict(previous=previous, labels="bumblecd.internal=bad"), 400)
         change = dict(previous=previous, labels="storage=ssd")
         self.assertEqual(self.post(self.labels_url, change)["labels"], {"storage": "ssd"})
         self.assertEqual(
-            self.engine.nodes[self.node.id].labels, {"waggle.internal": "kept", "storage": "ssd"}
+            self.engine.nodes[self.node.id].labels, {"bumblecd.internal": "kept", "storage": "ssd"}
         )
         self.post(self.labels_url, change, 409)
 
@@ -250,14 +250,14 @@ class EnvironmentScheduling(TestCase):
         name = network_name(self.env)
         network = Mock(attrs={
             "Driver": "", "Attachable": True, "Scope": "swarm",
-            "Labels": {"waggle.environment": name, "waggle.managed": "true"},
+            "Labels": {"bumblecd.environment": name, "bumblecd.managed": "true"},
         })
         network.name = name
         engine.client.networks.list.return_value = []
         engine.client.networks.create.return_value = network
         engine.client.containers.list.return_value = [
             Mock(
-                labels={"waggle.environment-access": role},
+                labels={"bumblecd.environment-access": role},
                 attrs={"NetworkSettings": {"Networks": {}}},
             ) for role in ("web", "worker")
         ]
@@ -274,10 +274,10 @@ class EnvironmentScheduling(TestCase):
         engine.client.networks.list.return_value = [network]
         with self.assertRaises(OrchestratorError):
             engine.ensure_environment_network(network.name, routed=True)
-        network.attrs["Labels"] = {"waggle.environment": network.name}
+        network.attrs["Labels"] = {"bumblecd.environment": network.name}
         with self.assertRaises(OrchestratorError):
             engine.ensure_environment_network(network.name, routed=False)
-        network.attrs["Labels"]["waggle.managed"] = "true"
+        network.attrs["Labels"]["bumblecd.managed"] = "true"
         engine.client.networks.list.side_effect = [[], [network]]
         engine.client.networks.create.side_effect = APIError(
             "name conflicts with an existing object", response=Mock(status_code=500)
@@ -285,13 +285,13 @@ class EnvironmentScheduling(TestCase):
         containers = [
             Mock(
                 id=role,
-                labels={"waggle.environment-access": role},
+                labels={"bumblecd.environment-access": role},
                 attrs={"NetworkSettings": {"Networks": {}}},
             )
             for role in ("edge", "web", "worker", "other")
         ]
         containers.append(
-            Mock(labels={"waggle.environment-access": "web", "com.docker.swarm.task.id": "foreign"})
+            Mock(labels={"bumblecd.environment-access": "web", "com.docker.swarm.task.id": "foreign"})
         )
         engine.client.containers.list.return_value = containers
         engine.ensure_environment_network(network.name, routed=False)

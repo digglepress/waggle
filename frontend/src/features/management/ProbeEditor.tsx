@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { FormFieldGrid, WaggleDivider, WaggleNativeSelect, WaggleStack, WaggleText, WaggleTextInput } from '@/ui';
+import { FormFieldGrid, BumbleCDDivider, BumbleCDNativeSelect, BumbleCDStack, BumbleCDText, BumbleCDTextInput } from '@/ui';
 
 const stages = [
   ['startup', 'Startup', 'Wait before running other checks.'],
@@ -44,18 +44,18 @@ export function ProbeEditor({ value, onChange }: { value: Probes, onChange: (val
   }
 
   return (
-    <WaggleStack gap="md">
-      <WaggleDivider />
+    <BumbleCDStack gap="md">
+      <BumbleCDDivider />
       <div>
-        <WaggleText fw={600}>Advanced health checks</WaggleText>
-        <WaggleText size="sm">
-          Startup and liveness replace the Docker health check. Readiness controls traffic through Waggle’s proxy.
+        <BumbleCDText fw={600}>Advanced health checks</BumbleCDText>
+        <BumbleCDText size="sm">
+          Startup and liveness replace the Docker health check. Readiness controls traffic through BumbleCD’s proxy.
           Deploy to apply changes.
-        </WaggleText>
+        </BumbleCDText>
       </div>
       <FormFieldGrid>
         {stages.map(([kind, label, description]) => (
-          <WaggleNativeSelect
+          <BumbleCDNativeSelect
             key={kind} label={label} description={description}
             data={[{ value: '', label: 'Off' }, ...methods.options.map(m => ({ value: m, label: m === 'command' ? 'Command' : m.toUpperCase() }))]}
             value={value[kind]?.type ?? ''} onChange={event => change(kind, event.currentTarget.value)}
@@ -67,39 +67,39 @@ export function ProbeEditor({ value, onChange }: { value: Probes, onChange: (val
         if (!current) return null;
         const update = (patch: Partial<Check>) => onChange({ ...value, [kind]: { ...current, ...patch } });
         return (
-          <WaggleStack key={kind} gap="xs" role="group" aria-label={title + ' settings'}>
-            <WaggleDivider />
-            <WaggleText fw={600} size="sm">{title} settings</WaggleText>
+          <BumbleCDStack key={kind} gap="xs" role="group" aria-label={title + ' settings'}>
+            <BumbleCDDivider />
+            <BumbleCDText fw={600} size="sm">{title} settings</BumbleCDText>
             {current.type === 'command' && (
-              <WaggleTextInput
+              <BumbleCDTextInput
                 label="Command" description="Runs inside each replica using /bin/sh and timeout. Exit zero to pass."
                 required maxLength={500} value={current.command} onChange={event => update({ command: event.currentTarget.value })}
               />
             )}
             <FormFieldGrid>
               {current.type !== 'command' && (
-                <WaggleTextInput
+                <BumbleCDTextInput
                   label="Container port" description="Private port on each replica." type="number" min={1} max={65535} required
                   value={current.port || ''} onChange={event => update({ port: Number(event.currentTarget.value) })}
                 />
               )}
               {(current.type === 'http' || current.type === 'https') && <>
-                <WaggleTextInput label="Path" description="Return HTTP 200–399 to pass." placeholder="/ready"
+                <BumbleCDTextInput label="Path" description="Return HTTP 200–399 to pass." placeholder="/ready"
                   required value={current.path} onChange={event => update({ path: event.currentTarget.value })} />
-                <WaggleTextInput label="Host" description="Optional Host header and TLS server name." placeholder="api.example.com"
+                <BumbleCDTextInput label="Host" description="Optional Host header and TLS server name." placeholder="api.example.com"
                   value={current.host} onChange={event => update({ host: event.currentTarget.value })} />
               </>}
               {timings.map(([key, label, description, min, max]) => (
-                <WaggleTextInput
+                <BumbleCDTextInput
                   key={key} label={label} description={description} type="number" min={min} max={max} required
                   value={current[key] < 0 ? '' : current[key]}
                   onChange={event => update({ [key]: event.currentTarget.value === '' ? -1 : Number(event.currentTarget.value) })}
                 />
               ))}
             </FormFieldGrid>
-          </WaggleStack>
+          </BumbleCDStack>
         );
       })}
-    </WaggleStack>
+    </BumbleCDStack>
   );
 }

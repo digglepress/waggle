@@ -8,7 +8,7 @@ from apps.core.backups import BackupError, copy_database
 
 
 class Command(BaseCommand):
-    help = "Restore a Waggle backup into a separate data directory without overwriting live data."
+    help = "Restore a BumbleCD backup into a separate data directory without overwriting live data."
 
     def add_arguments(self, parser):
         parser.add_argument("backup", type=Path)
@@ -16,7 +16,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         data_dir = options["data_dir"]
-        destination = data_dir / "waggle.sqlite3"
+        destination = data_dir / "bumblecd.sqlite3"
         active = Path(connections["default"].settings_dict["NAME"])
         if destination.resolve() == active.resolve():
             raise CommandError("Restore into a new data directory, not the active database.")
@@ -27,5 +27,5 @@ class Command(BaseCommand):
             copy_database(options["backup"], destination, restore=True)
         except (BackupError, OSError, sqlite3.Error) as exc:
             raise CommandError(f"Restore failed: {exc}") from exc
-        self.stdout.write(self.style.SUCCESS(f"Restored Waggle to {destination}"))
-        self.stdout.write("Keep the original secret key. Point WAGGLE_DATA_DIR at the new directory.")
+        self.stdout.write(self.style.SUCCESS(f"Restored BumbleCD to {destination}"))
+        self.stdout.write("Keep the original secret key. Point BUMBLECD_DATA_DIR at the new directory.")
